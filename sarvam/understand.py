@@ -153,7 +153,7 @@ def _second_look(client, question, transcript, best):
     Adding missed refusals was tried and dropped: after a bare "nahi" it "heard" a no to things nobody had asked."""
     yeses = [t for t, f in best.items() if t in QUESTIONS and f["answer"] in ("yes", "yes_if")]
     used = {f["amount"] for f in best.values()}
-    missed = [n for n in dict.fromkeys(heard_numbers(transcript)) if n not in used]
+    missed = [n for n in dict.fromkeys(heard_numbers(transcript)) if n not in used][:5]  # a real reply has two or three
     if not yeses and not missed:
         return True
     ask = {t: {"type": "choice", "instructions": f'What did the lender answer to "{ASKED[t]}"', "criteria": CHOICES} for t in yeses}
@@ -162,7 +162,7 @@ def _second_look(client, question, transcript, best):
     try:
         said = client.decide({"question": ASKED[question], "answer": transcript}, ask)
     except Exception as e:  # noqa: BLE001 - a second opinion that is down must not stop the call
-        log.warning("%s not double-checked: %s", ", ".join(ask), type(e).__name__)
+        log.warning("%s and %d numbers not double-checked: %s", ", ".join(yeses) or "no yes", len(missed), type(e).__name__)
         return True
     heard = set(best)
     for n in missed:

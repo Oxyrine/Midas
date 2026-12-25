@@ -118,6 +118,18 @@ def test_prism_can_only_block(caplog):
     assert "not double-checked" in caplog.text and said not in caplog.text
 
 
+def test_spoken_numbers_stay_out_of_the_log(caplog):
+    facts("haan, 20400 aur 499", ("frees", "yes", -1, "haan"), yes=TimeoutError())
+    assert "frees and 2 numbers not double-checked" in caplog.text
+    assert "20400" not in caplog.text and "499" not in caplog.text
+
+
+def test_many_numbers_cannot_flood_the_check():
+    fake = Fake([("frees", "yes", -1, "haan")])
+    understand(fake, "frees", "haan " + " ".join(str(n) for n in range(100, 400)))
+    assert len([q for q in fake.asked[0][1] if q.isdigit()]) == 5
+
+
 def test_models_see_only_the_question_and_the_words():
     fake = Fake([("frees", "yes", -1, "haan"), ("joins", "yes_if", -1, "haan"), ("release_fee", "info", 499, "haan")])
     understand(fake, "frees", "haan")
