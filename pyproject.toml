@@ -1,0 +1,21 @@
+[project]
+name = "midas"
+version = "0.1.0"
+description = "Gold loan rescue desk: calls the lenders, does the sums, explains the plan"
+requires-python = ">=3.12"
+dependencies = ["sarvamai==0.1.52"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 130
+# supplied files, kept as written
+extend-exclude = ["engine", "tests/stress.py"]

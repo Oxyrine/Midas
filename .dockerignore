@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+recordings/ledger.jsonl
+recordings/voices
+docs
+tests
+*.zip
+**/node_modules
+web/dist
+.venv
+**/__pycache__
+.superpowers

@@ -1,0 +1,25 @@
+# Midas
+
+Midas calls a family's gold loan lenders, asks what each will allow, and reworks the cheapest way to
+keep the family's gold after every answer. The AI hears and speaks; plain Python does every sum.
+
+**Lenders are simulated and the family is made up. This is a demo, not financial advice.**
+
+Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
+
+## Working so far
+
+- The planner, the question picker and the session rules, checked against a second search on made-up families
+- A Sarvam client that saves every answer, records what it cost and stops at a credit limit
+
+No call to Sarvam has been made yet.
+
+## Run the tests
+
+Needs [uv](https://docs.astral.sh/uv/). No API key is needed.
+
+```sh
+uv sync
+uv run pytest -q
+uv run python -m tests.stress 1000 1
+```

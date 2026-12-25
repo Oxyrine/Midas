@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+recordings/ledger.jsonl
+recordings/voices/
+docs/private/
+*.zip
+node_modules/
+web/dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.superpowers/
