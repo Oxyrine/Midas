@@ -125,3 +125,27 @@ def test_api_letters_reach_ready_to_start(monkeypatch):
     assert page.now["status"] == "ready_to_start"
     assert all(x["confirmed"] for x in page.now["letters"])
     assert letters_for(main.sessions.get(page.now["id"]).call)[0]["confirmed"] is True
+
+
+def test_refusal_offers_more_time_letter(monkeypatch):
+    monkeypatch.setattr(main, "sarvam", Sarvam(mode="replay"))
+    monkeypatch.setattr(main, "sessions", store.Store())
+    http = TestClient(main.app, raise_server_exceptions=False)
+    page = Page(http, "judge")
+    page.send("/text", text=LINES["judge"][1]["say"])
+    assert page.now["phase"] == "done" and page.now["status"] == "partly_fixed"
+    assert page.now["plan"]["unfixed"] == ["B"]
+
+    by_loan = {item["loan"]: item for item in page.now["letters"]}
+    assert set(by_loan) == {"A", "B", "C"}
+    assert by_loan["B"]["kind"] == "more_time" and by_loan["B"]["next_topic"] is None
+
+    r = http.post(page.url + "/letter", json={"loan": "B", "language": "ta-IN"})
+    assert r.status_code == 200, r.text
+    draft = r.json()
+    assert draft["kind"] == "more_time" and not draft["english_only"] and draft["translated"]
+    assert not BANNED.search(draft["english"])
+    for token in ("₹60,000", "₹9,000", "14", "[Loan number]", "[Borrower name]"):
+        assert token in draft["english"]
+        assert token in draft["translated"]
+

@@ -7,6 +7,7 @@ import re
 from collections import Counter
 
 from engine.planner import needs
+from engine.session import family_cover
 from sarvam.wording import rupees
 
 BLANK = re.compile(r"\{\d+\}")
@@ -47,6 +48,10 @@ PARAGRAPHS = {
         "Please confirm in writing your offer to combine our gold loans into one loan of {1} "
         "under your {2} limit, for a combining fee of {3}, within {4} working days of testing the gold."
     ),
+    "more_time": (
+        "Our loan of {1} is currently short of its limit by {2}, with {3} working days remaining. "
+        "Please grant us additional time in writing to arrange this amount and hold any auction action meanwhile."
+    ),
     "sign": "Please reply in writing with these terms before any payment or gold move is made. Sincerely, {1}.",
 }
 
@@ -56,6 +61,7 @@ TITLES = {
     "part_release": "Part-release terms",
     "closing": "Closing amount",
     "combine": "Combining offer",
+    "more_time": "Ask for more time",
 }
 
 
@@ -146,6 +152,9 @@ def _values_for(key: str, rescue, loan: str, topics: list[str]) -> list[str]:
         moved_in = [n for n, _, to in p["moves"] if to == loan]
         names = moved_in or [t[7:] for t in topics if t.startswith("accept ")]
         return [_join_names(names), rupees(info["owed"]), str(info["intake_days"]), f"{info['limit']}%"]
+    if key == "more_time":
+        short = max(0, -family_cover({loan: info}))
+        return [rupees(info["owed"]), rupees(short), str(info["deadline"])]
     raise KeyError(key)
 
 
@@ -155,7 +164,9 @@ def letters_for(call) -> list[dict]:
         return []
     rescue = call.rescue
     out = []
+    seen: set[str] = set()
     for loan, topics in _grouped_needs(rescue):
+        seen.add(loan)
         confirmed = all((w, loan) in rescue.written for w in topics)
         next_topic = call.now[2] if call.now[:2] == ("get_written", loan) else None
         keys = _body_keys(topics)
@@ -166,18 +177,34 @@ def letters_for(call) -> list[dict]:
             "confirmed": confirmed,
             "next_topic": next_topic,
         })
+    for loan in rescue.best_plan()["unfixed"]:
+        if loan not in seen:
+            out.append({
+                "loan": loan,
+                "kind": "more_time",
+                "title": TITLES["more_time"],
+                "confirmed": False,
+                "next_topic": None,
+            })
     return out
 
 
 def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
     """Build English and translated confirmation letter text for one lender."""
+    p = rescue.best_plan()
     grouped = dict(_grouped_needs(rescue))
-    if loan not in grouped:
+    if loan in grouped:
+        topics = grouped[loan]
+        body_keys = _body_keys(topics)
+        kind = "plan"
+        title = _title_for(body_keys)
+    elif loan in p["unfixed"]:
+        topics = []
+        body_keys = ["more_time"]
+        kind = "more_time"
+        title = TITLES["more_time"]
+    else:
         raise KeyError(loan)
-    topics = grouped[loan]
-    body_keys = _body_keys(topics)
-    kind = "plan"
-    title = _title_for(body_keys)
     keys = ["head", *body_keys, "sign"]
 
     english_parts = []
