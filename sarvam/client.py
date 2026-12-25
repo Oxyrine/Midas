@@ -75,6 +75,10 @@ class Sarvam:
         self.book, self.lock, self._sdk = self.dir / "ledger.jsonl", threading.Lock(), sdk
         self.held = 0.0  # credits promised to calls still running
 
+    def can_hear(self):
+        """Whether a new clip could be turned into text now. Speech is never answered from saved files."""
+        return self.mode != "replay" and bool(self._sdk or os.getenv("SARVAM_API_KEY")) and self.spent() < self.limit
+
     # ---- money ------------------------------------------------------------
     def spent(self):
         if not self.book.exists():

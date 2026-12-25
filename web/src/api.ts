@@ -46,6 +46,8 @@ export type View = {
   say: { to: string; language: string; text: string; meaning?: string; audio: string | null }[];
   log: Line[];
   mode: "replay" | "record" | "live";
+  /** off: Midas cannot hear at all now. used_up: this rescue has no recordings left. */
+  voice: "ready" | "used_up" | "off";
   credits_left: number;
 };
 
@@ -62,11 +64,12 @@ export class Refused extends Error {
 }
 
 async function request(method: string, url: string, body?: object): Promise<View> {
+  const clip = body instanceof Blob;
   const go = () =>
     fetch(url, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body && JSON.stringify(body),
+      headers: body ? { "Content-Type": clip ? body.type : "application/json" } : undefined,
+      body: clip ? body : body && JSON.stringify(body),
       signal: AbortSignal.timeout(40_000),
     });
   // One more try is harmless: the server answers a repeated turn_id with the result it already has.
@@ -75,6 +78,7 @@ async function request(method: string, url: string, body?: object): Promise<View
   });
   if (r.ok) return r.json();
   const problem = await r.json().catch(() => ({}));
+  if (clip && [400, 413, 415].includes(r.status)) throw new Refused("Midas couldn't use that recording. Try again, or type the answer.");
   if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
   if (r.status === 409) throw new Refused("The call had already moved on, so that click changed nothing.", false, problem.page);
   if (r.status === 429) throw new Refused("Too many calls have started from your network in the last hour. Try again later.");
@@ -88,3 +92,7 @@ export const readCall = (id: string) => request("GET", `/api/sessions/${encodeUR
 
 export const change = (view: View, path: string, body: object = {}, method = "POST") =>
   request(method, `/api/sessions/${view.id}${path}`, { turn_id: crypto.randomUUID(), step: view.step, ...body });
+
+/** One recording, spoken by whoever the call is waiting for. */
+export const speak = (view: View, clip: Blob) =>
+  request("POST", `/api/sessions/${view.id}/turn?${new URLSearchParams({ turn_id: crypto.randomUUID(), step: String(view.step) })}`, clip);

@@ -67,7 +67,7 @@ export default function Opening({ view, busy, send, playLender }: Props) {
           {editing ? "Close the form" : "Change the loans"}
         </button>
       </div>
-      <p className="privacy">What you type is sent to Sarvam to be understood. Use made-up details only.</p>
+      <p className="privacy">What you type or say is sent to Sarvam to be understood. Use made-up details only.</p>
       {editing && <HouseholdForm view={view} busy={busy} send={send} done={() => setEditing(false)} />}
     </main>
   );

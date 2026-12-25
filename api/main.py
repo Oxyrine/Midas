@@ -6,13 +6,15 @@ import os
 import threading
 from collections import OrderedDict
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from api import store
 from api.call import NotNow
-from api.models import Answer, Change, Decision, Go, Household, Start, Text, Written
+from api.models import TURN_ID, Answer, Change, Decision, Go, Household, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
@@ -24,7 +26,10 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 sarvam, sessions = Sarvam(), Store()
 
 VOICES = {"hi-IN": "shubh_enhi_banking", "ta-IN": "gokul_ta_narration"}  # first choices; Aakash still has to pick by ear
-MAX_BODY = 2_200_000  # a 2 MB clip and its form fields
+MAX_BODY = 2_200_000
+CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  # what each kind of recording begins with
+LEAST_CLIP = 1_000  # bytes. Under half a second of speech
+CLIP_RATE = 2_000  # bytes a second. The page records at twice this, so a clip is charged as longer than it is, never shorter
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
                                "form-action 'self'; frame-ancestors 'none'",
@@ -68,7 +73,8 @@ def audio_url(s, line):
 def page(s):
     v = s.call.view()
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
-    return v | {"id": s.id, "mode": sarvam.mode, "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
+    voice = "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
+    return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 
 
 def find(sid):
@@ -119,6 +125,33 @@ def listen(s, text, typed):
     call.stuck(text, typed)
 
 
+def hear(s, audio, mime):
+    """One recorded turn. Its words then go exactly the way typed ones do."""
+    if s.call.phase == "done" or s.clips >= store.CLIPS:
+        raise NotNow("no more recordings can be heard now")
+    s.clips += 1
+    try:
+        text = sarvam.hear(audio, min(29, max(0.3, len(audio) / CLIP_RATE)), mime=mime)["text"].strip()
+    except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can type or press the answer
+        log.warning("speech not heard: %s", type(e).__name__)
+        text = ""
+    if not text:
+        return s.call.stuck("", typed=False)
+    listen(s, text, typed=False)
+
+
+async def recording(request: Request):
+    """The clip is the whole body, so nothing has to take a form apart. Returns (bytes, type)."""
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    audio = await request.body()
+    if len(audio) < LEAST_CLIP:
+        raise HTTPException(400, "that recording is too short")
+    at, start = CLIP_STARTS.get(mime, (0, None))
+    if start is None or audio[at:at + len(start)] != start:
+        raise HTTPException(415, "that is not a recording Midas can use")
+    return audio, mime
+
+
 def visitor(request):
     """Whose hourly count a new call goes on. Render sits behind Cloudflare, which overwrites this header; anywhere else a visitor could fake it."""
     here = request.client.host if request.client else "?"
@@ -152,6 +185,13 @@ def look(sid: str):
 @app.post("/api/sessions/{sid}/text")
 def text(sid: str, body: Text):
     return change(sid, body, lambda s: listen(s, body.text, typed=True))
+
+
+@app.post("/api/sessions/{sid}/turn")
+def turn(sid: str, turn_id: Annotated[str, Query(pattern=TURN_ID)], step: Annotated[int, Query(ge=0)],
+         clip: Annotated[tuple, Depends(recording)]):
+    """One recorded turn, spoken by whoever the call is waiting for."""
+    return change(sid, Change(turn_id=turn_id, step=step), lambda s: hear(s, *clip))
 
 
 @app.post("/api/sessions/{sid}/answer")

@@ -18,9 +18,12 @@ class Start(Strict):
     start: Literal["meena", "judge"] = "meena"
 
 
+TURN_ID = r"^[\w-]{8,64}$"
+
+
 class Change(Strict):
     """turn_id: one per click, so a repeat changes nothing. step: the state the person was looking at."""
-    turn_id: Annotated[str, StringConstraints(pattern=r"^[\w-]{8,64}$")]
+    turn_id: Annotated[str, StringConstraints(pattern=TURN_ID)]
     step: Annotated[int, Field(strict=True, ge=0)]
 
 

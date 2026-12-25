@@ -1,0 +1,148 @@
+"""Speaking to Midas, through the API. Sarvam's speech service is a stand-in; every other answer is a saved one."""
+import shutil
+from types import SimpleNamespace as N
+
+import pytest
+from fastapi.testclient import TestClient
+from test_api import LINES, Page
+
+from api import main, store
+from sarvam.client import Sarvam
+
+WEBM, MP4 = b"\x1aE\xdf\xa3", b"\0\0\0\x20ftypM4A "
+
+
+def clip(text, head=WEBM, size=8_000):
+    """A clip that "says" text: the stand-in reads it back out."""
+    return (head + b"|" + text.encode() + b"|").ljust(size, b"\0")
+
+
+@pytest.fixture(scope="session")
+def answers(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("voice") / "recordings"
+    return shutil.copytree("recordings", folder, ignore=shutil.ignore_patterns("voices", "ledger.jsonl"))
+
+
+@pytest.fixture
+def ears(monkeypatch, answers):
+    """The site with speech working. ears.heard lists what Sarvam was sent."""
+    heard = []
+
+    def transcribe(file, **more):
+        heard.append((file, more))
+        return N(transcript=file[1].split(b"|")[1].decode(), language_code="hi-IN")
+    (answers / "ledger.jsonl").unlink(missing_ok=True)
+    for old in answers.glob("stt-*"):
+        old.unlink()
+    monkeypatch.setattr(main, "sarvam", Sarvam(answers, "record", 5, N(speech_to_text=N(transcribe=transcribe))))
+    monkeypatch.setattr(main, "sessions", store.Store())
+    return N(heard=heard, http=TestClient(main.app, raise_server_exceptions=False), spent=main.sarvam.spent)
+
+
+def speak(page, audio, ok=200, mime="audio/webm;codecs=opus", turn=None, **query):
+    page.n += 1
+    query = {"turn_id": turn or f"turn-{page.n:04}", "step": page.now["step"]} | query
+    r = page.http.post(page.url + "/turn", params=query, content=audio, headers={"Content-Type": mime})
+    assert r.status_code == ok, r.text
+    if ok == 200:
+        page.now = r.json()
+    return r.json()
+
+
+def finish(page, lender_lines, say):
+    """Play the demo to its end, with say(text) for every turn anyone takes."""
+    lines, seen = list(lender_lines), []
+    while page.now["phase"] != "done":
+        phase = page.now["phase"]
+        if phase == "lender" and not lines:
+            break
+        say(lines.pop(0) if phase == "lender" else "हाँ" if phase == "readback" else "சரி")
+        seen.append({k: v for k, v in page.now.items() if k not in ("id", "log", "credits_left")}
+                    | {"log": [{k: v for k, v in line.items() if k != "typed"} for line in page.now["log"]]})
+    return seen
+
+
+def test_speaking_is_the_same_as_typing(ears):
+    lines = [x["say"] for x in LINES["demo"]]
+    typed, spoken = Page(ears.http), Page(ears.http)
+    typed.send("/go"), spoken.send("/go")
+    one = finish(typed, lines, lambda t: typed.send("/text", text=t))
+    two = finish(spoken, lines, lambda t: speak(spoken, clip(t)))
+    assert one == two and spoken.now["phase"] == "done" and spoken.now["plan"]["cash_now"] == 9_499
+    assert {x["typed"] for x in spoken.now["log"] if x["who"] in "ABC"} == {False}
+
+
+def test_what_sarvam_is_sent(ears):
+    page = Page(ears.http, "judge")
+    speak(page, clip("Haan"))
+    speak(page, clip("हाँ, ok", MP4), mime="audio/mp4")
+    assert [(f[0], f[2]) for f, _ in ears.heard] == [("clip.webm", "audio/webm"), ("clip.m4a", "audio/mp4")]
+
+
+@pytest.mark.parametrize("audio, mime, status", [
+    (clip("Haan"), "audio/wav", 415), (clip("Haan"), "text/html", 415), (clip("Haan"), "", 415),
+    (clip("Haan", b"<html>"), "audio/webm", 415), (clip("Haan", MP4), "audio/webm", 415),
+    (clip("Haan", size=300), "audio/webm", 400), (b"", "audio/webm", 400), (clip("Haan", size=2_500_000), "audio/webm", 413)])
+def test_bad_clips_cost_nothing(ears, audio, mime, status):
+    page = Page(ears.http, "judge")
+    speak(page, audio, status, mime)
+    assert ears.heard == [] and ears.spent() == 0 and ears.http.get(page.url).json() == page.now
+
+
+def test_the_server_works_out_the_cost(ears):
+    page = Page(ears.http, "judge")
+    speak(page, clip("Haan", size=20_000), seconds=0.3)  # the browser has no say in it
+    small = ears.spent()
+    speak(page, clip("Nahi nahi", size=400_000))
+    assert 0.049 < small < 0.1 and ears.spent() - small == pytest.approx(29 / 60 * 0.49, abs=1e-3)
+
+
+def test_same_clip_sent_twice(ears):
+    page = Page(ears.http, "judge")
+    first, spent = speak(page, clip("Yes, but the fee is ₹1,999."), turn="turn-same"), ears.spent()
+    assert speak(page, clip("Yes, but the fee is ₹1,999."), turn="turn-same", step=0) == first
+    assert len(ears.heard) == 1 and ears.spent() == spent
+    speak(page, clip("Haan"), 409, step=0)  # an old page: nothing is heard, so nothing is paid
+    assert len(ears.heard) == 1
+
+
+def test_clips_run_out(ears, monkeypatch):
+    monkeypatch.setattr(store, "CLIPS", 3)
+    page = Page(ears.http, "judge")
+    page.send("/answer", answer="yes", amount=499)
+    assert page.now["voice"] == "ready"
+    for i in range(3):
+        speak(page, clip(f"hello {i}"))
+    assert page.now["voice"] == "used_up" and page.now["phase"] == "readback"
+    speak(page, clip("Haan"), 409)
+    assert len(ears.heard) == 3
+    page.send("/text", text="Haan")
+    assert page.now["phase"] == "accept"
+
+
+def test_speech_down(ears, monkeypatch, caplog):
+    def broken(**_):
+        raise TimeoutError("key 1234 rejected")
+    main.sarvam.sdk.speech_to_text.transcribe = broken
+    page = Page(ears.http, "judge")
+    plan = page.now["plan"]
+    speak(page, clip("Haan"))
+    assert page.now["fallback"] == "buttons" and page.now["plan"] == plan and page.now["phase"] == "lender"
+    assert "TimeoutError" in caplog.text and "1234" not in caplog.text
+
+
+def test_nothing_is_heard_after_the_end(ears):
+    page = Page(ears.http, "judge")
+    page.send("/answer", answer="no")
+    assert page.now["phase"] == "done"
+    speak(page, clip("Haan"), 409)
+    assert ears.heard == []
+
+
+def test_page_offers_voice_only_when_it_can_work(ears, monkeypatch, tmp_path):
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    sdk = N()
+    for client, voice in ((Sarvam(tmp_path, "live", 5, sdk), "ready"), (Sarvam(tmp_path, "live", 5), "off"),
+                          (Sarvam(tmp_path, "replay", 5, sdk), "off"), (Sarvam(tmp_path, "live", 0, sdk), "off")):
+        monkeypatch.setattr(main, "sarvam", client)
+        assert Page(ears.http).now["voice"] == voice

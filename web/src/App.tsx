@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { change, readCall, Refused, startCall, type View } from "./api";
+import { change, readCall, Refused, speak, startCall, type View } from "./api";
 import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
 import PlanPane from "./components/PlanPane";
+import { useRecorder } from "./useRecorder";
 
 export type Send = (path: string, body?: object, method?: string) => Promise<boolean>;
 
@@ -63,6 +64,7 @@ export default function App() {
   }, []);
 
   const send: Send = (path, body, method) => run(() => change(view!, path, body, method));
+  const mic = useRecorder((clip) => void run(() => speak(view!, clip)));
 
   if (ended)
     return (
@@ -104,6 +106,7 @@ export default function App() {
         <span className="simulated">Simulated lenders. Made-up family.</span>
         {!opening && (
           <div className="tools">
+            {(mic.state === "on" || mic.state === "recording") && <button onClick={mic.turnOff}>Turn off the microphone</button>}
             <button disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
               Undo
             </button>
@@ -122,7 +125,7 @@ export default function App() {
         <Opening view={view} busy={busy} send={send} playLender={() => begin("judge")} />
       ) : (
         <main id="main" className="desk">
-          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} playLender={() => begin("judge")} />
+          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} playLender={() => begin("judge")} />
           <LoanBoard view={view} />
           <PlanPane view={view} />
         </main>

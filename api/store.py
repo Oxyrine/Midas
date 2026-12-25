@@ -10,6 +10,7 @@ QUIET = 60 * 60
 PER_HOUR = 30     # new sessions from one address; a judging team may share one
 MOST = 1_000      # sessions held at once; the longest unused one goes first
 AI_TURNS = 25     # replies sent to Sarvam in one session. After that people press buttons
+CLIPS = 60        # recordings heard in one session. A spoken "haan" is not an AI turn, but it still costs money
 SOUNDS = 40       # different sentences one session may have spoken; a full demo needs about 15. After that, text only
 
 
@@ -22,7 +23,7 @@ class Session:
         self.id, self.call, self.lock = secrets.token_urlsafe(18), Call(start), threading.Lock()
         self.pages = OrderedDict()  # turn_id -> the page it produced
         self.sounds = set()
-        self.ai_turns, self.used = 0, time.monotonic()
+        self.ai_turns, self.clips, self.used = 0, 0, time.monotonic()
 
     def remember(self, turn_id, page):
         self.pages[turn_id] = page

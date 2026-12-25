@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import lines from "../../../data/lines.json";
 import type { Send } from "../App";
 import type { Label, View, Waiting } from "../api";
+import type { Mic } from "../useRecorder";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
+import Talk from "./Talk";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; playLender: () => void; forMeena: boolean };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; playLender: () => void; forMeena: boolean };
 
 /** Everything a person can do right now. White when a lender is speaking, indigo when Meena decides. */
-export default function Dock({ view, judge, busy, send, playLender, forMeena }: Props) {
+export default function Dock({ view, judge, busy, send, mic, playLender, forMeena }: Props) {
+  const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
   const dock = useRef<HTMLDivElement>(null);
   // The controls just used are gone, so carry on from the new ones instead of the top of the page.
@@ -16,10 +19,10 @@ export default function Dock({ view, judge, busy, send, playLender, forMeena }: 
   }, []);
   const inner = {
     start: null,
-    lender: <LenderTurn {...{ view, judge, busy, send, say }} />,
-    readback: <ReadBack {...{ view, busy, say }} />,
-    accept: <AmountCards {...{ view, busy, send }} />,
-    pause: <MeenaPause {...{ view, busy, send, say }} />,
+    lender: <LenderTurn {...{ view, judge, busy, send, say }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
+    readback: <ReadBack {...{ view, busy, say }} talk={talk("say yes or no")} />,
+    accept: <AmountCards {...{ view, busy, send }} talk={talk("say yes for Meena")} />,
+    pause: <MeenaPause {...{ view, busy, send, say }} talk={talk("answer for Meena")} />,
     done: <Finished {...{ view, judge, busy, send, playLender }} />,
   }[view.phase];
   return (
@@ -66,10 +69,11 @@ function examples(view: View) {
   return [];
 }
 
-function LenderTurn({ view, judge, busy, send, say }: { view: View; judge: boolean; busy: boolean; send: Send; say: Say }) {
+function LenderTurn({ view, judge, busy, send, say, talk }: { view: View; judge: boolean; busy: boolean; send: Send; say: Say; talk: ReactNode }) {
   const id = view.speaking_to;
   const lost = view.fallback === "buttons";
-  const last = view.log.findLast((l) => l.who === id)?.text;
+  const end = view.log.at(-1);
+  const last = end?.who === id ? end.text : null; // null: nothing was heard, so there are no words to try again
   const [open, setOpen] = useState(false);
   const ready = examples(view);
   return (
@@ -77,9 +81,11 @@ function LenderTurn({ view, judge, busy, send, say }: { view: View; judge: boole
       <h3>{judge ? `You are lender ${id}. Try to break the plan.` : `Answer as lender ${id}`}</h3>
       {lost && (
         <p className="ask" role="alert">
-          Midas could not turn that into an answer it can rely on. Press what the lender meant, or say it another way.
+          {last ? "Midas could not turn that into an answer it can rely on." : "Midas did not hear any words."} Press what the lender meant, or say it
+          another way.
         </p>
       )}
+      {talk}
       {ready.length > 0 && !lost && (
         <ul className="examples" aria-label="Example answers">
           {ready.map((x) => (
@@ -150,7 +156,7 @@ function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: 
   );
 }
 
-function ReadBack({ view, busy, say }: { view: View; busy: boolean; say: Say }) {
+function ReadBack({ view, busy, say, talk }: { view: View; busy: boolean; say: Say; talk: ReactNode }) {
   return (
     <>
       <h3>Midas repeats the amount. Did it hear lender {view.speaking_to} correctly?</h3>
@@ -163,12 +169,13 @@ function ReadBack({ view, busy, say }: { view: View; busy: boolean; say: Say }) 
           No, that is wrong
         </button>
       </div>
+      {talk}
       <Typed label="Or type a reply" busy={busy} say={say} />
     </>
   );
 }
 
-function AmountCards({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
+function AmountCards({ view, busy, send, talk }: { view: View; busy: boolean; send: Send; talk: ReactNode }) {
   return (
     <>
       <h3>Meena checks each number before it is used</h3>
@@ -177,6 +184,8 @@ function AmountCards({ view, busy, send }: { view: View; busy: boolean; send: Se
           <AmountCard key={w.id} item={w} busy={busy} send={send} />
         ))}
       </ul>
+      {view.waiting[0]?.amount !== null && talk}
+      {view.fallback === "buttons" && <p role="alert">Midas needs a yes or a no from Meena for the first number.</p>}
     </>
   );
 }
@@ -253,7 +262,7 @@ function ToMeena({ say }: { say: View["say"] }) {
   ));
 }
 
-function MeenaPause({ view, busy, send, say }: { view: View; busy: boolean; send: Send; say: Say }) {
+function MeenaPause({ view, busy, send, say, talk }: { view: View; busy: boolean; send: Send; say: Say; talk: ReactNode }) {
   return (
     <>
       <h3>Explaining to Meena</h3>
@@ -267,6 +276,7 @@ function MeenaPause({ view, busy, send, say }: { view: View; busy: boolean; send
           Not now
         </button>
       </div>
+      {talk}
       <Typed label="Or type Meena's reply in Tamil, Hindi or English" busy={busy} say={say} />
     </>
   );
