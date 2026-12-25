@@ -14,10 +14,11 @@ from fastapi.staticfiles import StaticFiles
 
 from api import store
 from api.call import NotNow
-from api.models import TURN_ID, Answer, Change, Decision, Go, Household, Start, Text, Written
+from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
+from sarvam.letter import draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
 from sarvam.wording import rupees
 
@@ -75,7 +76,8 @@ def page(s):
     v = s.call.view()
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
     voice = "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
-    return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
+    return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "letters": letters_for(s.call),
+                "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 
 
 def find(sid):
@@ -238,6 +240,18 @@ def restart(sid: str, body: Change):
 @app.put("/api/sessions/{sid}/household")
 def household(sid: str, body: Household):
     return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash))
+
+
+@app.post("/api/sessions/{sid}/letter")
+def letter(sid: str, body: LetterAsk):
+    """Build a written confirmation letter draft for one lender from fixed paragraphs."""
+    s = find(sid)
+    with s.lock:
+        if s.call.phase != "done":
+            raise HTTPException(409, "finish the calls before drafting letters")
+        if not any(item["loan"] == body.loan for item in letters_for(s.call)):
+            raise HTTPException(404, "no letter is needed for that lender")
+        return draft_letter(sarvam, s.call.rescue, body.loan, body.language)
 
 
 @app.get("/audio/{key}.mp3")

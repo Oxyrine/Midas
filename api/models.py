@@ -50,6 +50,11 @@ class Written(Change):
     what: Annotated[str, StringConstraints(max_length=80)]
 
 
+class LetterAsk(Strict):
+    loan: Literal["A", "B", "C"]
+    language: Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"] = "ta-IN"
+
+
 class Jewel(Strict):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
     value: Value

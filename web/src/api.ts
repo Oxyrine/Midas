@@ -16,6 +16,26 @@ export type Waiting = { id: string; loan: string; topic: Topic; amount: number |
 
 export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean };
 
+export type LetterItem = {
+  loan: string;
+  kind: "plan" | "more_time";
+  title: string;
+  confirmed: boolean;
+  next_topic: string | null;
+};
+
+export type LetterDraft = {
+  loan: string;
+  kind: "plan" | "more_time";
+  title: string;
+  language: string;
+  lang: string;
+  language_name: string;
+  english: string;
+  translated: string | null;
+  english_only: boolean;
+};
+
 export type View = {
   id: string;
   phase: "start" | "lender" | "readback" | "accept" | "pause" | "done";
@@ -48,6 +68,7 @@ export type View = {
   mode: "replay" | "record" | "live";
   /** off: Midas cannot hear at all now. used_up: this rescue has no recordings left. */
   voice: "ready" | "used_up" | "off";
+  letters: LetterItem[];
   credits_left: number;
 };
 
@@ -96,3 +117,19 @@ export const change = (view: View, path: string, body: object = {}, method = "PO
 /** One recording, spoken by whoever the call is waiting for. */
 export const speak = (view: View, clip: Blob) =>
   request("POST", `/api/sessions/${view.id}/turn?${new URLSearchParams({ turn_id: crypto.randomUUID(), step: String(view.step) })}`, clip);
+
+/** Draft a written confirmation letter for one lender. Never changes the call. */
+export async function fetchLetter(view: View, loan: string, language = "ta-IN"): Promise<LetterDraft> {
+  const r = await fetch(`/api/sessions/${view.id}/letter`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ loan, language }),
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  if (r.status === 404) throw new Refused("No letter is needed for that lender.");
+  if (r.status === 409) throw new Refused("Finish the calls before drafting letters.");
+  throw new Refused("Could not load that letter. Try again.");
+}

@@ -1,7 +1,9 @@
-import type { View } from "../api";
+import { useEffect, useState } from "react";
+import type { Send } from "../App";
+import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { isRupees, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 
-export default function PlanPane({ view }: { view: View }) {
+export default function PlanPane({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
   const { plan, plus, loans } = view;
   const fees = plus.filter((p) => p.topic.endsWith("_fee"));
   const closing = plus.filter((p) => p.topic === "payoff").map((p) => p.loan);
@@ -62,6 +64,130 @@ export default function PlanPane({ view }: { view: View }) {
 
       <h3>Why this step</h3>
       <p className="why">{view.why}</p>
+
+      {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} />}
+    </section>
+  );
+}
+
+function Letters({ view, items, busy, send }: { view: View; items: LetterItem[]; busy: boolean; send: Send }) {
+  const nextLoan = items.find((i) => i.next_topic !== null)?.loan ?? items[0]!.loan;
+  const [selectedLoan, setSelectedLoan] = useState(nextLoan);
+  const [draft, setDraft] = useState<LetterDraft | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Follow the next lender waiting for written confirmation as each one is confirmed.
+  useEffect(() => {
+    const active = items.find((i) => i.next_topic !== null)?.loan;
+    if (active) setSelectedLoan(active);
+    else if (!items.some((i) => i.loan === selectedLoan)) setSelectedLoan(items[0]!.loan);
+  }, [items, view.step]);
+
+  const current = items.find((i) => i.loan === selectedLoan) ?? items[0]!;
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError("");
+    setCopied(false);
+    fetchLetter(view, current.loan, "ta-IN")
+      .then((d) => {
+        if (alive) setDraft(d);
+      })
+      .catch((e: unknown) => {
+        if (alive) {
+          setDraft(null);
+          setError(e instanceof Error ? e.message : "Could not load that letter.");
+        }
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [view.id, view.step, current.loan]);
+
+  async function copyLetter() {
+    if (!draft) return;
+    const text = draft.translated ? `${draft.translated}\n\n${draft.english}` : draft.english;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Copy failed. Select the text and copy it manually.");
+    }
+  }
+
+  return (
+    <section className="letters" aria-labelledby="letters-title">
+      <h3 id="letters-title">Get it in writing</h3>
+      <div className="letter-tabs" role="tablist" aria-label="Letters">
+        {items.map((item) => (
+          <button
+            key={`${item.kind}-${item.loan}`}
+            type="button"
+            role="tab"
+            aria-selected={item.loan === current.loan}
+            className={item.confirmed ? "letter-tab confirmed" : "letter-tab"}
+            onClick={() => setSelectedLoan(item.loan)}
+          >
+            {item.kind === "more_time" ? `Lender ${item.loan} (more time)` : `Lender ${item.loan}`}
+            {item.confirmed ? " ✓" : ""}
+          </button>
+        ))}
+      </div>
+      <p className="letter-title">
+        <strong>{current.title}</strong>
+        {current.confirmed ? " — Confirmed in writing" : ""}
+      </p>
+      {error && (
+        <p className="doubt" role="alert">
+          {error}
+        </p>
+      )}
+      {loading && !draft && (
+        <p className="letter-note" role="status">
+          Drafting letter
+        </p>
+      )}
+      {draft && (
+        <>
+          <p className="letter-note">
+            {draft.english_only
+              ? "English draft only. Check before sending."
+              : "Machine translated. Check before sending."}
+          </p>
+          <div className="letter-grid">
+            {draft.translated && (
+              <pre className="letter-body" lang={draft.lang}>
+                {draft.translated}
+              </pre>
+            )}
+            <pre className="letter-body letter-english" lang="en">
+              {draft.english}
+            </pre>
+          </div>
+          <div className="row">
+            <button type="button" onClick={copyLetter}>
+              {copied ? "Copied" : "Copy letter"}
+            </button>
+            {current.next_topic && (
+              <button
+                type="button"
+                className="main"
+                disabled={busy}
+                onClick={() => void send("/written", { loan: current.loan, what: current.next_topic })}
+              >
+                Confirmed in writing (simulated)
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

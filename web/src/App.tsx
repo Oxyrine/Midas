@@ -127,7 +127,7 @@ export default function App() {
         <main id="main" className="desk">
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} playLender={() => begin("judge")} />
           <LoanBoard view={view} />
-          <PlanPane view={view} />
+          <PlanPane view={view} busy={busy} send={send} />
         </main>
       )}
       <footer className="foot">
