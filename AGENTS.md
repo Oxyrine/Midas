@@ -1,7 +1,8 @@
 # Midas
 
 You are building Midas, a gold loan rescue desk. The spec is `docs/private/Midas build spec.md`
-(kept out of this public repo). Tests in the supplied files win over the spec if they disagree.
+(kept out of this public repo). What is left to build is in `docs/private/Midas final plan.md`, which wins over the spec.
+Tests in the supplied files win over the spec if they disagree.
 
 ## Rules
 
