@@ -8,7 +8,7 @@ SARVAM_MODE=record  use a saved answer if there is one, otherwise call Sarvam on
 SARVAM_MODE=live    call Sarvam for speech and chat; spoken audio still comes from the cache.
                     If the call fails, a saved answer to the same request is used instead
 
-The network calls follow Sarvam's docs as read on 25 Dec 2026 and have NOT been run yet.
+Every call was run against Sarvam on 25 Dec 2026, except browser WebM. Results: docs/first-calls.md
 """
 import base64
 import hashlib
@@ -32,7 +32,7 @@ SLOW = {"timeout_in_seconds": 20, "max_retries": 1}
 
 
 class BadAnswer(ValueError):
-    """The model replied, and was paid, but the reply was not valid JSON."""
+    """The model replied, and was paid, but the reply is unusable: broken JSON, or text it did not translate."""
 
 
 class NotRecorded(RuntimeError):
@@ -212,8 +212,11 @@ class Sarvam:
                                                     target_language_code=target,
                                                     model="sarvam-translate:v1",
                                                     request_options=SLOW).translated_text}
+        def check(a):
+            if a["text"].strip() == text.strip():  # a colon in the English made the Tamil model do this
+                raise BadAnswer("came back untranslated")
         cost = len(text) / 1000 * PRICE["translate_1k"]
-        return self._call("translate", [text, source, target], cost, run, lambda _: cost, True)["text"]
+        return self._call("translate", [text, source, target], cost, run, lambda _: cost, True, check)["text"]
 
     def read_notice(self, data, name, mime, schema, language="en-IN", wait=60):
         """Document AI Extract. One page. Made-up papers only: Sarvam keeps files for 45 days."""

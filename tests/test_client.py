@@ -129,3 +129,12 @@ def test_dictate(tmp_path):
     assert seen[0][0] == "/v2/dictate" and s.spent() == 0.05
     with pytest.raises(ValueError):
         s.dictate(b"clip", 31, "audio/webm")
+
+
+def test_untranslated_text_is_refused_and_not_saved(tmp_path):
+    """Seen on 25 Dec: a Tamil request with a colon in it came back in English, as a success."""
+    sdk = N(text=N(translate=lambda input, **_: N(translated_text=input + " ")))
+    s = Sarvam(tmp_path, "record", 1, sdk)
+    with pytest.raises(BadAnswer):
+        s.translate("Please confirm: the fee is ₹499.")
+    assert s.spent() > 0 and not list(tmp_path.glob("translate-*.json"))

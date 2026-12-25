@@ -12,7 +12,7 @@ Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
 - The planner, the question picker and the session rules, checked against a second search on made-up families
 - A Sarvam client that saves every answer, records what it cost and stops at a credit limit
 
-No call to Sarvam has been made yet.
+Each Sarvam product has answered at least one real call. What we learned is in [docs/first-calls.md](docs/first-calls.md).
 
 ## Run the tests
 

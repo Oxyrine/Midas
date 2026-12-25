@@ -35,9 +35,9 @@ def listen(s, name, *say):
 
 
 def prism(s, said):
-    question = {"frees": {"type": "choice", "instructions": "Will the lender release a jewel while the loan stays open?",
-                          "criteria": CHOICES}}
-    return s.decide(said, question)["frees"]
+    asked = "Will you let one jewel out while the loan stays open?"  # without the question a clear yes scores 0.13
+    return s.decide({"question": asked, "answer": said}, {"frees": {
+        "type": "choice", "instructions": "What did the lender answer to the question?", "criteria": CHOICES}})["frees"]
 
 
 def jobs(s):
@@ -58,7 +58,7 @@ def jobs(s):
     for voice in ("shubh_enhi_banking", "aparna_hi_customer"):
         yield f"Bulbul for lenders, {voice}", lambda v=voice: len(listen(
             s, v, "Twenty thousand four hundred. Two, zero, four, zero, zero. Sahi hai?", "hi-IN", v, 0.95))
-    yield "Translate", lambda: s.translate("Please confirm in writing: the release fee is ₹499 and the loan balance is ₹20,400.")
+    yield "Translate", lambda: s.translate("Please confirm in writing that the release fee is ₹499 and the loan balance is ₹20,400.")
     yield "Dictate, on Bulbul's own voice", lambda: s.dictate(
         s.say(MEENA, "ta-IN", "gokul_ta_narration"), 15, "audio/mpeg",
         'Return JSON only: {"jewel": string or null, "owed": rupees or null}. Use only what the speaker finally said.')
