@@ -79,6 +79,8 @@ class Rescue:
         out = []
         if topic not in NUMBERS or n is None:
             return out
+        if n < 0:
+            return ["the amount is below zero"]
         if topic in {"payoff", "release_fee", "join_fee"}:
             # small numbers are usually counts: "one bangle is fine, fee paanch sau"
             heard = [x for x in heard_numbers(transcript) if x >= 10]
@@ -101,6 +103,7 @@ class Rescue:
                 problems.append((f, why))
                 continue
             topic = f["topic"]
+            before = self.said.get((loan, topic)), self.loans[loan]
             if topic in QUESTIONS:
                 a = f["answer"] if f["answer"] in HARSHER else "unclear"  # "info" is not an answer
                 a = max(a, now.get(topic, a), key=HARSHER.index)          # same topic twice: the worse one
@@ -117,6 +120,8 @@ class Rescue:
                 yes = self.unpriced.pop((loan, COST_OF.get(topic)), None)
                 if yes:
                     self.said[loan, COST_OF[topic]] = yes
+            if before != (self.said.get((loan, topic)), self.loans[loan]) and not f.get("written"):
+                self.written = {w for w in self.written if w[1] != loan}  # it confirmed the old terms
             self.log.append((loan, f))
         return problems
 

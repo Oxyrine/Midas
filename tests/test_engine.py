@@ -72,3 +72,32 @@ def test_no_key_in_repo():
     assert names and ".env" not in names
     found = [n for n in names if (ROOT / n).is_file() and KEY.search((ROOT / n).read_text(encoding="utf-8", errors="ignore"))]
     assert not found
+
+
+def test_negative_amount_is_doubted():
+    r = until_c_answers()
+    assert r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=-500)])
+    assert ("C", "release_fee") not in r.known and r.loans["C"]["release_fee"] == 0
+    assert r.doubts("C", fact("release_days", amount=-1))
+
+
+def agreed():
+    r = until_c_answers()
+    r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499)])
+    r.written |= planner.needs(r.best(), r.loans)
+    assert r.status() == "ready_to_start"
+    return r
+
+
+@pytest.mark.parametrize("change", [fact("release_fee", amount=1_999), fact("frees", "no")])
+def test_change_cancels_that_lenders_written_yes(change):
+    r = agreed()
+    others = {w for w in r.written if w[1] != "C"}
+    r.hear("C", [change])
+    assert r.status() != "ready_to_start" and r.written == others
+
+
+def test_repeating_the_same_terms_keeps_the_written_yes():
+    r = agreed()
+    r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499)])
+    assert r.status() == "ready_to_start"
