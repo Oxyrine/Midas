@@ -6,7 +6,7 @@ from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from sarvam import client
-from sarvam.client import BadAnswer, Sarvam
+from sarvam.client import BadAnswer, NoticeUnread, Sarvam
 
 ASK = [{"role": "user", "content": "नमस्ते"}]
 SCHEMA = {"type": "object"}
@@ -73,3 +73,14 @@ def test_failed_call_counts_unless_surely_free(tmp_path, problem, charged):
     with pytest.raises((ApiError, httpx.HTTPError)):
         s.chat(ASK, SCHEMA)
     assert (s.spent() > 0) is charged and s.held == 0
+
+
+@pytest.mark.parametrize("problem", [ApiError(status_code=429), httpx.ConnectError("no wi-fi")])
+def test_notice_is_charged_once_sent(tmp_path, problem):
+    def get_status(**_):
+        raise problem
+    sdk = N(doc_ai=N(extract=lambda **_: N(job_id="j"), get_status=get_status))
+    s = Sarvam(tmp_path, "record", 2, sdk)
+    with pytest.raises(NoticeUnread):
+        s.read_notice(b"page", "notice.png", "image/png", SCHEMA)
+    assert s.spent() == 1

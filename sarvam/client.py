@@ -189,15 +189,18 @@ class Sarvam:
         """Document AI Extract. One page. Made-up papers only: Sarvam keeps files for 45 days."""
         def run():
             job = self.sdk.doc_ai.extract(file=[(name, data, mime)], schema=json.dumps(schema), language=language)
-            end = time.time() + wait
-            while time.time() < end:
-                state = self.sdk.doc_ai.get_status(job_id=job.job_id).status
-                if state in ("completed", "partially_completed"):
-                    r = self.sdk.doc_ai.get_results(job_id=job.job_id)
-                    return json.loads(json.dumps({"fields": r.result, "notes": r.annotations}, default=lambda o: o.dict()))
-                if state in ("failed", "rejected"):
-                    break
-                time.sleep(5)
+            try:  # the page is paid for from here on, whatever goes wrong
+                end = time.time() + wait
+                while time.time() < end:
+                    state = self.sdk.doc_ai.get_status(job_id=job.job_id).status
+                    if state in ("completed", "partially_completed"):
+                        r = self.sdk.doc_ai.get_results(job_id=job.job_id)
+                        return json.loads(json.dumps({"fields": r.result, "notes": r.annotations}, default=lambda o: o.dict()))
+                    if state in ("failed", "rejected"):
+                        break
+                    time.sleep(5)
+            except Exception as e:
+                raise NoticeUnread("notice could not be read; use the typed form") from e
             raise NoticeUnread("notice could not be read; use the typed form")
         return self._call("extract", [hashlib.sha256(data).hexdigest(), schema, language], PRICE["page"], run,
                           lambda _: PRICE["page"], True)
