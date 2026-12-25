@@ -1,0 +1,50 @@
+import type { Label, Line, Topic, View } from "./api";
+
+const indian = new Intl.NumberFormat("en-IN");
+
+export const rupees = (n: number) => `₹${indian.format(n)}`;
+
+/** bangle2 is shown as Bangle 2 */
+export const jewelName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/(\D)(\d+)$/, "$1 $2");
+
+export const isRupees = (topic: Topic) => topic === "payoff" || topic.endsWith("_fee");
+
+export const QUESTION: Partial<Record<Topic, string>> = {
+  joins: "Combine the family's loans",
+  takes: "Take an extra jewel",
+  frees: "Free one jewel",
+};
+
+export const NUMBER: Partial<Record<Topic, string>> = {
+  payoff: "amount to close the loan",
+  release_fee: "fee to free a jewel",
+  join_fee: "fee to combine the loans",
+  release_days: "days to return a jewel",
+  intake_days: "days to test a jewel",
+};
+
+export const ANSWER: Record<Label, string> = {
+  yes: "Yes",
+  yes_if: "Yes, with a condition",
+  needs_approval: "Must ask a manager",
+  no: "Refused",
+  unclear: "No clear answer",
+};
+
+export const STATUS: Record<View["status"], string> = {
+  estimate: "Estimate",
+  waiting_for_manager: "Waiting for manager",
+  partly_fixed: "Partly fixed",
+  ready_to_start: "Ready to start",
+};
+
+export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);
+
+export const loansText = (ids: string[], word = "Loan") => `${word}${ids.length === 1 ? "" : "s"} ${ids.join(" and ")}`;
+
+/** So the right voice and letters are used. Midas speaks Hindi in Roman letters. */
+export function langOf(line: Pick<Line, "text" | "language">) {
+  if (/[\u0B80-\u0BFF]/.test(line.text)) return "ta";
+  if (/[\u0900-\u097F]/.test(line.text)) return "hi";
+  return line.language === "hi-IN" ? "hi-Latn" : undefined;
+}

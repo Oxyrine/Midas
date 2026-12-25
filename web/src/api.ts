@@ -1,0 +1,90 @@
+/** What the server sends after every step. The page draws this and never works out an amount. */
+export type Topic = "joins" | "takes" | "frees" | "payoff" | "release_fee" | "join_fee" | "release_days" | "intake_days";
+export type Label = "yes" | "yes_if" | "needs_approval" | "no" | "unclear";
+
+export type Loan = {
+  owed: number;
+  payoff: number;
+  limit: number;
+  deadline: number;
+  short: number;
+  room: number;
+  items: { name: string; value: number; must_keep: boolean }[];
+};
+
+export type Waiting = { id: string; loan: string; topic: Topic; amount: number | null; quote: string; doubts: string[] };
+
+export type Line = { who: string; to?: string; text: string; language?: string; typed: boolean };
+
+export type View = {
+  id: string;
+  phase: "start" | "lender" | "readback" | "accept" | "pause" | "done";
+  step: number;
+  fallback: "type" | "buttons" | null;
+  can_undo: boolean;
+  speaking_to: string;
+  asking: Topic | null;
+  opening: { one_by_one: number; together: number };
+  cash: number;
+  loans: Record<string, Loan>;
+  answers: { loan: string; topic: Topic; label: Label }[];
+  plan: {
+    cash_now: number;
+    cash_to_fix_all: number;
+    unfixed: string[];
+    moves: [string, string, string][];
+    pay: Record<string, number>;
+    close: string[];
+    join: { to: string; takes: string[]; fee: number; new_loan: number } | null;
+  };
+  plus: { loan: string; topic: Topic }[];
+  watch: string | null;
+  next: { action: string; loan: string | null; topic: string | null };
+  why: string;
+  waiting: Waiting[];
+  status: "estimate" | "waiting_for_manager" | "partly_fixed" | "ready_to_start";
+  say: { to: string; language: string; text: string; audio: string | null }[];
+  log: Line[];
+  mode: "replay" | "record" | "live";
+  credits_left: number;
+};
+
+export type Household = {
+  cash: number;
+  loans: { owed: number; deadline: number; limit: number | null; jewels: { name: string; value: number; must_keep: boolean }[] }[];
+};
+
+/** gone: the call no longer exists. page: the state as it is now, when a click came too late. */
+export class Refused extends Error {
+  constructor(message: string, readonly gone = false, readonly page?: View) {
+    super(message);
+  }
+}
+
+async function request(method: string, url: string, body?: object): Promise<View> {
+  const go = () =>
+    fetch(url, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(40_000),
+    });
+  // One more try is harmless: the server answers a repeated turn_id with the result it already has.
+  const r = await go().catch(go).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  const problem = await r.json().catch(() => ({}));
+  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 409) throw new Refused("The call had already moved on, so that click changed nothing.", false, problem.page);
+  if (r.status === 429) throw new Refused("Too many calls have started from your network in the last hour. Try again later.");
+  if (r.status === 422) throw new Refused("Midas can't use those details. Check each amount, and give every jewel in a loan its own name.");
+  throw new Refused("Something went wrong at Midas. Nothing was changed, so you can try again.");
+}
+
+export const startCall = (start: "meena" | "judge") => request("POST", "/api/sessions", { start });
+
+export const readCall = (id: string) => request("GET", `/api/sessions/${encodeURIComponent(id)}`);
+
+export const change = (view: View, path: string, body: object = {}, method = "POST") =>
+  request(method, `/api/sessions/${view.id}${path}`, { turn_id: crypto.randomUUID(), step: view.step, ...body });

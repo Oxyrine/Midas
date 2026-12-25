@@ -1,0 +1,18 @@
+"""Words the page may never show, whoever edits it next."""
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGE = [p for folder in ("src", "public") for p in (ROOT / "web" / folder).rglob("*") if p.suffix in {".ts", ".tsx", ".html", ".txt"}]
+
+
+@pytest.mark.parametrize("path", [*PAGE, ROOT / "web" / "index.html"], ids=lambda p: p.name)
+def test_page_makes_no_promises(path):
+    assert not re.search(r"\b(safe|safely|approved|guaranteed?)\b", path.read_text(encoding="utf-8"), re.IGNORECASE)
+
+
+def test_page_says_it_is_simulated():
+    app = (ROOT / "web/src/App.tsx").read_text(encoding="utf-8")
+    assert len(PAGE) > 8 and "Simulated lenders. Made-up family." in app and "not financial advice" in app

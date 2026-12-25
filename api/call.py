@@ -314,7 +314,7 @@ class Call:
             "asking": self.topic if self.phase in ("lender", "readback") else None,
             "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
             "cash": r.cash,
-            "loans": {i: {"owed": l["owed"], "limit": l["limit"], "deadline": l["deadline"],
+            "loans": {i: {"owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
                           "short": max(0, -cover[i]), "room": max(0, cover[i]),
                           "items": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                       for i, l in r.loans.items()},
@@ -352,7 +352,8 @@ class Call:
         if action == "unknown":
             return f"{loan} has not given the {number}, so this plan is not complete."
         if action == "get_written":
-            return f"Next: get {loan}'s answer in writing ({topic})."
+            what = f"that it will take the extra {plain(topic[7:])}" if topic.startswith("accept ") else IN_WRITING[topic]
+            return f"Next: ask lender {loan} to confirm in writing {what}."
         return "Every yes this plan needs is in writing."
 
     def _watch(self, p):
@@ -370,6 +371,11 @@ class Call:
         names = [plain(n) for n, _, t in p["moves"] if t == to]
         return (f"{to} must value the {names[0] if len(names) == 1 else 'extra jewels'} at "
                 f"{rupees(lowest_value(l['owed'], held, l['limit'], paid))} or more")
+
+
+IN_WRITING = {"payoff quote": "the amount to close the loan", "exact amount due": "the exact amount due",
+              "written refinance offer": "the offer to combine the loans", "release date": "the date it returns the jewel",
+              "part-release terms": "the terms for freeing one jewel"}
 
 
 def _loans(ids):

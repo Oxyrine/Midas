@@ -67,6 +67,7 @@ def test_where_the_demo_stops_for_a_person():
     assert call.phase == "accept"
     call.decide(v["waiting"][1]["id"], accept=True)
     v = call.view()
+    assert v["loans"]["C"]["payoff"] == 20_400
     assert v["phase"] == "pause" and v["say"][0]["language"] == "ta-IN" and "₹20,400" in v["say"][0]["text"]
     call.go()
     assert (call.phase, call.loan, call.topic) == ("lender", "B", "takes")
@@ -247,12 +248,16 @@ def test_written_yeses_reach_ready():
     rehearse(call, LINES["demo"][4:])
     with pytest.raises(NotNow):
         call.confirm_written("A", "part-release terms")
-    asked = []
+    asked, whys = [], []
     while (n := call.view()["next"])["action"] == "get_written":
         assert call.view()["status"] == "estimate"
+        whys.append(call.view()["why"])
         call.confirm_written(n["loan"], n["topic"])
         asked.append((n["loan"], n["topic"]))
     assert ("C", "part-release terms") in asked and len(asked) == 3
+    assert whys == ["Next: ask lender A to confirm in writing that it will take the extra bangle.",
+                    "Next: ask lender B to confirm in writing the exact amount due.",
+                    "Next: ask lender C to confirm in writing the terms for freeing one jewel."]
     assert call.view()["status"] == "ready_to_start"
 
 

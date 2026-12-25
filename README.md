@@ -12,9 +12,23 @@ Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
 - The planner, the question picker and the session rules, checked against a second search on made-up families
 - Turning a lender's Hindi, Tamil or English reply into facts, with a second model that can block a yes ([scores](docs/understanding.md))
 - The whole conversation through an API, by typing or with buttons: read-back, accepting amounts, one follow-up, undo, and playing a lender yourself
+- The page: the call, the plan and every jewel's place side by side, on a laptop or a phone
 - A Sarvam client that saves every answer, records what it cost and stops at a credit limit
 
 Each Sarvam product has answered at least one real call. What we learned is in [docs/first-calls.md](docs/first-calls.md).
+
+## Try it
+
+Needs [uv](https://docs.astral.sh/uv/) and Node 24. No API key is needed: the demo's lines run on saved Sarvam answers.
+
+```sh
+uv sync
+npm ci --prefix web
+npm run build --prefix web
+uv run uvicorn api.main:app --port 8000
+```
+
+Then open http://127.0.0.1:8000.
 
 ## Run the tests
 

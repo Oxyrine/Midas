@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from "react";
+import { change, readCall, Refused, startCall, type View } from "./api";
+import CallPane from "./components/CallPane";
+import LoanBoard from "./components/LoanBoard";
+import Opening from "./components/Opening";
+import PlanPane from "./components/PlanPane";
+
+export type Send = (path: string, body?: object, method?: string) => Promise<boolean>;
+
+const SAVED = "midas-call";
+type Start = "meena" | "judge";
+
+function saved(): { id: string; start: Start } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(SAVED) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const [view, setView] = useState<View | null>(null);
+  const [start, setStart] = useState<Start>(saved()?.start ?? "meena");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [ended, setEnded] = useState(false);
+  const working = useRef(false);
+
+  /** One request at a time. Whatever comes back is the whole page. */
+  async function run(get: () => Promise<View>) {
+    if (working.current) return false;
+    working.current = true;
+    setBusy(true);
+    setNote("");
+    try {
+      setView(await get());
+      return true;
+    } catch (e) {
+      const problem = e instanceof Refused ? e : new Refused("Something went wrong on this page. Reload it to carry on.");
+      if (problem.page) setView(problem.page);
+      if (problem.gone) setEnded(true);
+      else setNote(problem.message);
+      return false;
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
+  const begin = (who: Start) =>
+    run(async () => {
+      const v = await startCall(who);
+      sessionStorage.setItem(SAVED, JSON.stringify({ id: v.id, start: who }));
+      setStart(who);
+      setEnded(false);
+      return v;
+    });
+
+  useEffect(() => {
+    const old = saved();
+    if (old) void run(() => readCall(old.id));
+    else void begin("meena");
+  }, []);
+
+  const send: Send = (path, body, method) => run(() => change(view!, path, body, method));
+
+  if (ended)
+    return (
+      <main className="message">
+        <h1>This call ended because the demo restarted</h1>
+        <p>Midas keeps calls in memory only, so nothing from it was saved.</p>
+        <button className="main" disabled={busy} onClick={() => begin(start)}>
+          Start again
+        </button>
+        {note && <p role="alert">{note}</p>}
+      </main>
+    );
+
+  if (!view)
+    return (
+      <main className="message">
+        <h1>Midas</h1>
+        {note ? (
+          <>
+            <p role="alert">{note}</p>
+            <button className="main" disabled={busy} onClick={() => begin("meena")}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p role="status">Opening the family's loans. If the demo was asleep, this takes about a minute.</p>
+        )}
+      </main>
+    );
+
+  const opening = view.phase === "start";
+  return (
+    <div className={opening ? "app on-opening" : "app"}>
+      <a className="skip" href="#main">
+        Skip to the call
+      </a>
+      <header className="top">
+        <strong>Midas</strong>
+        <span className="simulated">Simulated lenders. Made-up family.</span>
+        {!opening && (
+          <div className="tools">
+            <button disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+              Undo
+            </button>
+            <button disabled={busy} onClick={() => begin("meena")}>
+              New call
+            </button>
+          </div>
+        )}
+      </header>
+      {note && (
+        <p className="note" role="alert">
+          {note}
+        </p>
+      )}
+      {opening ? (
+        <Opening view={view} busy={busy} send={send} playLender={() => begin("judge")} />
+      ) : (
+        <main id="main" className="desk">
+          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} playLender={() => begin("judge")} />
+          <LoanBoard view={view} />
+          <PlanPane view={view} />
+        </main>
+      )}
+      <footer className="foot">
+        <span>This is a demo, not financial advice.</span>
+        {view.mode === "replay" && <span>Running on saved Sarvam answers, so new wording opens the answer buttons.</span>}
+        {view.mode !== "replay" && view.credits_left <= 0 && <span>Today's Sarvam credits are used up. The answer buttons still work.</span>}
+      </footer>
+    </div>
+  );
+}

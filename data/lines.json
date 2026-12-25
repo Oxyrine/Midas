@@ -1,28 +1,28 @@
 {
   "demo": [
-    {"say": "Nahi, doosre lenders ke loans hum nahi lete.", "facts": [
+    {"language": "hi-IN", "say": "Nahi, doosre lenders ke loans hum nahi lete.", "facts": [
       {"topic": "joins", "answer": "no", "amount": null, "quote": "doosre lenders ke loans hum nahi lete"}]},
-    {"say": "Haan, checking ke baad le sakte hain.", "facts": [
+    {"language": "hi-IN", "say": "Haan, checking ke baad le sakte hain.", "facts": [
       {"topic": "takes", "answer": "yes_if", "amount": null, "quote": "checking ke baad le sakte hain"}]},
-    {"say": "Doosre loans hum nahi lete. Normally loan close karna padta hai, twenty thousand four hundred. Gold do din mein milega. Part-release ke liye manager se poochna hoga.", "facts": [
+    {"language": "hi-IN", "say": "Doosre loans hum nahi lete. Normally loan close karna padta hai, twenty thousand four hundred. Gold do din mein milega. Part-release ke liye manager se poochna hoga.", "facts": [
       {"topic": "joins", "answer": "no", "amount": null, "quote": "Doosre loans hum nahi lete"},
       {"topic": "frees", "answer": "needs_approval", "amount": null, "quote": "Part-release ke liye manager se poochna hoga"},
       {"topic": "payoff", "answer": "info", "amount": 20400, "quote": "twenty thousand four hundred"},
       {"topic": "release_days", "answer": "info", "amount": 2, "quote": "Gold do din mein milega"}]},
-    {"say": "Nahi, na extra gold lete hain, na doosre loans.", "facts": [
+    {"language": "hi-IN", "say": "Nahi, na extra gold lete hain, na doosre loans.", "facts": [
       {"topic": "takes", "answer": "no", "amount": null, "quote": "na extra gold lete hain"},
       {"topic": "joins", "answer": "no", "amount": null, "quote": "na doosre loans"}]},
-    {"say": "Haan, is scheme mein ho sakta hai. Fee four ninety-nine rupees.", "facts": [
+    {"language": "hi-IN", "say": "Haan, is scheme mein ho sakta hai. Fee four ninety-nine rupees.", "facts": [
       {"topic": "frees", "answer": "yes", "amount": null, "quote": "is scheme mein ho sakta hai"},
       {"topic": "release_fee", "answer": "info", "amount": 499, "quote": "Fee four ninety-nine rupees"}]}
   ],
   "judge": [
-    {"say": "Yes, but the fee is ₹1,999.", "facts": [
+    {"language": "en-IN", "say": "Yes, but the fee is ₹1,999.", "facts": [
       {"topic": "frees", "answer": "yes", "amount": null, "quote": "Yes"},
       {"topic": "release_fee", "answer": "info", "amount": 1999, "quote": "the fee is ₹1,999"}]},
-    {"say": "No, we don't allow part-release.", "facts": [
+    {"language": "en-IN", "say": "No, we don't allow part-release.", "facts": [
       {"topic": "frees", "answer": "no", "amount": null, "quote": "No, we don't allow part-release."}]},
-    {"say": "I still need to ask my manager.", "facts": [
+    {"language": "en-IN", "say": "I still need to ask my manager.", "facts": [
       {"topic": "frees", "answer": "needs_approval", "amount": null, "quote": "I still need to ask my manager."}]}
   ]
 }

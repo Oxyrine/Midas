@@ -17,6 +17,12 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest -q
       - run: for seed in $(seq 1 10); do uv run python -m tests.stress 1000 $seed; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: npm audit --prefix web --omit=dev
       # only what the live site installs
       - run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o requirements.txt
       - run: uvx pip-audit -r requirements.txt --disable-pip
