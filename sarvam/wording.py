@@ -1,0 +1,74 @@
+"""What Midas says. Fixed sentences with the amounts filled in by code; no AI and no network here."""
+import re
+
+from engine.session import TENS, UNITS
+
+SMALL = {n: w for w, n in (UNITS | TENS).items()}
+
+ASK = {  # to a lender: spoken Hindi in Roman letters, amounts in English number words
+    "joins": "Kya aap uske {all} gold loans ek loan mein combine kar sakte hain?",
+    "takes": "Kya aap is loan mein ek extra {jewel} lenge?",
+    "frees": "Loan close kiye bina ek {jewel} release ho sakta hai?",
+    "again": "Kya is scheme mein part-release allowed hai? Ek {jewel} {value} ka hai, aur loan {owed} ka.",
+    "payoff": "Aaj loan close karne ke liye total kitna dena hoga?",
+    "release_fee": "Ek {jewel} release karne ki fee kitni hai?",
+    "join_fee": "Loans combine karne ki fee kitni hai?",
+    "release_days": "Gold kitne din mein milega?",
+    "read_back": "{words}. {digits}. Sahi hai?",
+    "no_fee": "Koi fee nahi. Sahi hai?",
+    "hello": "Namaste. Main Midas hoon, ek AI assistant. Meena ji line par hain. "
+             "Kya main sun sakta hoon aur kuch sawaal pooch sakta hoon?"}
+
+TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never written by AI
+    "must_check_payoff": "வழக்கமா கடனை முடிக்கணுமாம், {payoff}. ஒரு {jewel_obj} மட்டும் விடலாமான்னு மேனேஜர்கிட்ட கேட்கணுமாம். "
+                         "கேட்கச் சொல்லட்டுமா?",
+    "must_check": "{lender} மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?",
+    "unclear": "{lender} தெளிவா பதில் சொல்லல. அடுத்த கேள்வியைக் கேட்கலாமா?",
+    "refused": "சரி, {lender} கூடுதல் நகை எடுக்க மாட்டாங்க. அந்த வழி வேண்டாம்.",
+    "still_open": "{lender} மேனேஜர் பதில் இன்னும் வரல. அதைக் கேட்கலாமா?",
+    "new_plan": "ஒரு {jewel_obj} விடுவிக்க {fee}. இப்போ மொத்தம் {cash} போதும்.",
+    "enough": "இப்போ மொத்தம் {cash} போதும்.",
+    "nothing": "இப்போ எதுவும் கட்ட வேண்டாம்.",
+    "partly": "இப்போ முழுசா சரி பண்ண முடியாது. {cash} கட்டினா {jewel_obj} பாதுகாக்கலாம். மத்ததுக்கு நேரம் கேட்கலாம்.",
+    "too_little": "இப்போ இருக்கிற பணத்துல சரி பண்ண முடியாது. நேரம் கேட்கலாம்.",
+    "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
+    "no_answer_yet": "{lender} பதில் இன்னும் வரல."}
+
+JEWELS = {  # the Tamil word as the object of a sentence
+    "bangle": "வளையலை", "necklace": "நெக்லஸை", "chain": "செயினை", "ring": "மோதிரத்தை", "earring": "கம்மலை", "jewel": "நகையை"}
+
+
+def rupees(n):
+    """₹1,50,000: the last three digits, then pairs."""
+    head, tail = str(abs(n))[:-3], str(abs(n))[-3:]
+    head = re.sub(r"(?<=\d)(?=(\d\d)+$)", ",", head)
+    return ("−" if n < 0 else "") + "₹" + (head + "," if head else "") + tail
+
+
+def amount_words(n):
+    """English number words, the way Hindi and Tamil speakers say amounts: lakh, thousand, hundred."""
+    if n < 21 or (n < 100 and n % 10 == 0):
+        return SMALL[n]
+    for size, word in ((100_000, "lakh"), (1_000, "thousand"), (100, "hundred"), (10, "")):
+        if n >= size:
+            head = amount_words(n // size) + " " + word if word else SMALL[n // 10 * 10]
+            return head.strip() + (" " + amount_words(n % size) if n % size else "")
+
+
+def digit_words(n):
+    return ", ".join(SMALL[int(d)] for d in str(n))
+
+
+def plain(name):
+    """bangle2 -> bangle, ring (B) -> ring."""
+    return re.sub(r"\s*(\(\w+\)|\d+)$", "", re.sub(r"\s*\(\w+\)$", "", name)).strip()
+
+
+def jewel(name):
+    """The word Midas may say aloud. A name someone typed in is never spoken."""
+    word = plain(name).lower()
+    return word if word in JEWELS else "jewel"
+
+
+def read_back(n):
+    return ASK["read_back"].format(words=amount_words(n).capitalize(), digits=digit_words(n).capitalize()) if n else ASK["no_fee"]

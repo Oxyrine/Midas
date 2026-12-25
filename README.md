@@ -11,6 +11,7 @@ Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
 
 - The planner, the question picker and the session rules, checked against a second search on made-up families
 - Turning a lender's Hindi, Tamil or English reply into facts, with a second model that can block a yes ([scores](docs/understanding.md))
+- The whole conversation through an API, by typing or with buttons: read-back, accepting amounts, one follow-up, undo, and playing a lender yourself
 - A Sarvam client that saves every answer, records what it cost and stops at a credit limit
 
 Each Sarvam product has answered at least one real call. What we learned is in [docs/first-calls.md](docs/first-calls.md).

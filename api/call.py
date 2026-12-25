@@ -1,0 +1,393 @@
+"""One conversation: whose turn it is, which amounts still wait for a yes, and what the page shows. No AI and no network.
+
+Every rupee figure comes from engine/. This file only decides what happens next.
+"""
+import copy
+import json
+from collections import deque
+from functools import wraps
+from pathlib import Path
+
+from engine.planner import QUESTIONS, band, demo, simple_topup
+from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
+from sarvam.wording import ASK, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
+
+LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
+RUPEES = {"payoff", "release_fee", "join_fee"}  # read back digit by digit; days go straight to Meena
+MOST = 10_000_000  # ₹1 crore. Anything larger was misheard, and the planner counts on sums below 10**9
+TRIES = 2
+
+
+class NotNow(ValueError):
+    """This move does not fit the moment. Nothing was changed."""
+
+
+def change(*phases):
+    """A public move: allowed only in these phases, undone if it fails, and undoable if it works."""
+    def wrap(move):
+        @wraps(move)
+        def run(self, *args, **kw):
+            if self.phase not in phases:
+                raise NotNow(f"{move.__name__} is not possible now")
+            before = self._copy()
+            try:
+                self.fallback = None
+                move(self, *args, **kw)
+            except Exception:
+                self.__dict__.update(before)
+                raise
+            self.past.append(before)
+            self.step += 1
+        return run
+    return wrap
+
+
+class Desk(Rescue):
+    """Rescue that remembers its last few plans. The page asks for the same one many times, and with nine jewels each takes 0.15 s."""
+    def _once(self, make, *key):
+        memo, key = self.__dict__.setdefault("memo", {}), repr((self.loans, self.said, *key))
+        if key not in memo:
+            if len(memo) > 8:
+                memo.clear()
+            memo[key] = make()
+        return memo[key]
+
+    def best(self, cash=None, **kw):
+        return self._once(lambda: super(Desk, self).best(cash, **kw), "best", self.cash if cash is None else cash, kw)
+
+    def best_plan(self):
+        return self.best()
+
+    def next(self):
+        return self._once(super().next, "next", sorted(self.known), sorted(self.followed), sorted(self.written))
+
+
+class Call:
+    def __init__(self, start="meena"):
+        self.step, self.past = 0, deque(maxlen=60)
+        self._begin(demo(), 25_000)
+        if start == "judge":  # the demo, played up to Midas's second question to C
+            self.go()
+            rehearse(self, LINES["demo"][:4])
+            self._start_here()
+
+    def _begin(self, loans, cash):
+        self.rescue = Desk(loans, cash)
+        self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
+        self.waiting, self.count = [], 0        # amounts nobody has accepted yet
+        self.tries, self.gave_up = {}, set()    # (loan, number)
+        self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
+        self.greeted, self.say, self.log = False, [], []
+        self.now = self.rescue.next()
+        self._start_here()
+
+    def _start_here(self):
+        self.past.clear()
+        self.first = self._copy()
+
+    def _copy(self):
+        return copy.deepcopy({k: v for k, v in vars(self).items() if k not in ("past", "step", "first")})
+
+    # ---- moves ------------------------------------------------------------
+    @change("start", "pause")
+    def go(self, yes=True, text=None):
+        """Meena's yes: Midas asks its next question. Her "not now" ends the call with the plan as it is."""
+        self._note("meena", text)
+        self.now = action, loan, topic, _ = self._next()
+        if not yes or action not in ("ask", "follow_up", "get_detail"):
+            return self._finish()
+        if action == "follow_up":
+            self.rescue.asked_again(loan, topic)
+        self._ask(loan, topic, again=action == "follow_up")
+
+    @change("lender", "readback")
+    def lender_says(self, text, facts, typed):
+        self._note(self.loan, text, typed)
+        reading = self.topic if self.phase == "readback" else None
+        answers = [f for f in facts if f["topic"] in QUESTIONS]
+        self.rescue.hear(self.loan, answers, text)
+        for f in facts:
+            if f["topic"] in NUMBERS and f["answer"] not in OPEN | {"no"} and f["amount"] is not None and 0 <= f["amount"] <= MOST:
+                self._hold(f["topic"], f["amount"], f.get("quote") or text, text)
+        self.refused = self.loan if any((f["topic"], f["answer"]) == ("takes", "no") for f in answers) else self.refused
+        heard = {f["topic"] for f in answers} | {w["topic"] for w in self.waiting if w["loan"] == self.loan}
+        if reading:
+            return self._onward()  # a new number is read back, and without one the same number is read again
+        if self.topic in heard:
+            if self.rescue.said.get((self.loan, self.topic)) in OPEN:
+                self.open = self.loan, self.topic
+            self._onward()
+        elif self.topic in QUESTIONS:
+            self.fallback = "buttons"
+        else:
+            self._failed(self.topic)
+
+    @change("start", "lender", "readback", "accept", "pause")
+    def stuck(self, text, typed):
+        """The words arrived but could not be understood: a person presses the answer instead."""
+        self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
+        self.fallback = "type" if self.phase == "accept" and self.waiting[0]["amount"] is None else "buttons"
+
+    @change("readback")
+    def readback(self, ok, text=None, typed=True):
+        self._note(self.loan, text, typed)
+        item = self._reading()
+        if not ok:
+            return self._failed(item["topic"])
+        item["read"] = True
+        self._onward()
+
+    @change("accept")
+    def decide(self, fact_id, accept=False, amount=None, text=None):
+        """Meena accepts an amount, types the right one, or turns it down."""
+        item = next((w for w in self.waiting if w["id"] == fact_id), None)
+        if item is None or (accept and amount is None and item["amount"] is None):
+            raise NotNow("there is no such amount to accept")
+        self._note("meena", text)
+        self.loan, topic, typed_box = item["loan"], item["topic"], item["amount"] is None
+        if amount is not None or accept:
+            n = item["amount"] if amount is None else amount
+            said = item["text"] if amount is None else ""  # a typed amount is not compared with the spoken words
+            doubts = self.rescue.hear(self.loan, [{"topic": topic, "answer": "info", "amount": n}], said)
+            if not doubts:
+                self.waiting.remove(item)
+                return self._onward()
+            if typed_box:
+                item["doubts"], self.fallback = doubts[0][1], "type"
+                return None
+        elif typed_box:  # leave it unknown; the page keeps saying that it is
+            self.waiting.remove(item)
+            self.gave_up.add((self.loan, topic))
+            return self._onward()
+        self._failed(topic)
+
+    @change("done")
+    def confirm_written(self, loan, what):
+        if self.now[:3] != ("get_written", loan, what):
+            raise NotNow("that is not what is waiting to be written")
+        self.rescue.written.add((what, loan))
+        self.now = self._next()
+
+    def undo(self):
+        if not self.past:
+            raise NotNow("nothing to undo")
+        self.__dict__.update(self.past.pop())
+        self.step += 1
+
+    def restart(self):
+        self.past.clear()
+        self.__dict__.update(copy.deepcopy(self.first))
+        self.step += 1
+
+    def household(self, loans, cash):
+        self._begin(loans, cash)
+        self.step += 1
+
+    # ---- what happens next --------------------------------------------------
+    def _next(self):
+        """rescue.next(), but a number given up on is not asked for again."""
+        action, loan, topic, why = self.rescue.next()
+        if action == "get_detail" and (loan, topic) in self.gave_up:
+            left = [row for row in self.rescue.not_heard() if row[:2] not in self.gave_up]
+            return ("get_detail", *left[0]) if left else ("unknown", loan, topic, why)
+        return action, loan, topic, why
+
+    def _onward(self):
+        self.say = []
+        if item := self._reading():
+            self.phase, self.loan, self.topic = "readback", item["loan"], item["topic"]
+            return self._speak(self.loan, read_back(item["amount"]))
+        if self.waiting:
+            self.phase = "accept"
+            self.fallback = "type" if self.waiting[0]["amount"] is None else None
+            return None
+        self.now = action, loan, topic, _ = self._next()
+        if action in ("ask", "get_detail") and not self.open:
+            return self._ask(loan, topic)
+        if action in ("ask", "get_detail", "follow_up"):
+            self.phase = "pause"
+            self._explain(loan)
+            self.open = self.refused = None
+            return None
+        self._finish()
+
+    def _ask(self, loan, topic, again=False):
+        self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
+        if not self.greeted:
+            self.greeted = True
+            self._speak(loan, ASK["hello"])
+        name = self._jewel(loan, topic)
+        l = self.rescue.loans[loan]
+        self._speak(loan, ASK["again" if again and topic == "frees" else topic].format(
+            all="teeno" if len(self.rescue.loans) == 3 else "saare", jewel=jewel(name), value=amount_words(l["items"][name][0]) if name in l["items"] else "", owed=amount_words(l["owed"])))
+
+    def _failed(self, topic):
+        """A number was wrong or missing. Ask once more, then let someone type it."""
+        key = self.loan, topic
+        self.waiting = [w for w in self.waiting if (w["loan"], w["topic"]) != key]
+        self.tries[key] = self.tries.get(key, 0) + 1
+        if self.tries[key] < TRIES:
+            return self._ask(self.loan, topic)
+        self.rescue.cannot_price(self.loan, topic)
+        self._hold(topic, None, "", "")
+        self._onward()
+
+    def _finish(self):
+        self.phase, self.say, self.open, self.refused = "done", [], None, None
+        p, r = self.rescue.best_plan(), self.rescue
+        out = {i for _, i, _ in p["moves"]} - set(p["close"]) - set(p.get("join", {"takes": ()})["takes"])
+        freed = next(((name, i) for name, i, _ in p["moves"] if i in out and r.loans[i]["release_fee"]), None)
+        unknown, waits = r.not_heard(), [i for (i, _), a in r.said.items() if a in OPEN]
+        cash = rupees(p["cash"])
+        if p["unfixed"]:
+            covered = [n for i, l in r.loans.items() if i in p["pay"] or any(to == i for _, _, to in p["moves"])
+                       for n, (_, must) in sorted(l["items"].items(), key=lambda kv: not kv[1][1])]
+            self._tell("partly", cash=cash, jewel_obj=JEWELS[jewel(covered[0])]) if covered else self._tell("too_little")
+        elif unknown:
+            self._tell("so_far", cash=cash, lender=unknown[0][0])
+        elif freed:
+            self._tell("new_plan", cash=cash, fee=rupees(r.loans[freed[1]]["release_fee"]), jewel_obj=JEWELS[jewel(freed[0])])
+        else:
+            self._tell("enough" if p["cash"] else "nothing", cash=cash)
+        if waits:
+            self._tell("no_answer_yet", lender=waits[-1])
+
+    def _explain(self, asking):
+        """Tell Meena, in Tamil, why the call is on hold."""
+        if not self.open:
+            if self.refused:
+                self._tell("refused", lender=self.refused)
+            return self._tell("still_open", lender=asking)
+        loan, topic = self.open
+        if self.rescue.said[self.open] == "unclear":
+            self._tell("unclear", lender=loan)
+        elif topic == "frees" and (loan, "payoff") in self.rescue.known:
+            self._tell("must_check_payoff", payoff=rupees(self.rescue.loans[loan]["payoff"]),
+                       jewel_obj=JEWELS[jewel(self._jewel(loan, topic))])
+        else:
+            self._tell("must_check", lender=loan)
+
+    # ---- small helpers -------------------------------------------------------
+    def _hold(self, topic, amount, quote, text):
+        l = self.rescue.loans[self.loan]
+        if amount is not None and (self.loan, topic) in self.rescue.known and l[topic] == amount:
+            return  # said again, nothing new
+        self.waiting = [w for w in self.waiting if (w["loan"], w["topic"]) != (self.loan, topic)]
+        self.count += 1
+        doubts = self.rescue.doubts(self.loan, {"topic": topic, "amount": amount}, text)
+        self.waiting.append({"id": f"f_{self.count}", "loan": self.loan, "topic": topic, "amount": amount, "quote": quote,
+                             "doubts": doubts, "text": text, "read": topic not in RUPEES or amount is None})
+
+    def _reading(self):
+        return next((w for w in self.waiting if not w["read"]), None)
+
+    def _jewel(self, loan, topic):
+        """The jewel the plan would move into this loan ("takes") or out of it, or else any that may travel."""
+        into = topic == "takes"
+        moves = [n for n, src, to in self.rescue.best_plan()["moves"] if loan == (to if into else src)]
+        return next(iter(moves), None) or next((n for i, l in self.rescue.loans.items() if (i != loan) == into
+                                                for n, (_, must) in l["items"].items() if not must), "jewel")
+
+    def _note(self, who, text, typed=True):
+        if text:
+            self.log.append({"who": who, "text": text, "typed": typed})
+
+    def _speak(self, to, text, language="hi-IN"):
+        self.say.append({"to": to, "language": language, "text": text})
+        self.log.append({"who": "midas", "to": to, "language": language, "text": text, "typed": False})
+
+    def _tell(self, template, **values):
+        text = TAMIL[template].format(**values)
+        if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
+            self.log.pop()
+            text = self.say.pop()["text"] + " " + text
+        self._speak("meena", text, "ta-IN")
+
+    # ---- the page ------------------------------------------------------------
+    def view(self):
+        r = self.rescue
+        p, screen, (action, loan, topic, _) = r.best_plan(), r.screen(), self.now
+        cover = {i: family_cover({i: l}) for i, l in r.loans.items()}
+        return {
+            "simulated": True, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
+            "speaking_to": self.loan if self.phase in ("lender", "readback") else "meena",
+            "asking": self.topic if self.phase in ("lender", "readback") else None,
+            "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
+            "cash": r.cash,
+            "loans": {i: {"owed": l["owed"], "limit": l["limit"], "deadline": l["deadline"],
+                          "short": max(0, -cover[i]), "room": max(0, cover[i]),
+                          "items": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
+                      for i, l in r.loans.items()},
+            "answers": [{"loan": i, "topic": t, "label": a} for (i, t), a in r.said.items()],
+            "plan": screen | {"unfixed": list(p["unfixed"]), "moves": [list(m) for m in p["moves"]], "pay": p["pay"],
+                              "close": list(p["close"]), "join": p.get("join")},
+            "plus": [{"loan": i, "topic": t} for i, t, _ in r.not_heard()],
+            "watch": self._watch(p),
+            "next": {"action": action, "loan": loan, "topic": topic} | self._stakes(),
+            "why": self._why(),
+            "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
+            "status": r.status(), "say": list(self.say), "log": list(self.log)}
+
+    def _stakes(self):
+        action, _, _, why = self.now
+        if action == "ask":
+            return {"if_yes": why[0], "if_no": why[1]}
+        return {"if_yes": why[1], "if_no": why[0]} if action == "follow_up" else {}
+
+    def _why(self):
+        action, loan, topic, why = self.now
+        number = (topic or "").replace("_", " ").replace("payoff", "closing amount")
+        if action == "ask":
+            if why[2]:
+                return f"Asking {loan} because a no would leave {_loans(why[2])} short."
+            return f"Asking {loan} because a no would raise the cash needed from {rupees(why[0])} to {rupees(why[1])}."
+        if action == "follow_up":
+            also = [i for i in self.rescue.best_plan()["unfixed"] if i not in why[2]]
+            if why[1] < why[0]:
+                return (f"Asking {loan} again because a yes would cut the cash needed from {rupees(why[0])} to {rupees(why[1])}, "
+                        "before any new fee" + (f", and cover {_loans(also)} too." if also else "."))
+            return f"Asking {loan} again because a yes would cover {_loans(also)} too, for {rupees(why[1])} before any new fee."
+        if action == "get_detail":
+            return f"Asking {loan} for the {number}, because the plan depends on it."
+        if action == "unknown":
+            return f"{loan} has not given the {number}, so this plan is not complete."
+        if action == "get_written":
+            return f"Next: get {loan}'s answer in writing ({topic})."
+        return "Every yes this plan needs is in writing."
+
+    def _watch(self, p):
+        """The lowest value the receiving lender may put on the gold before the plan breaks."""
+        if not p["moves"]:
+            return None
+        to, join, loans = p["moves"][0][2], p.get("join"), self.rescue.loans
+        l, paid = loans[to], p["pay"].get(to, 0)
+        if join and join["to"] == to:
+            least = lowest_value(join["new_loan"], 0, min(l["limit"], band(join["new_loan"])), paid)
+            return f"{to} must value all the gold at {rupees(least)} or more"
+        gone = {n for n, src, _ in p["moves"] if src == to}
+        stay = {n: v for n, v in l["items"].items() if n not in gone}
+        held = family_cover({to: {"owed": 0, "limit": 100, "items": stay}})  # the engine adds up the gold that stays
+        names = [plain(n) for n, _, t in p["moves"] if t == to]
+        return (f"{to} must value the {names[0] if len(names) == 1 else 'extra jewels'} at "
+                f"{rupees(lowest_value(l['owed'], held, l['limit'], paid))} or more")
+
+
+def _loans(ids):
+    return ("loan " if len(ids) == 1 else "loans ") + " and ".join(ids)
+
+
+def rehearse(call, lines):
+    """Play lender lines, with everyone else saying yes, up to the next question or the end."""
+    lines = list(lines)
+    while True:
+        if call.phase == "readback":
+            call.readback(True, "Haan")
+        elif call.phase == "accept":
+            call.decide(call.waiting[0]["id"], accept=True)
+        elif call.phase == "pause":
+            call.go(text="சரி")
+        elif call.phase == "lender" and lines:
+            line = lines.pop(0)
+            call.lender_says(line["say"], line["facts"], typed=True)
+        else:
+            return

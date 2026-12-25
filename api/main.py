@@ -1,0 +1,206 @@
+"""The web server: routes, limits and headers. Every change returns the whole page state, so the page never merges anything."""
+import hashlib
+import logging
+import threading
+from collections import OrderedDict
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from api.call import NotNow
+from api.models import Answer, Change, Decision, Go, Household, Start, Text, Written
+from api.store import AI_TURNS, Store, TooMany
+from engine.planner import QUESTIONS
+from sarvam.client import Sarvam
+from sarvam.understand import FEE_OF, understand, yes_or_no
+from sarvam.wording import rupees
+
+log = logging.getLogger("midas")
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+sarvam, sessions = Sarvam(), Store()
+
+VOICES = {"hi-IN": "shubh_enhi_banking", "ta-IN": "gokul_ta_narration"}  # first choices; Aakash still has to pick by ear
+MAX_BODY = 2_200_000  # a 2 MB clip and its form fields
+HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
+                               "form-action 'self'; frame-ancestors 'none'",
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff"}
+
+spoken, spoken_lock = OrderedDict(), threading.Lock()  # hash -> (text, language, lock): the only sentences /audio will say
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    size = request.headers.get("content-length", "")
+    if request.method in ("POST", "PUT") and not size.isdigit():
+        r = JSONResponse({"detail": "Content-Length is needed"}, 411)
+    elif size.isdigit() and int(size) > MAX_BODY:
+        r = JSONResponse({"detail": "too large"}, 413)
+    else:
+        r = await call_next(request)
+    r.headers.update(HEADERS)
+    if request.url.path.startswith("/api/"):
+        r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+# ---- the page state ---------------------------------------------------------
+def audio_url(line):
+    key = hashlib.sha256(f"{line['language']}|{line['text']}".encode()).hexdigest()[:24]
+    with spoken_lock:
+        spoken.setdefault(key, (line["text"], line["language"], threading.Lock()))
+        spoken.move_to_end(key)
+        if len(spoken) > 5_000:
+            spoken.popitem(last=False)
+    return f"/audio/{key}.mp3"
+
+
+def page(s):
+    v = s.call.view()
+    v["say"] = [line | {"audio": audio_url(line)} for line in v["say"]]
+    return v | {"id": s.id, "mode": sarvam.mode, "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
+
+
+def find(sid):
+    s = sessions.get(sid)
+    if s is None:
+        raise HTTPException(404, "this call has ended")
+    return s
+
+
+def change(sid, body, move):
+    """Run one move. A repeated click gets the earlier page; a click on an old page gets 409 and the current one."""
+    s = find(sid)
+    with s.lock:
+        if body.turn_id in s.pages:
+            return s.pages[body.turn_id]
+        try:
+            if body.step != s.call.step:
+                raise NotNow("the page was out of date")
+            move(s)
+        except NotNow as e:
+            return JSONResponse({"detail": str(e), "page": page(s)}, 409)
+        now = page(s)
+        s.remember(body.turn_id, now)
+        return now
+
+
+def listen(s, text, typed):
+    """One turn of words, from whoever the call is waiting for."""
+    call = s.call
+    if call.phase == "done":
+        raise NotNow("the call is over")
+    said = None if call.phase == "lender" else yes_or_no(text)
+    if call.phase in ("start", "pause") and said is not None:
+        return call.go(said, text)
+    if call.phase == "accept" and said is not None and (call.waiting[0]["amount"] is not None or not said):
+        return call.decide(call.waiting[0]["id"], accept=said, text=text)
+    if call.phase == "readback" and said is not None:
+        return call.readback(said, text, typed)
+    if call.phase in ("lender", "readback") and s.ai_turns < AI_TURNS:
+        s.ai_turns += 1
+        try:
+            facts, agreed = understand(sarvam, call.topic, text)
+        except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
+            log.warning("reply not understood: %s", type(e).__name__)
+            agreed = False
+        if agreed:
+            return call.lender_says(text, facts, typed)
+    call.stuck(text, typed)
+
+
+# ---- routes -----------------------------------------------------------------
+@app.post("/api/sessions")
+def start(body: Start, request: Request):
+    try:
+        # ponytail: behind Render every visitor may share the proxy's address; read the real one in Task 6
+        s = sessions.create(body.start, request.client.host if request.client else "?")
+    except TooMany:
+        raise HTTPException(429, "too many calls from here in the last hour") from None
+    return page(s)
+
+
+@app.get("/api/sessions/{sid}")
+def look(sid: str):
+    s = find(sid)
+    with s.lock:
+        return page(s)
+
+
+@app.post("/api/sessions/{sid}/text")
+def text(sid: str, body: Text):
+    return change(sid, body, lambda s: listen(s, body.text, typed=True))
+
+
+@app.post("/api/sessions/{sid}/answer")
+def answer(sid: str, body: Answer):
+    """The answer buttons and the amount box beside them."""
+    def move(s):
+        topic, facts = s.call.topic, []
+        words = ", ".join(filter(None, [(body.answer or "").replace("_", " "), "" if body.amount is None else rupees(body.amount)]))
+        if topic in QUESTIONS and body.answer:
+            facts.append({"topic": topic, "answer": body.answer, "amount": None, "quote": words})
+        number = FEE_OF.get(topic) if topic in QUESTIONS else topic
+        if number and body.amount is not None:
+            facts.append({"topic": number, "answer": "info", "amount": body.amount, "quote": words})
+        s.call.lender_says(words, facts, typed=True)
+    return change(sid, body, move)
+
+
+@app.post("/api/sessions/{sid}/facts/{fact_id}")
+def decide(sid: str, fact_id: str, body: Decision):
+    return change(sid, body, lambda s: s.call.decide(fact_id, body.accept, body.amount))
+
+
+@app.post("/api/sessions/{sid}/go")
+def go(sid: str, body: Go):
+    return change(sid, body, lambda s: s.call.go(body.yes))
+
+
+@app.post("/api/sessions/{sid}/written")
+def written(sid: str, body: Written):
+    return change(sid, body, lambda s: s.call.confirm_written(body.loan, body.what))
+
+
+@app.post("/api/sessions/{sid}/undo")
+def undo(sid: str, body: Change):
+    return change(sid, body, lambda s: s.call.undo())
+
+
+@app.post("/api/sessions/{sid}/restart")
+def restart(sid: str, body: Change):
+    return change(sid, body, lambda s: s.call.restart())
+
+
+@app.put("/api/sessions/{sid}/household")
+def household(sid: str, body: Household):
+    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash))
+
+
+@app.get("/audio/{key}.mp3")
+def audio(key: str):
+    """Speech is made when the browser first asks for it, so the plan never waits for a voice."""
+    if (known := spoken.get(key)) is None:
+        raise HTTPException(404, "Midas has not said this")
+    line, language, lock = known
+    try:
+        with lock:  # the same sentence is bought once
+            sound = sarvam.say(line, language, VOICES[language])
+    except Exception as e:  # noqa: BLE001 - the page shows the words and carries on
+        log.warning("no sound: %s", type(e).__name__)
+        raise HTTPException(503, "no sound; read the text") from None
+    return Response(sound, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "mode": sarvam.mode, "credits": sarvam.spent() < sarvam.limit}
+
+
+if (dist := Path(__file__).parent.parent / "web/dist").is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True))
