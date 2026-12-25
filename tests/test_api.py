@@ -289,3 +289,19 @@ def test_headers_and_health(http):
     assert http.get("/docs").status_code == 404 and http.get("/openapi.json").status_code == 404
     ids = {http.post("/api/sessions", json={"start": "meena"}).json()["id"] for _ in range(5)}
     assert len(ids) == 5 and all(len(i) >= 22 for i in ids)
+
+
+def test_visitors_are_told_apart(http, monkeypatch):
+    """On Render everyone arrives through its proxy. Elsewhere that header is only something a visitor typed."""
+    def starts(ip, **more):
+        return http.post("/api/sessions", json={"start": "meena"}, headers={"CF-Connecting-IP": ip, **more}).status_code
+    monkeypatch.setattr(store, "PER_HOUR", 2)
+    monkeypatch.setenv("RENDER", "true")
+    assert [starts("203.0.113.7") for _ in range(3)] == [200, 200, 429]
+    assert starts("203.0.113.7", **{"X-Forwarded-For": "198.51.100.1"}) == 429
+    assert starts("203.0.113.8") == 200
+    assert [starts(f"2001:db8:1:2::{n}") for n in (1, 2, 3)] == [200, 200, 429]  # one home owns the whole /64
+    assert starts("2001:db8:1:3::1") == 200
+    assert starts("not an address") == 200
+    monkeypatch.delenv("RENDER")
+    assert [starts(f"203.0.113.{n}") for n in (20, 21, 22)] == [200, 429, 429]  # one was used by "not an address"

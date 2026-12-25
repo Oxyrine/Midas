@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: midas-gold
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_MODE
+        value: live
+      - key: CREDIT_LIMIT  # per restart, not a total: the free disk is wiped each time
+        value: "100"
+      - key: SARVAM_API_KEY  # paste in the Render dashboard; without it the demo runs on saved answers
+        sync: false

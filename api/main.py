@@ -1,6 +1,8 @@
 """The web server: routes, limits and headers. Every change returns the whole page state, so the page never merges anything."""
 import hashlib
+import ipaddress
 import logging
+import os
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -117,12 +119,23 @@ def listen(s, text, typed):
     call.stuck(text, typed)
 
 
+def visitor(request):
+    """Whose hourly count a new call goes on. Render sits behind Cloudflare, which overwrites this header; anywhere else a visitor could fake it."""
+    here = request.client.host if request.client else "?"
+    if not os.getenv("RENDER"):  # Render sets this itself
+        return here
+    try:
+        ip = ipaddress.ip_address(request.headers.get("cf-connecting-ip", ""))
+    except ValueError:
+        return here
+    return str(ip if ip.version == 4 else ipaddress.ip_network((ip, 64), strict=False))
+
+
 # ---- routes -----------------------------------------------------------------
 @app.post("/api/sessions")
 def start(body: Start, request: Request):
     try:
-        # ponytail: behind Render every visitor may share the proxy's address; read the real one in Task 6
-        s = sessions.create(body.start, request.client.host if request.client else "?")
+        s = sessions.create(body.start, visitor(request))
     except TooMany:
         raise HTTPException(429, "too many calls from here in the last hour") from None
     return page(s)

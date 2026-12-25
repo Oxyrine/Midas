@@ -26,3 +26,14 @@ jobs:
       # only what the live site installs
       - run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o requirements.txt
       - run: uvx pip-audit -r requirements.txt --disable-pip
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t midas .
+      # live mode with no key, the way Render first starts it: the demo must still run on saved answers
+      - run: docker run -d --name midas -p 10000:10000 -e SARVAM_MODE=live -e CREDIT_LIMIT=100 midas
+      - run: curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:10000/api/health
+      - run: python3 scripts/walk.py http://127.0.0.1:10000
+      - if: failure()
+        run: docker logs midas
