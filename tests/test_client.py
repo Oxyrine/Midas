@@ -3,6 +3,7 @@ from types import SimpleNamespace as N
 import httpx
 import pytest
 from sarvamai import SarvamAI
+from sarvamai.core.api_error import ApiError
 
 from sarvam import client
 from sarvam.client import BadAnswer, Sarvam
@@ -54,3 +55,21 @@ def test_chat_does_not_retry(tmp_path):
     with pytest.raises(Exception, match="busy"):
         Sarvam(tmp_path, "record", 1, sdk).chat(ASK, SCHEMA)
     assert calls == [8]
+
+
+@pytest.mark.parametrize("problem, charged", [
+    (httpx.ReadTimeout("slow"), True),      # Sarvam may have finished the work and billed it
+    (httpx.Response(500, json={}), True),
+    (httpx.ConnectError("no wi-fi"), False),
+    (httpx.Response(403, json={}), False),
+])
+def test_failed_call_counts_unless_surely_free(tmp_path, problem, charged):
+    def network(request):
+        if isinstance(problem, Exception):
+            raise problem
+        return problem
+    sdk = SarvamAI(api_subscription_key="none", httpx_client=httpx.Client(transport=httpx.MockTransport(network)))
+    s = Sarvam(tmp_path, "record", 1, sdk)
+    with pytest.raises((ApiError, httpx.HTTPError)):
+        s.chat(ASK, SCHEMA)
+    assert (s.spent() > 0) is charged and s.held == 0

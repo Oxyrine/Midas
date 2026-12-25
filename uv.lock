@@ -102,6 +102,7 @@ name = "midas"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "sarvamai" },
 ]
 
@@ -112,7 +113,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sarvamai", specifier = "==0.1.52" }]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "sarvamai", specifier = "==0.1.52" },
+]
 
 [package.metadata.requires-dev]
 dev = [

@@ -18,6 +18,8 @@ import threading
 import time
 from pathlib import Path
 
+import httpx
+
 PRICE = {"stt_min": 0.49, "tts_1k": 2.0, "in_1m": 10.0, "out_1m": 25.0, "translate_1k": 2.0, "page": 1.0}
 KEYTERMS = ["part-release", "bangle", "necklace", "chain", "gold loan", "loan close", "scheme",
             "manager", "valuation", "charges"]
@@ -37,6 +39,20 @@ class NotRecorded(RuntimeError):
 
 class OutOfCredits(RuntimeError):
     pass
+
+
+class NoticeUnread(RuntimeError):
+    """Document AI took the page but gave no result."""
+
+
+def maybe_billed(e):
+    """False only if Sarvam surely did no work: it was never reached, or it refused the request."""
+    status = getattr(e, "status_code", None)
+    if status is not None:
+        return not 400 <= status < 500
+    if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return False
+    return isinstance(e, (httpx.TransportError, NoticeUnread))
 
 
 class Sarvam:
@@ -69,12 +85,20 @@ class Sarvam:
                 raise OutOfCredits(f"{self.spent():.2f} spent, limit {self.limit:.2f}")
             self.held += estimate
         start = time.time()
-        try:
-            answer = run()
-            line = {"at": int(start), "kind": kind, "credits": round(price(answer), 5),
-                    "ms": int((time.time() - start) * 1000)}
+
+        def note(credits, **more):
+            line = {"at": int(start), "kind": kind, "credits": round(credits, 5),
+                    "ms": int((time.time() - start) * 1000), **more}
             with self.lock, self.book.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(line) + "\n")
+        try:
+            try:
+                answer = run()
+            except Exception as e:
+                if maybe_billed(e):  # count the estimate, so the limit can only be too careful
+                    note(estimate, failed=type(e).__name__)
+                raise
+            note(price(answer))
             if check:
                 check(answer)
         except Exception:
@@ -174,7 +198,7 @@ class Sarvam:
                 if state in ("failed", "rejected"):
                     break
                 time.sleep(5)
-            raise RuntimeError("notice could not be read; use the typed form")
+            raise NoticeUnread("notice could not be read; use the typed form")
         return self._call("extract", [hashlib.sha256(data).hexdigest(), schema, language], PRICE["page"], run,
                           lambda _: PRICE["page"], True)
 
