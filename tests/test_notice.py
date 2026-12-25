@@ -83,3 +83,79 @@ def test_sample_notice_endpoint_does_not_change_session(monkeypatch):
     assert r.status_code == 200, r.text
     assert r.json()["owed"] == 150_000 and r.json()["jewel"] == "necklace"
     assert http.get(page.url).json() == before
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 80
+WEBP = b"RIFF\x50\x00\x00\x00WEBP" + b"\0" * 80
+
+
+def test_upload_notice_validation_and_limit(monkeypatch, caplog):
+    calls = []
+
+    class CountingClient(Sarvam):
+        def read_notice(self, data, name, mime, schema, language="en-IN", wait=60):
+            calls.append((name, mime, len(data)))
+            return {"fields": {
+                "text": "Owed Rs 75,000. Gold value Rs 90,000. Limit 80%. Pay within 10 working days.",
+                "lender": "Upload Lender",
+                "jewel": "One gold chain",
+                "gold_value": 90_000,
+                "owed": 75_000,
+                "demand": None,
+                "deadline_days": 10,
+                "limit": 80,
+            }}
+
+    monkeypatch.setattr(main, "sarvam", CountingClient(mode="replay"))
+    monkeypatch.setattr(main, "sessions", store.Store())
+    http = TestClient(main.app, raise_server_exceptions=False)
+    page = Page(http)
+    before = page.now
+    assert page.now["notices_left"] == 2
+
+    # Missing tick box -> 400, 0 calls
+    r = http.post(page.url + "/notice", content=PNG, headers={"Content-Type": "image/png"})
+    assert r.status_code == 400 and not calls
+    r = http.post(page.url + "/notice?made_up=false", content=PNG, headers={"Content-Type": "image/png"})
+    assert r.status_code == 400 and not calls
+
+    # Bad MIME / magic bytes / too small / oversize -> 415 or 413, 0 calls
+    for data, mime, status in (
+        (b"<html>not an image</html>" * 5, "image/png", 415),
+        (b"%PDF-1.4" + b"\0" * 80, "application/pdf", 415),
+        (b"\x1aE\xdf\xa3" + b"\0" * 80, "image/png", 415),
+        (PNG[:20], "image/png", 415),
+        (b"", "image/png", 415),
+        (PNG + b"\0" * 2_500_000, "image/png", 413),
+    ):
+        r = http.post(page.url + "/notice?made_up=true", content=data, headers={"Content-Type": mime})
+        assert r.status_code == status, (mime, status, r.text)
+    assert not calls and main.sessions.get(page.now["id"]).notices == 0
+
+    # Valid JPEG and WebP succeed (2 allowed per rescue)
+    r1 = http.post(page.url + "/notice?made_up=true", content=JPEG, headers={"Content-Type": "image/jpeg"})
+    assert r1.status_code == 200 and r1.json()["notices_left"] == 1 and r1.json()["owed"] == 75_000
+    r2 = http.post(page.url + "/notice?made_up=true", content=WEBP, headers={"Content-Type": "image/webp"})
+    assert r2.status_code == 200 and r2.json()["notices_left"] == 0 and r2.json()["jewel"] == "chain"
+    assert len(calls) == 2
+
+    # 3rd upload refused with 429, no extra call
+    r3 = http.post(page.url + "/notice?made_up=true", content=PNG, headers={"Content-Type": "image/png"})
+    assert r3.status_code == 429 and len(calls) == 2
+    assert http.get(page.url).json() == before | {"notices_left": 0}
+
+
+def test_upload_notice_failure_returns_503_without_key_leak(monkeypatch, caplog):
+    class FailingClient(Sarvam):
+        def read_notice(self, *a, **k):
+            raise RuntimeError("key 987654321 rejected")
+
+    monkeypatch.setattr(main, "sarvam", FailingClient(mode="replay"))
+    monkeypatch.setattr(main, "sessions", store.Store())
+    http = TestClient(main.app, raise_server_exceptions=False)
+    page = Page(http)
+    before = page.now
+    r = http.post(page.url + "/notice?made_up=true", content=PNG, headers={"Content-Type": "image/png"})
+    assert r.status_code == 503 and "987654321" not in caplog.text and "987654321" not in r.text
+    assert http.get(page.url).json() == before | {"notices_left": 1}
+

@@ -69,6 +69,7 @@ export type View = {
   /** off: Midas cannot hear at all now. used_up: this rescue has no recordings left. */
   voice: "ready" | "used_up" | "off";
   letters: LetterItem[];
+  notices_left?: number;
   credits_left: number;
 };
 
@@ -155,4 +156,24 @@ export async function readSampleNotice(view: View): Promise<NoticeFields> {
   if (r.ok) return r.json();
   if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
   throw new Refused("Midas could not read the sample notice. Type the figures instead.");
+}
+
+/** Upload a shrunk made-up notice image. Never changes the call. */
+export async function uploadNotice(view: View, image: Blob, madeUp: boolean): Promise<NoticeFields & { notices_left: number }> {
+  const q = new URLSearchParams({ made_up: madeUp ? "true" : "false" });
+  const r = await fetch(`/api/sessions/${view.id}/notice?${q}`, {
+    method: "POST",
+    headers: { "Content-Type": image.type },
+    body: image,
+    signal: AbortSignal.timeout(65_000),
+  }).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  if (r.status === 400) throw new Refused("Tick the box to confirm this is a made-up notice.");
+  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 413) throw new Refused("That image is too large to upload.");
+  if (r.status === 415) throw new Refused("Only PNG, JPEG or WebP images can be read.");
+  if (r.status === 429) throw new Refused("Only two notices can be read in one rescue.");
+  throw new Refused("Midas could not read that notice. Type the figures instead.");
 }

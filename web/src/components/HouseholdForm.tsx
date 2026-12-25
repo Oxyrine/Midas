@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Send } from "../App";
-import { readSampleNotice, type Household, type NoticeFields, type View } from "../api";
+import { readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
+import { shrinkNoticeImage } from "../noticeImage";
 import { rupees } from "../words";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
@@ -23,6 +24,8 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   );
   const [target, setTarget] = useState(0);
   const [reading, setReading] = useState(false);
+  const [madeUp, setMadeUp] = useState(false);
+  const [noticesLeft, setNoticesLeft] = useState<number>(view.notices_left ?? 2);
   const [noticeError, setNoticeError] = useState("");
   const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null } | null>(null);
 
@@ -60,6 +63,28 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       applyNotice(safeTarget, data);
     } catch (e) {
       setNoticeError(e instanceof Error ? e.message : "Midas could not read the sample notice. Type the figures instead.");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  async function onUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!madeUp) {
+      setNoticeError("Tick the box to confirm this is a made-up notice.");
+      return;
+    }
+    setReading(true);
+    setNoticeError("");
+    try {
+      const shrunk = await shrinkNoticeImage(file);
+      const data = await uploadNotice(view, shrunk, madeUp);
+      setNoticesLeft(data.notices_left);
+      applyNotice(safeTarget, data);
+    } catch (err) {
+      setNoticeError(err instanceof Error ? err.message : "Midas could not read that notice. Type the figures instead.");
     } finally {
       setReading(false);
     }
@@ -111,6 +136,23 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             View sample notice
           </a>
         </div>
+        <label className="check notice-check">
+          <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
+          This is a made-up notice
+        </label>
+        <p className="notice-note">
+          Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.
+          {" "}{noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
+        </p>
+        <label>
+          Upload your own made-up notice (PNG, JPEG or WebP)
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy || reading || !madeUp || noticesLeft <= 0}
+            onChange={(e) => void onUpload(e)}
+          />
+        </label>
         {noticeError && (
           <p className="doubt" role="alert">
             {noticeError}

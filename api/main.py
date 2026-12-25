@@ -18,7 +18,7 @@ from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterA
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
-from sarvam.intake import from_notice
+from sarvam.intake import BadImage, check_image, from_notice
 from sarvam.letter import draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
 from sarvam.wording import rupees
@@ -79,6 +79,7 @@ def page(s):
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
     voice = "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
     return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "letters": letters_for(s.call),
+                "notices_left": max(0, store.NOTICES - s.notices),
                 "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 
 
@@ -270,6 +271,31 @@ def sample_notice(sid: str):
     except Exception as e:  # noqa: BLE001 - the visitor can type the numbers instead
         log.warning("sample notice not read: %s", type(e).__name__)
         raise HTTPException(503, "Midas could not read the sample notice. Type the figures instead.") from None
+
+
+@app.post("/api/sessions/{sid}/notice")
+async def upload_notice(sid: str, request: Request, made_up: Annotated[bool, Query()] = False):
+    """Read one uploaded made-up notice image. Changes nothing until the visitor submits the form."""
+    s = find(sid)
+    if not made_up:
+        raise HTTPException(400, "confirm first that this is a made-up notice")
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    data = await request.body()
+    try:
+        check_image(data, mime)
+    except BadImage as e:
+        raise HTTPException(415, str(e)) from None
+    with s.lock:
+        if s.notices >= store.NOTICES:
+            raise HTTPException(429, "only two notices can be read in one rescue")
+        s.notices += 1
+        left = max(0, store.NOTICES - s.notices)
+    try:
+        fields = from_notice(sarvam, data, mime)
+    except Exception as e:  # noqa: BLE001 - the visitor can type the numbers instead
+        log.warning("uploaded notice not read: %s", type(e).__name__)
+        raise HTTPException(503, "Midas could not read that notice. Type the figures instead.") from None
+    return fields | {"notices_left": left}
 
 
 @app.get("/audio/{key}.mp3")
