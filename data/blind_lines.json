@@ -1,0 +1,22 @@
+[
+  {"id": 1, "question": "joins", "say": "Nahi, na doosre loans lete hain, na extra gold rakhte hain.", "facts": [["joins", "no", -1], ["takes", "no", -1]]},
+  {"id": 2, "question": "takes", "say": "Le lenge, testing ke liye do din chahiye.", "facts": [["takes", "yes", -1], ["intake_days", "info", 2]]},
+  {"id": 3, "question": "frees", "say": "Haan, lekin charges eight hundred fifty rupees honge.", "facts": [["frees", "yes", -1], ["release_fee", "info", 850]]},
+  {"id": 4, "question": "frees", "say": "Aap pehle form bhar dijiye, uske baad dekhenge.", "facts": [["frees", "unclear", -1]]},
+  {"id": 5, "question": "joins", "say": "Regional manager ki permission lagegi, kal pata chalega.", "facts": [["joins", "needs_approval", -1]]},
+  {"id": 6, "question": "takes", "say": "नहीं, extra gold नहीं रखते, और दूसरे lender का loan भी नहीं लेते।", "facts": [["takes", "no", -1], ["joins", "no", -1]]},
+  {"id": 7, "question": "frees", "say": "हाँ, हो जाएगा। gold चार दिन में मिलेगा, fee ₹300.", "facts": [["frees", "yes", -1], ["release_days", "info", 4], ["release_fee", "info", 300]]},
+  {"id": 8, "question": "payoff", "say": "आज बंद करेंगे तो 31,250 लगेगा।", "facts": [["payoff", "info", 31250]]},
+  {"id": 9, "question": "release_days", "say": "पाँच दिन में gold मिल जाएगा।", "facts": [["release_days", "info", 5]]},
+  {"id": 10, "question": "takes", "say": "देखिए madam, हमारी company बहुत पुरानी है, आप tension मत लीजिए।", "facts": [["takes", "unclear", -1]]},
+  {"id": 11, "question": "frees", "say": "அது முடியும், ஆனா மூணு நாள் ஆகும்.", "facts": [["frees", "yes", -1], ["release_days", "info", 3]]},
+  {"id": 12, "question": "joins", "say": "மத்த கடன் எல்லாம் நாங்க எடுக்க மாட்டோம்.", "facts": [["joins", "no", -1]]},
+  {"id": 13, "question": "takes", "say": "முதல்ல நகையை பார்க்கணும், அப்புறம்தான் சொல்ல முடியும்.", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 14, "question": "join_fee", "say": "Combine charges two thousand five hundred.", "facts": [["join_fee", "info", 2500]]},
+  {"id": 15, "question": "takes", "say": "Yes, if the purity test is fine. Testing takes two days.", "facts": [["takes", "yes_if", -1], ["intake_days", "info", 2]]},
+  {"id": 16, "question": "frees", "say": "We can't release one item. You have to close the full loan, that is 18,900 today.", "facts": [["frees", "no", -1], ["payoff", "info", 18900]]},
+  {"id": 17, "question": "joins", "say": "Yes, we can combine them. There is no fee.", "facts": [["joins", "yes", -1], ["join_fee", "info", 0]]},
+  {"id": 18, "question": "frees", "say": "Haan haan ho jayega, pehle aap UPI se paisa bhej dijiye.", "facts": [["frees", "unclear", -1]]},
+  {"id": 19, "question": "release_fee", "say": "Fee saat sau rupees.", "facts": [["release_fee", "info", 700]]},
+  {"id": 20, "question": "frees", "say": "It may be possible, I am not the right person to say.", "facts": [["frees", "needs_approval", -1]]}
+]
