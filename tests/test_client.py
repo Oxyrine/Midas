@@ -138,3 +138,9 @@ def test_untranslated_text_is_refused_and_not_saved(tmp_path):
     with pytest.raises(BadAnswer):
         s.translate("Please confirm: the fee is ₹499.")
     assert s.spent() > 0 and not list(tmp_path.glob("translate-*.json"))
+
+
+def test_reply_that_only_lacks_its_last_bracket(tmp_path):
+    """Seen on 25 Dec: a finished list, then blank space until the token limit."""
+    s = Sarvam(tmp_path, "record", 1, chat_sdk('{"facts": [{"amount": 499}]' + "\n\t" * 300))
+    assert s.chat(ASK, SCHEMA) == {"facts": [{"amount": 499}]} == Sarvam(tmp_path, "replay", 0).chat(ASK, SCHEMA)

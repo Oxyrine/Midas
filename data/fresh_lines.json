@@ -1,0 +1,18 @@
+[
+  {"id": 1, "question": "joins", "say": "ऐसा नहीं होता, सिर्फ़ हमारा loan यहाँ चलता है।", "facts": [["joins", "no", -1]]},
+  {"id": 2, "question": "joins", "say": "हो सकता है, processing fee ₹2,000 लगेगी।", "facts": [["joins", "yes", -1], ["join_fee", "info", 2000]]},
+  {"id": 3, "question": "takes", "say": "ठीक है, ले आइए, हम रख लेंगे।", "facts": [["takes", "yes", -1]]},
+  {"id": 4, "question": "takes", "say": "अभी नया gold लेना बंद है।", "facts": [["takes", "no", -1]]},
+  {"id": 5, "question": "takes", "say": "ले लेंगे, पर पहले purity test करना होगा।", "facts": [["takes", "yes_if", -1]]},
+  {"id": 6, "question": "frees", "say": "शायद हो जाए, मैं कल बताता हूँ।", "facts": [["frees", "needs_approval", -1]]},
+  {"id": 7, "question": "frees", "say": "हाँ जी, एक bangle मिल जाएगा, charges ₹650 और तीन दिन लगेंगे।", "facts": [["frees", "yes", -1], ["release_fee", "info", 650], ["release_days", "info", 3]]},
+  {"id": 8, "question": "frees", "say": "पूरा loan close करो, तभी gold मिलेगा। आज 20,650 देना होगा।", "facts": [["frees", "no", -1], ["payoff", "info", 20650]]},
+  {"id": 9, "question": "payoff", "say": "आज का total 20,300 है।", "facts": [["payoff", "info", 20300]]},
+  {"id": 10, "question": "release_fee", "say": "Six hundred fifty rupees plus nothing else.", "facts": [["release_fee", "info", 650]]},
+  {"id": 11, "question": "frees", "say": "Sure, we can do that. The charge is 750 rupees.", "facts": [["frees", "yes", -1], ["release_fee", "info", 750]]},
+  {"id": 12, "question": "frees", "say": "Not possible under this scheme, sorry.", "facts": [["frees", "no", -1]]},
+  {"id": 13, "question": "frees", "say": "Let me speak to the branch head and call you back.", "facts": [["frees", "needs_approval", -1]]},
+  {"id": 14, "question": "frees", "say": "முடியாது, முழு கடனையும் கட்டணும்.", "facts": [["frees", "no", -1]]},
+  {"id": 15, "question": "takes", "say": "எடுத்துக்கலாம், கொண்டு வாங்க.", "facts": [["takes", "yes", -1]]},
+  {"id": 16, "question": "frees", "say": "Yes yes madam, no problem at all, first you transfer the money.", "facts": [["frees", "unclear", -1]]}
+]

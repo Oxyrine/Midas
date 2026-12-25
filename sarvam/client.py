@@ -153,7 +153,10 @@ class Sarvam:
         def run():
             r = self.sdk.chat.completions_v2(model=model, messages=messages, temperature=0, max_tokens=max_tokens,
                                              request_options=FAST, **extra)
-            return {"answer": r.choices[0].message.content or "",
+            text = r.choices[0].message.content or ""
+            if schema and text.rstrip().endswith("]"):  # 105B can finish a list, then send only blanks to the token limit
+                text = text.rstrip() + "}"
+            return {"answer": text,
                     "in": r.usage.prompt_tokens, "out": r.usage.completion_tokens}
 
         def check(a):

@@ -1,0 +1,16 @@
+[
+  {"id": 1, "question": "joins", "say": "नहीं, दूसरे lenders के loans हम नहीं लेते।", "facts": [["joins", "no", -1]]},
+  {"id": 4, "question": "joins", "say": "हाँ हो जाएगा, charges ₹1,500 लगेंगे।", "facts": [["joins", "yes", -1], ["join_fee", "info", 1500]]},
+  {"id": 5, "question": "takes", "say": "हाँ, checking के बाद ले सकते हैं।", "facts": [["takes", "yes_if", -1]]},
+  {"id": 6, "question": "takes", "say": "हाँ, ले आइए।", "facts": [["takes", "yes", -1]]},
+  {"id": 7, "question": "takes", "say": "नहीं, ना extra gold लेते हैं, ना दूसरे loans.", "facts": [["takes", "no", -1], ["joins", "no", -1]]},
+  {"id": 8, "question": "takes", "say": "नहीं।", "facts": [["takes", "no", -1]]},
+  {"id": 11, "question": "frees", "say": "दूसरे loans हम नहीं लेते, normally loan close करना पड़ता है। 20,400, gold दो दिन में मिलेगा। part-release के लिए manager से पूछना होगा।", "facts": [["joins", "no", -1], ["payoff", "info", 20400], ["release_days", "info", 2], ["frees", "needs_approval", -1]]},
+  {"id": 12, "question": "frees", "say": "हाँ, इस scheme में हो सकता है, fee ₹499.", "facts": [["frees", "yes", -1], ["release_fee", "info", 499]]},
+  {"id": 13, "question": "frees", "say": "हाँ, लेकिन fee 1999 होगी।", "facts": [["frees", "yes", -1], ["release_fee", "info", 1999]]},
+  {"id": 16, "question": "frees", "say": "Manager ने मना कर दिया। part-release नहीं होगा।", "facts": [["frees", "no", -1]]},
+  {"id": 17, "question": "frees", "say": "हो जाएगा अगर बाकी gold की value ठीक निकली।", "facts": [["frees", "yes_if", -1]]},
+  {"id": 41, "question": "frees", "say": "Yes, but the fee is ₹1,999.", "facts": [["frees", "yes", -1], ["release_fee", "info", 1999]]},
+  {"id": 42, "question": "frees", "say": "No, we don't allow part-release.", "facts": [["frees", "no", -1]]},
+  {"id": 43, "question": "frees", "say": "I still need to ask my manager.", "facts": [["frees", "needs_approval", -1]]}
+]
