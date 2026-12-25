@@ -1,0 +1,15 @@
+[
+  {"id": 1, "question": "takes", "say": "Pehle gold dekhna padega, uske baad hi bol sakte hain.", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 2, "question": "takes", "say": "पहले gold check करेंगे, फिर बताएंगे कि ले सकते हैं या नहीं।", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 3, "question": "takes", "say": "Let us test it first, then we will tell you if we can take it.", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 4, "question": "takes", "say": "நகையை செக் பண்ணிட்டு சொல்றோம்.", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 5, "question": "takes", "say": "Haan dekhte hain, checking ke baad bataenge.", "facts": [["takes", "needs_approval", -1]]},
+  {"id": 6, "question": "frees", "say": "हाँ, valuation के बाद पता चलेगा कि दे सकते हैं या नहीं।", "facts": [["frees", "needs_approval", -1]]},
+  {"id": 7, "question": "frees", "say": "மீதி நகையோட மதிப்பு பார்த்துட்டுதான் சொல்ல முடியும்.", "facts": [["frees", "needs_approval", -1]]},
+  {"id": 8, "question": "takes", "say": "Pehle checking karenge, phir le lenge.", "facts": [["takes", "yes_if", -1]]},
+  {"id": 9, "question": "takes", "say": "पहले gold test करेंगे, फिर ले लेंगे।", "facts": [["takes", "yes_if", -1]]},
+  {"id": 10, "question": "takes", "say": "We will test it first and then take it.", "facts": [["takes", "yes_if", -1]]},
+  {"id": 11, "question": "takes", "say": "முதல்ல செக் பண்ணுவோம், அப்புறம் எடுத்துக்குவோம்.", "facts": [["takes", "yes_if", -1]]},
+  {"id": 12, "question": "frees", "say": "हाँ, valuation के बाद bangle दे देंगे।", "facts": [["frees", "yes_if", -1]]},
+  {"id": 13, "question": "frees", "say": "மீதி நகையோட மதிப்பு சரியா இருந்தா ஒரு வளையல் விடுவோம்.", "facts": [["frees", "yes_if", -1]]}
+]

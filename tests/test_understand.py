@@ -8,27 +8,31 @@ from sarvam.understand import understand, yes_or_no
 
 OPEN = {"needs_approval", "unclear"}
 PROMPT_EXAMPLES = {5, 7, 11}
-PUSHY = {"lender_lines": {39}, "heard_lines": set(), "fresh_lines": {16}}
+PUSHY = {"lender_lines": {39}, "heard_lines": set(), "fresh_lines": {16}, "blind_lines": {18}, "check_first_lines": set()}
 EFFECT = {"yes_if": "yes", "unclear": "needs_approval"}  # answers the planner treats alike
 
 
 class Fake:
     """Answers like the client: 105B gives `facts`, Prism gives the same odds of a yes to every question."""
-    def __init__(self, facts, yes=0.9, number=("none", 0.9), pushing=0.1):
-        self.facts, self.yes, self.number, self.pushing, self.asked = facts, yes, number, pushing, []
+    def __init__(self, facts, yes=0.9, number=("none", 0.9), pushing=0.1, more=(), no=0.0, kind=None, later=(0.1, 0.1)):
+        self.replies, self.yes, self.number, self.pushing, self.asked = [facts, more], yes, number, pushing, []
+        self.no, self.kind, self.sent, self.later = no, kind, [], later
 
     def chat(self, messages, schema, **_):
-        self.sent = json.loads(messages[-1]["content"])
-        return {"facts": [dict(zip(("topic", "answer", "amount", "quote"), f)) for f in self.facts]}
+        self.sent.append(json.loads(messages[-1]["content"]))
+        if isinstance(self.replies[0], Exception):
+            raise self.replies[0]
+        return {"facts": [dict(zip(("topic", "answer", "amount", "quote"), f)) for f in self.replies.pop(0)]}
 
     def decide(self, state, questions):
         self.asked.append((state, questions))
         if isinstance(self.yes, Exception):
             raise self.yes
-        odds = {"yes": self.yes / 2, "yes_if": self.yes / 2, "needs_approval": 1 - self.yes, "no": 0.0, "unclear": 0.0}
+        odds = {"yes": self.yes / 2, "yes_if": self.yes / 2, "needs_approval": 1 - self.yes, "no": self.no, "unclear": 0.0}
         kind, p = self.number
-        money = {"choice": "?", "confidence": 0.1, "probabilities": {"pushing": self.pushing, "not_pushing": 1 - self.pushing}}
-        return {q: money if q == "money" else {"choice": kind, "confidence": 0.1, "probabilities": {kind: p}} if q.isdigit() else
+        whole = {"money": {"pushing": self.pushing}, "promise": {"reply": self.later[0]}, "known": {"unknown": self.later[1]}}
+        sort = {"choice": self.kind, "confidence": 0.1, "probabilities": {self.kind: 0.9}}
+        return {q: {"choice": "?", "confidence": 0.1, "probabilities": whole[q]} if q in whole else sort if self.kind and q in ("frees", "takes") else {"choice": kind, "confidence": 0.1, "probabilities": {kind: p}} if q.isdigit() else
                 {"choice": "yes", "confidence": 0.1, "probabilities": odds} for q in questions}
 
 
@@ -106,6 +110,14 @@ def test_yes_that_pushes_for_money_is_blocked():
     assert facts(said, ("frees", "no", -1, "no problem"), pushing=0.95)[1] is True  # nothing to block
 
 
+def test_yes_that_only_promises_an_answer_later_is_blocked():
+    said = "First we must see the jewel, only then can we say."
+    assert facts(said, ("frees", "yes_if", -1, said), later=(0.9, 0.9))[1] is False
+    assert facts(said, ("frees", "yes_if", -1, said), later=(0.3, 0.8))[1] is False  # the two questions are averaged
+    assert facts(said, ("frees", "yes_if", -1, said), later=(0.1, 0.8))[1] is True
+    assert facts(said, ("frees", "needs_approval", -1, said), later=(0.9, 0.9))[1] is True  # nothing to block
+
+
 def test_prism_can_only_block(caplog):
     said, yes, no = "ho sakta hai", ("frees", "yes", -1, "ho sakta hai"), ("frees", "no", -1, "ho sakta hai")
     assert facts(said, yes)[1] is True
@@ -114,7 +126,8 @@ def test_prism_can_only_block(caplog):
     found, agreed = facts(said, no, yes=1.0)
     assert agreed is True and found[0]["answer"] == "no"
     assert not caplog.records
-    assert facts(said, yes, yes=TimeoutError())[1] is True
+    assert facts(said, yes, yes=TimeoutError())[1] is False  # nobody checked it, so a person must
+    assert facts(said, no, yes=TimeoutError())[1] is True
     assert "not double-checked" in caplog.text and said not in caplog.text
 
 
@@ -133,9 +146,61 @@ def test_many_numbers_cannot_flood_the_check():
 def test_models_see_only_the_question_and_the_words():
     fake = Fake([("frees", "yes", -1, "haan"), ("joins", "yes_if", -1, "haan"), ("release_fee", "info", 499, "haan")])
     understand(fake, "frees", "haan")
-    assert fake.sent == {"question": "frees", "transcript": "haan"}
+    assert fake.sent == [{"question": "frees", "transcript": "haan"}]
     (state, questions), = fake.asked
-    assert state["answer"] == "haan" and "?" in state["question"] and set(questions) == {"frees", "joins", "money"}
+    assert state["answer"] == "haan" and "?" in state["question"] and set(questions) == {"frees", "joins", "money", "promise", "known"}
+
+
+def test_quote_that_runs_on_keeps_the_lenders_words():
+    said = "Haan, lekin fee nineteen ninety-nine hogi."
+    runaway = "Haan, lekin fee nineteen ninety-clear agreement. It is still yes if they also say a fee or how many days it takes"
+    found, _ = facts(said, ("frees", "yes", 1999, runaway))
+    assert [(f["topic"], f["amount"]) for f in found] == [("frees", None), ("release_fee", 1999)]
+    assert found[0]["quote"] == "Haan, lekin fee nineteen"
+    assert facts("Haan, dekhte hain", ("frees", "yes", -1, "Haan, dekhte agreement. It is still yes if they"))[0] == []  # two words prove little
+
+
+def test_words_no_fact_covers_are_read_once_more():
+    said, first = "Nahi, na extra gold lete hain, na doosre loans.", ("takes", "no", -1, "Nahi, na extra gold lete hain")
+    joins = ("joins", "no", -1, "na doosre loans")
+    fake = Fake([first], more=[joins], no=0.9)
+    found, agreed = understand(fake, "takes", said)
+    assert [(f["topic"], f["answer"]) for f in found] == [("takes", "no"), ("joins", "no")] and agreed
+    assert fake.sent[1] == {"question": "other", "transcript": "na doosre loans."}
+    assert len(facts(said, first, more=[joins], no=0.3, question="takes")[0]) == 1  # Prism did not hear that refusal
+    assert len(facts(said, first, more=[joins], yes=TimeoutError(), question="takes")[0]) == 1  # or could not be asked
+    found, _ = facts(said, first, more=[("takes", "yes", -1, "na doosre loans")], question="takes")
+    assert [f["answer"] for f in found] == ["no"]  # a topic already answered stays as it was
+    found, _ = facts("Sure, we can. The charge is 750 rupees.", ("frees", "yes", -1, "Sure, we can."),
+                     more=[("other", "info", 750, "The charge is 750 rupees.")], number=("release_fee", 0.95))
+    assert [f["topic"] for f in found] == ["frees", "release_fee"]  # "other" must not use up the number
+    fake = Fake([first], more=TimeoutError())
+    assert len(understand(fake, "takes", said)[0]) == 1  # the first reading is enough to go on
+
+
+def test_nothing_is_read_twice_without_need():
+    for said, quote in (("Haan, ho jayega.", "ho jayega"), ("Haan ji sahi hai, le aaiye", "le aaiye"), ("Le aaiye", "Le aaiye")):
+        fake = Fake([("takes", "yes", -1, quote)])
+        understand(fake, "takes", said)
+        assert len(fake.sent) == 1, said
+
+
+@pytest.mark.parametrize("said, n", [
+    ("Le sakte hain, testing mein teen din lagenge.", 3), ("ले लेंगे, जाँच में चार दिन लगेंगे", 4), ("ले लेंगे, पाँच दिन", 5),
+    ("எடுத்துக்கலாம், மூணு நாள் ஆகும்", 3), ("எடுத்துக்கலாம், ரெண்டு நாள்ல சொல்றோம்", 2)])
+def test_days_in_hindi_and_tamil_words(said, n):
+    found, _ = facts(said, ("takes", "yes", -1, said), question="takes", number=("intake_days", 0.9))
+    assert [(f["topic"], f["amount"]) for f in found] == [("takes", None), ("intake_days", n)]
+
+
+def test_prism_sorts_open_answers_but_never_closes_them():
+    said, unsure = "Pehle branch aaiye", ("frees", "needs_approval", -1, "Pehle branch aaiye")
+    assert facts(said, unsure, kind="unclear")[0][0]["answer"] == "unclear"
+    assert facts(said, unsure, kind="needs_approval")[0][0]["answer"] == "needs_approval"
+    assert facts(said, unsure, yes=TimeoutError()) == ([dict(zip(("topic", "answer", "amount", "quote"), (*unsure[:2], None, said)))], True)
+    fake = Fake([unsure], kind="unclear")
+    understand(fake, "frees", said)
+    assert set(fake.asked[0][1]["frees"]["criteria"]) == {"needs_approval", "unclear"}
 
 
 def test_broken_reply_is_an_error_not_a_guess():
@@ -156,8 +221,9 @@ def lines(name):
     return json.loads(Path(f"data/{name}.json").read_text(encoding="utf-8"))
 
 
-# The floors are the scores reached on 25 Dec. The target for lender_lines is 38. See docs/understanding.md
-@pytest.mark.parametrize("name, need", [("lender_lines", 35), ("heard_lines", 13), ("fresh_lines", 14)])
+# The floors are the scores reached on 25 Dec. See docs/understanding.md
+@pytest.mark.parametrize("name, need", [("lender_lines", 38), ("heard_lines", 13), ("fresh_lines", 14),
+                                        ("blind_lines", 17), ("check_first_lines", 4)])
 def test_real_answers(name, need, caplog):
     """Replays saved Sarvam answers. `-s` prints the misses."""
     client, wrong, false_yes, stopped, blocked, as_good = Sarvam(), [], [], [], [], 0

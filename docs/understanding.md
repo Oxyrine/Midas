@@ -4,28 +4,39 @@ Measured on 25 December 2026 with real Sarvam answers. Replay them with `uv run 
 
 | Test lines | Exactly right | Lead to the same plan | Wrong yes let through |
 | --- | --- | --- | --- |
-| 40 typed lines, Hindi in Roman letters, Tamil and English | 35 (target 38) | 36 | 0 |
+| 40 typed lines, Hindi in Roman letters, Tamil and English | 38 | 39 | 0 |
 | 14 lines the way Saaras writes them, Hindi in Devanagari | 13 | 14 | 0 |
 | 16 fresh lines | 14 | 15 | 0 |
+| 20 blind lines | 17 | 18 | 0 |
+| 13 "we'll check first" lines | 4 | 5 | 0 |
 
-"Same plan" treats *yes, if* like *yes*, and *unclear* like *needs approval*, because the planner does.
+"Same plan" treats *yes, if* like *yes*, and *unclear* like *needs approval*, because the planner does. A blocked reply that
+opens the answer buttons counts as wrong here, unless the lender was pushing for money.
 
-The prompt was tuned on the first two sets. The fresh lines were written after the prompt was frozen. Their first score was
-12 of 16, **with one wrong yes**: "Yes yes madam, no problem at all, first you transfer the money." The money check below was
-added because of it, and a missed closing amount was fixed. So 14 of 16 is no longer a blind score. Nobody but the authors
-has tested these lines.
+**Which scores were blind.** The first three sets guided the work. The blind lines were committed before the code that
+reads them was changed. The old code got 15 of them right and the new code 17, **both with one wrong yes**: "We must see the
+jewel first, only then can we say" (in Tamil) was heard as *yes, if*. The last set was written to study that mistake. 105B made it on 6 of
+the 7 replies of that kind, and Prism stopped only one. The "answer later" check below now blocks all six, but it was tuned on these same
+lines. Its margin is small, so expect some real replies to land on the wrong side. Nobody but the authors has tested any of
+these lines.
 
 ## How a reply is read
 
 1. **105B** lists the facts: who said yes, no or "I must ask", and every amount.
-2. **Plain code** checks each fact. The quote must match the lender's words, and the page shows their words, not the model's copy.
-   Of two answers on one topic, the less favourable counts. A fee said together with a yes becomes its own fact.
-3. **Prism** answers one combined request:
+2. **Plain code** checks each fact. The quote must match the lender's words, and the page shows their words, not the model's
+   copy. If a quote runs on into nonsense, its opening words still count when the lender said them. Of two answers on one topic, the
+   less favourable counts. A fee said together with a yes becomes its own fact.
+3. **105B again**, only if some of the lender's words are in no fact. A yes or no found this way needs Prism to hear it too.
+4. **Prism** answers one combined request:
    - Is each yes really a yes? Under 0.5, it is blocked.
    - Is the lender pushing for money right now? At 0.8 or more, the yes is blocked.
-   - What is this number that 105B left out? Code finds the number, and Prism only says what it is.
+   - Is the lender only promising an answer later? Two questions, averaged. At 0.5 or more, the yes is blocked.
+   - Is an open answer "I must ask someone" or a dodge? Neither can become a yes.
+   - What is this number that 105B left out? Code finds the number, including days in Hindi and Tamil words, and Prism only
+     says what it is.
 
-When a yes is blocked, nothing is applied and Midas shows the answer buttons. Every amount is still read back and accepted.
+When a yes is blocked, or Prism cannot be reached to check it, nothing is applied and Midas shows the answer buttons. Every
+amount is still read back and accepted.
 
 ## Tried and dropped
 
@@ -37,9 +48,8 @@ When a yes is blocked, nothing is applied and Midas shows the answer buttons. Ev
 
 ## Known gaps
 
-- "Na extra gold lete hain, na doosre loans": only the first refusal is recorded, so Midas may ask one more question.
-- "Haan, lekin fee nineteen ninety-nine hogi", typed in Roman letters: the fee is found but the yes is missed. The
-  Devanagari version works.
-- Days in Hindi words are sometimes missed.
+- "First we'll test it, then we'll take it" is a real *yes, if*, but 2 of 4 such replies are blocked and need a click.
+- "Le sakte hain, testing mein teen din lagenge" is heard as *yes, if* instead of *yes*. The plan is the same.
+- A reply that says nothing at all ("our company is very old, don't worry") gives no facts, so the buttons open.
 
-A median turn takes 0.2 seconds for 105B and 0.07 for Prism, and costs about 0.01 credits.
+A median turn takes 0.2 seconds for 105B and 0.07 for Prism, and costs about 0.01 credits. The second reading adds another 0.2.

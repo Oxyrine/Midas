@@ -27,7 +27,7 @@ KEYTERMS = ["part-release", "bangle", "necklace", "chain", "gold loan", "loan cl
 
 
 FAST = {"timeout_in_seconds": 8, "max_retries": 0}    # a person is waiting; the SDK would retry twice
-QUICK = {"timeout_in_seconds": 3, "max_retries": 0}   # Prism: a second opinion is not worth a long wait
+QUICK = {"timeout_in_seconds": 3, "max_retries": 0}   # a second opinion is not worth a long wait
 SLOW = {"timeout_in_seconds": 20, "max_retries": 1}
 
 
@@ -143,7 +143,7 @@ class Sarvam:
         cost = seconds / 60 * PRICE["stt_min"]
         return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, KEYTERMS], cost, run, lambda _: cost)
 
-    def chat(self, messages, schema=None, model="sarvam-105b", max_tokens=400, cache=False):
+    def chat(self, messages, schema=None, model="sarvam-105b", max_tokens=400, cache=False, quick=False):
         """Sarvam 105B, through Token Factory (/v2). With a schema the answer is a dict; check it again with Pydantic."""
         extra = {"response_format": {"type": "json_schema", "json_schema": {
             "name": "answer", "strict": True, "schema": schema}}} if schema else {}
@@ -152,7 +152,7 @@ class Sarvam:
 
         def run():
             r = self.sdk.chat.completions_v2(model=model, messages=messages, temperature=0, max_tokens=max_tokens,
-                                             request_options=FAST, **extra)
+                                             request_options=QUICK if quick else FAST, **extra)
             text = r.choices[0].message.content or ""
             if schema and text.rstrip().endswith("]"):  # 105B can finish a list, then send only blanks to the token limit
                 text = text.rstrip() + "}"

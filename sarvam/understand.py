@@ -4,12 +4,13 @@ import logging
 import re
 import unicodedata
 from difflib import SequenceMatcher
+from itertools import pairwise
 from typing import Literal
 
 from pydantic import BaseModel
 
 from engine.planner import QUESTIONS
-from engine.session import COST_OF, HARSHER, NUMBERS, heard_numbers
+from engine.session import COST_OF, HARSHER, NO, NUMBERS, OPEN, TENS, UNITS, YES, heard_numbers
 
 log = logging.getLogger("midas")
 
@@ -64,17 +65,32 @@ ASKED = QUESTIONS | {  # what Prism is told was asked. Without the full question
     "intake_days": "How many days do you need to test a jewel?"}
 CHOICES = {"yes": "clear agreement", "yes_if": "agreement with a condition",
            "needs_approval": "they must ask a manager or check first", "no": "clear refusal", "unclear": "cannot tell"}
+OPEN_KINDS = {"needs_approval": "they must ask someone, look into it or check first, or it may be possible",
+              "unclear": "they avoid the question, change the subject or only ask the customer to come or do something"}
 KINDS = {"payoff": "rupees to close the loan", "release_fee": "fee to let a jewel out while the loan stays open",
          "join_fee": "fee to combine the loans", "release_days": "days until a jewel is returned",
          "intake_days": "days to test or accept a jewel",
          "none": "something else, such as a gold value, a purity or a count, or only an approximate figure"}
-MONEY = {"type": "choice", "instructions": "Is the lender pushing the customer to send money right now?", "criteria": {
-    "pushing": "tells the customer to pay or transfer money now or first, instead of settling the terms",
-    "not_pushing": "only answers, or states a fee, a condition or a number of days"}}
+WHOLE = {  # asked about the whole reply whenever there is a yes to check
+    "money": {"type": "choice", "instructions": "Is the lender pushing the customer to send money right now?", "criteria": {
+        "pushing": "tells the customer to pay or transfer money now or first, instead of settling the terms",
+        "not_pushing": "only answers, or states a fee, a condition or a number of days"}},
+    "promise": {"type": "choice", "instructions": "What does the lender promise?", "criteria": {
+        "action": "to do it: take the gold, release the jewel or combine the loans, now or after a check or a fee",
+        "reply": "only to give an answer later: will tell, will see, cannot say yet"}},
+    "known": {"type": "choice", "instructions": "Is the lender's answer still unknown?", "criteria": {
+        "known": "no: they will do it, perhaps after a test, a fee or if a condition is met",
+        "unknown": "yes: they will say whether they can do it only after looking, checking or asking"}}}
 PUSHING = 0.8  # on 25 Dec five pushy replies scored 0.95 or more, and every ordinary yes 0.53 or less
+LATER = 0.5  # average of "reply" and "unknown". 105B hears "we'll check, then tell you" as yes_if: those scored 0.53 or more,
+             # and every real yes that was not already blocked 0.42 or less
 SURE = 0.6  # lowest probability at which Prism may say what a missed number is
 FEE_OF = {yes: fee for fee, yes in COST_OF.items()}
 ENOUGH = 0.5  # lowest probability of yes plus yes_if that Prism may give a yes. Sarvam's "confidence" is a different number
+DAYS = {w: n for n, row in enumerate((  # heard_numbers() knows digits and English; "teen din" and "மூணு நாள்" are read here
+    "ek एक ஒரு", "do दो ரெண்டு இரண்டு", "teen tin तीन மூணு மூன்று", "char chaar चार நாலு நான்கு",
+    "paanch panch पाँच पांच அஞ்சு ஐந்து", "chhe che छह छः ஆறு", "saat सात ஏழு", "aath आठ எட்டு", "nau नौ ஒன்பது", "das दस பத்து"), 1)
+    for w in unicodedata.normalize("NFC", row).split()}
 
 
 class Fact(BaseModel):
@@ -114,6 +130,12 @@ def own_words(quote, transcript):
     if not want:
         return ""
     plain = [" ".join(words(w)) for w in spoken]
+    if len(want) > len(words(transcript)):  # it ran on past what was said; its first words may still be the lender's
+        for i in range(len(spoken)):
+            n = max((j for j in range(i, len(spoken) + 1)
+                     if (w := " ".join(filter(None, plain[i:j])).split()) == want[:len(w)] and len(w) >= 3), default=0)
+            if n:
+                return " ".join(spoken[i:n])
     best, found = 0.85, ""
     for i in range(len(spoken)):
         for j in range(i + 1, min(len(spoken), i + len(want) + 1) + 1):
@@ -125,8 +147,33 @@ def own_words(quote, transcript):
 
 def understand(client, question, transcript):
     """Returns (facts, agreed). If agreed is False, apply nothing and show the answer buttons."""
+    best = _read(client, question, transcript)
+    late = set()
+    if rest := _uncovered(best, transcript):
+        try:
+            more = _read(client, "other" if question in best else question, rest, quick=True)
+            late = {t for t in more if t not in best and t != "other" and (t == question or more[t]["answer"] != "unclear")}
+            best |= {t: more[t] for t in late}
+        except Exception as e:  # noqa: BLE001 - the first reading is enough to go on
+            log.warning("%d words not double-checked: %s", len(rest.split()), type(e).__name__)
+    agreed = _second_look(client, question, transcript, best, late & set(QUESTIONS))
+    return sorted(best.values(), key=lambda f: f["topic"] not in QUESTIONS), agreed
+
+
+def _uncovered(best, transcript):
+    """The longest stretch that no fact quotes, if it says anything. 105B often stops after the first fact."""
+    text = " ".join(transcript.split())
+    for f in best.values():
+        text = text.replace(f["quote"], "\n")
+    rest = max(text.split("\n"), key=len).strip()
+    return rest if best and len([w for w in words(rest) if w not in SMALL and not w.isdigit()]) >= 2 else ""
+
+
+def _read(client, question, transcript, quick=False):
+    """One 105B call. Returns {topic: fact}."""
     reply = client.chat([{"role": "system", "content": PROMPT},
-                         {"role": "user", "content": _json(question=question, transcript=transcript)}], SCHEMA, max_tokens=800)
+                         {"role": "user", "content": _json(question=question, transcript=transcript)}], SCHEMA, max_tokens=800,
+                        quick=quick)
     best = {}
     for f in Facts.model_validate(reply).facts:
         quote, amount = own_words(f.quote, transcript), f.amount if f.amount >= 0 else None
@@ -143,27 +190,46 @@ def understand(client, question, transcript):
         elif f.topic in NUMBERS and amount is None and answer == "info":
             answer = "needs_approval"  # "around 21,000, I must check"
         _keep(best, f.topic, answer, amount, quote)
-    agreed = _second_look(client, question, transcript, best)
-    return sorted(best.values(), key=lambda f: f["topic"] not in QUESTIONS), agreed
+    return best
 
 
-def _second_look(client, question, transcript, best):
-    """One Prism call. It can block a yes, and name a number 105B left out. It never adds an answer.
+def _numbers(transcript):
+    said = words(transcript)
+    days = [DAYS[a] for a, b in pairwise(said) if a in DAYS and b.startswith(("din", "day", "दिन", "நாள்"))]
+    return dict.fromkeys(heard_numbers(transcript) + days)
 
+
+def _second_look(client, question, transcript, best, late):
+    """One Prism call. It can block a yes, sort an open answer, and name a number 105B left out. It never adds an answer.
+
+    `late` topics came from 105B's second reading, out of context, so each one stands only if Prism hears it too.
     Adding missed refusals was tried and dropped: after a bare "nahi" it "heard" a no to things nobody had asked."""
-    yeses = [t for t, f in best.items() if t in QUESTIONS and f["answer"] in ("yes", "yes_if")]
+    yeses = [t for t, f in best.items() if t in QUESTIONS and f["answer"] in YES and t not in late]
+    opens = [t for t, f in best.items() if t in QUESTIONS and f["answer"] in OPEN and t not in late]
     used = {f["amount"] for f in best.values()}
-    missed = [n for n in dict.fromkeys(heard_numbers(transcript)) if n not in used][:5]  # a real reply has two or three
-    if not yeses and not missed:
+    missed = [n for n in _numbers(transcript) if n not in used][:5]  # a real reply has two or three
+    if not (yeses or opens or missed or late):
         return True
-    ask = {t: {"type": "choice", "instructions": f'What did the lender answer to "{ASKED[t]}"', "criteria": CHOICES} for t in yeses}
-    ask |= {"money": MONEY} if yeses else {}
+    ask = {t: {"type": "choice", "instructions": f'What did the lender answer to "{ASKED[t]}"', "criteria": CHOICES if t not in opens else OPEN_KINDS}
+           for t in [*yeses, *opens, *sorted(late)]}
+    ask |= WHOLE if yeses or late else {}
     ask |= {str(n): {"type": "choice", "instructions": f"In the answer, what is the number {n}?", "criteria": KINDS} for n in missed}
     try:
         said = client.decide({"question": ASKED[question], "answer": transcript}, ask)
-    except Exception as e:  # noqa: BLE001 - a second opinion that is down must not stop the call
+    except Exception as e:  # noqa: BLE001 - a second opinion that is down must not stop the call, but nor may a yes pass unchecked
         log.warning("%s and %d numbers not double-checked: %s", ", ".join(yeses) or "no yes", len(missed), type(e).__name__)
-        return True
+        for t in late:
+            del best[t]
+        return not yeses
+    for t in late:
+        side = next(s for s in (YES, OPEN, NO) if best[t]["answer"] in s)
+        if sum(said[t]["probabilities"][a] for a in side) < ENOUGH:
+            del best[t]
+        elif side is YES:
+            yeses.append(t)
+    for t in opens:
+        if said[t]["choice"] in OPEN_KINDS:
+            best[t]["answer"] = said[t]["choice"]
     heard = set(best)
     for n in missed:
         kind = said[str(n)]["choice"]
@@ -171,6 +237,8 @@ def _second_look(client, question, transcript, best):
             _keep(best, kind, "info", n, transcript)
     if yeses and said["money"]["probabilities"]["pushing"] >= PUSHING:
         return False  # "yes yes madam, first you transfer the money" is not a yes to rely on
+    if yeses and said["promise"]["probabilities"]["reply"] + said["known"]["probabilities"]["unknown"] >= 2 * LATER:
+        return False
     return all(said[t]["probabilities"]["yes"] + said[t]["probabilities"]["yes_if"] >= ENOUGH for t in yeses)
 
 
@@ -193,16 +261,17 @@ def _set(text):
     return set(words(text))
 
 
-YES = _set("haan han ha haa ji yes yeah yep ok okay sure right correct sahi theek thik bilkul हाँ हां हा जी सही ठीक बिल्कुल ओके यस "
+YES_WORDS = _set("haan han ha haa ji yes yeah yep ok okay sure right correct sahi theek thik bilkul हाँ हां हा जी सही ठीक बिल्कुल ओके यस "
            "ஆமா ஆமாம் ஆம் சரி ஓகே எஸ் aama aamaa sari seri")
-NO = _set("no not nope nahi nahin nahi na mat galat wrong नहीं नही ना न मत गलत नो இல்ல இல்லை வேண்டாம் வேணாம் தப்பு illa illai vendam venam")
+NO_WORDS = _set("no not nope nahi nahin nahi na mat galat wrong नहीं नही ना न मत गलत नो இல்ல இல்லை வேண்டாம் வேணாம் தப்பு illa illai vendam venam")
 FILLER = _set("hai h that s is it go ahead please now ask her him them है हैं कीजिए पूछिए kijiye poochiye "
               "கேளுங்க கேளுங்கள் கேட்கலாம் கேட்க கேக்கலாம் சொல்லுங்க தான் kelunga")
+SMALL = YES_WORDS | NO_WORDS | FILLER | set(UNITS) | set(TENS)
 
 
 def yes_or_no(text):
     """True, False, or None if the words are anything but a plain yes or no. Costs nothing: no AI is asked."""
     said = _set(text)
-    if said - YES - NO - FILLER:
+    if said - YES_WORDS - NO_WORDS - FILLER:
         return None
-    return False if said & NO else True if said & YES else None
+    return False if said & NO_WORDS else True if said & YES_WORDS else None
