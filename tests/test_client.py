@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace as N
 
 import httpx
@@ -17,7 +18,7 @@ def chat_sdk(reply):
         if isinstance(reply, Exception):
             raise reply
         return N(choices=[N(message=N(content=reply))], usage=N(prompt_tokens=100, completion_tokens=20))
-    return N(chat=N(completions=completions))
+    return N(chat=N(completions_v2=completions))
 
 
 def test_supplied_tests():
@@ -84,3 +85,47 @@ def test_notice_is_charged_once_sent(tmp_path, problem):
     with pytest.raises(NoticeUnread):
         s.read_notice(b"page", "notice.png", "image/png", SCHEMA)
     assert s.spent() == 1
+
+
+def fake_network(reply, seen):
+    def handle(request):
+        seen.append((request.url.path, request.content, request.extensions["timeout"]["read"]))
+        return httpx.Response(200, json=reply)
+    return SarvamAI(api_subscription_key="none", httpx_client=httpx.Client(transport=httpx.MockTransport(handle)))
+
+
+def test_chat_uses_token_factory(tmp_path):
+    seen = []
+    reply = {"id": "1", "object": "chat.completion", "created": 1, "model": "sarvam-105b", "choices": [
+        {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": '{"facts": []}'}}],
+        "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}}
+    s = Sarvam(tmp_path, "record", 1, fake_network(reply, seen))
+    assert s.chat(ASK, SCHEMA) == {"facts": []}
+    path, body, _ = seen[0]
+    assert path == "/v2/chat/completions" and json.loads(body)["reasoning_effort"] is None
+
+
+def test_prism(tmp_path):
+    seen = []
+    odds = {"yes": 0.2, "no": 0.8}
+    reply = {"model": "sarvam-prism", "usage": {"input_tokens": 250_000, "output_tokens": 0},
+             "answers": {"frees": {"type": "choice", "choice": "no", "confidence": 0.6, "probabilities": odds}}}
+    question = {"frees": {"type": "choice", "instructions": "?", "criteria": {"yes": "agrees", "no": "refuses"}}}
+    s = Sarvam(tmp_path, "record", 2, fake_network(reply, seen))
+    assert s.decide("नहीं", question)["frees"]["probabilities"] == odds
+    assert s.spent() == 1  # 4 credits per million tokens
+    assert seen[0][0] == "/v2/systemone" and seen[0][2] == 3
+    assert Sarvam(tmp_path, "replay", 0).decide("नहीं", question)["frees"]["choice"] == "no"
+
+
+def test_dictate(tmp_path):
+    seen = []
+    reply = {"request_id": "1", "model": "d", "transcript": "அம் ஒரு", "text": "ஒரு", "corrections": [],
+             "usage": {"audio_duration_s": 6, "words": 2},
+             "output": {"text": '{"owed": 60000}', "usage": {"llm_input_tokens": 1, "llm_output_tokens": 1}}}
+    s = Sarvam(tmp_path, "record", 1, fake_network(reply, seen))
+    assert s.dictate(b"clip", 6, "audio/webm", "Return JSON") == {
+        "transcript": "அம் ஒரு", "text": "ஒரு", "output": '{"owed": 60000}'}
+    assert seen[0][0] == "/v2/dictate" and s.spent() == 0.05
+    with pytest.raises(ValueError):
+        s.dictate(b"clip", 31, "audio/webm")

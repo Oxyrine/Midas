@@ -20,12 +20,14 @@ from pathlib import Path
 
 import httpx
 
-PRICE = {"stt_min": 0.49, "tts_1k": 2.0, "in_1m": 10.0, "out_1m": 25.0, "translate_1k": 2.0, "page": 1.0}
+PRICE = {"stt_min": 0.49, "tts_1k": 2.0, "in_1m": 10.0, "out_1m": 25.0, "translate_1k": 2.0, "page": 1.0,
+         "prism_1m": 4.0, "dictate_min": 0.5}
 KEYTERMS = ["part-release", "bangle", "necklace", "chain", "gold loan", "loan close", "scheme",
             "manager", "valuation", "charges"]
 
 
 FAST = {"timeout_in_seconds": 8, "max_retries": 0}    # a person is waiting; the SDK would retry twice
+QUICK = {"timeout_in_seconds": 3, "max_retries": 0}   # Prism: a second opinion is not worth a long wait
 SLOW = {"timeout_in_seconds": 20, "max_retries": 1}
 
 
@@ -39,6 +41,15 @@ class NotRecorded(RuntimeError):
 
 class OutOfCredits(RuntimeError):
     pass
+
+
+MIMES = {"audio/webm": "webm", "audio/mp4": "m4a", "audio/wav": "wav", "audio/mpeg": "mp3", "audio/ogg": "ogg"}
+
+
+def clip(audio, seconds, mime):
+    if not 0.3 <= seconds <= 29:
+        raise ValueError("clip must be 0.3 to 29 seconds")
+    return "clip." + MIMES[mime], audio, mime
 
 
 class NoticeUnread(RuntimeError):
@@ -119,31 +130,29 @@ class Sarvam:
             self._sdk = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
         return self._sdk
 
-    # ---- the five products --------------------------------------------------
+    # ---- the products --------------------------------------------------
     def hear(self, audio, seconds, language=None, mime="audio/webm", mode="codemix"):
         """Saaras v4. One clip, 30 seconds at most. language=None lets Sarvam detect it."""
-        if not 0.3 <= seconds <= 29:
-            raise ValueError("clip must be 0.3 to 29 seconds")
-        name = "clip." + {"audio/webm": "webm", "audio/mp4": "m4a", "audio/wav": "wav"}[mime]
+        file = clip(audio, seconds, mime)
         extra = {"language_code": language} if language else {}
 
         def run():
-            r = self.sdk.speech_to_text.transcribe(file=(name, audio, mime), model="saaras:v4", mode=mode,
+            r = self.sdk.speech_to_text.transcribe(file=file, model="saaras:v4", mode=mode,
                                                    keyterms=KEYTERMS, request_options=SLOW, **extra)
             return {"text": r.transcript, "language": r.language_code}
         cost = seconds / 60 * PRICE["stt_min"]
         return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, KEYTERMS], cost, run, lambda _: cost)
 
     def chat(self, messages, schema=None, model="sarvam-105b", max_tokens=400, cache=False):
-        """Sarvam 105B. With a schema the answer is a dict; check it again with Pydantic."""
+        """Sarvam 105B, through Token Factory (/v2). With a schema the answer is a dict; check it again with Pydantic."""
         extra = {"response_format": {"type": "json_schema", "json_schema": {
             "name": "answer", "strict": True, "schema": schema}}} if schema else {}
         if model == "sarvam-105b":
             extra["reasoning_effort"] = None  # reasoning tokens cost credits and time
 
         def run():
-            r = self.sdk.chat.completions(model=model, messages=messages, temperature=0, max_tokens=max_tokens,
-                                          request_options=FAST, **extra)
+            r = self.sdk.chat.completions_v2(model=model, messages=messages, temperature=0, max_tokens=max_tokens,
+                                             request_options=FAST, **extra)
             return {"answer": r.choices[0].message.content or "",
                     "in": r.usage.prompt_tokens, "out": r.usage.completion_tokens}
 
@@ -158,6 +167,27 @@ class Sarvam:
         text = self._call("chat", [model, messages, schema, max_tokens], cost(size, max_tokens), run,
                           lambda a: cost(a["in"], a["out"]), cache, check)["answer"]
         return json.loads(text) if schema else text
+
+    def decide(self, state, questions):
+        """Sarvam Prism. Returns {question id: {"choice", "confidence", "probabilities"}}."""
+        def run():
+            r = self.sdk.decisions.create(model="sarvam-prism", state=state, questions=questions, request_options=QUICK)
+            return {"answers": {k: {"choice": a.choice, "confidence": a.confidence, "probabilities": a.probabilities}
+                                for k, a in r.answers.items()}, "in": r.usage.input_tokens}
+        size = len(json.dumps([state, questions], ensure_ascii=False).encode())
+        return self._call("prism", [state, questions], size / 1e6 * PRICE["prism_1m"], run,
+                          lambda a: a["in"] / 1e6 * PRICE["prism_1m"])["answers"]
+
+    def dictate(self, audio, seconds, mime="audio/webm", output_rules=None):
+        """Dictate. "transcript" is what was heard; "text" is tidied; "output" follows output_rules."""
+        file = clip(audio, seconds, mime)
+        extra = {"output_rules": output_rules} if output_rules else {}
+
+        def run():
+            r = self.sdk.dictate.transcribe(file=file, request_options=SLOW, **extra)
+            return {"transcript": r.transcript, "text": r.text, "output": r.output.text if r.output else None}
+        cost = seconds / 60 * PRICE["dictate_min"]
+        return self._call("dictate", [hashlib.sha256(audio).hexdigest(), output_rules], cost, run, lambda _: cost)
 
     def say(self, text, language, speaker, pace=1.0):
         """Bulbul v4 Flash. Returns MP3 bytes. The same sentence is never paid for twice."""
@@ -218,7 +248,7 @@ def tests():
     def completions(**k):
         calls.append("chat")
         return N(choices=[N(message=N(content='{"facts": []}'))], usage=N(prompt_tokens=1000, completion_tokens=100))
-    sdk = N(text_to_speech=N(convert=convert), chat=N(completions=completions),
+    sdk = N(text_to_speech=N(convert=convert), chat=N(completions_v2=completions),
             speech_to_text=N(transcribe=lambda **k: N(transcript="haan", language_code="hi-IN")))
     with tempfile.TemporaryDirectory() as d:
         s = Sarvam(d, "record", 1, sdk)
@@ -238,7 +268,7 @@ def tests():
                 pass
         assert len(calls) == 2  # nothing was called after the limit
     reply = {"text": '{"facts": ['}
-    broken = N(chat=N(completions=lambda **k: N(choices=[N(message=N(content=reply["text"]))],
+    broken = N(chat=N(completions_v2=lambda **k: N(choices=[N(message=N(content=reply["text"]))],
                                                 usage=N(prompt_tokens=1000, completion_tokens=400))))
     with tempfile.TemporaryDirectory() as d:  # a bad reply is paid for, written down, and not saved
         s = Sarvam(d, "record", 1, broken)
