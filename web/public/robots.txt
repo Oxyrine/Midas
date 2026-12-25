@@ -1,3 +1,5 @@
 User-agent: *
 Disallow: /api/
 Disallow: /audio/
+
+Sitemap: https://midas-gold.onrender.com/sitemap.xml

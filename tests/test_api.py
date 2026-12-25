@@ -291,7 +291,7 @@ def test_headers_and_health(http):
     assert len(ids) == 5 and all(len(i) >= 22 for i in ids)
 
 
-def test_visitors_are_told_apart(http, monkeypatch):
+def test_visitors_are_told_apart(http, monkeypatch, caplog):
     """On Render everyone arrives through its proxy. Elsewhere that header is only something a visitor typed."""
     def starts(ip, **more):
         return http.post("/api/sessions", json={"start": "meena"}, headers={"CF-Connecting-IP": ip, **more}).status_code
@@ -302,6 +302,8 @@ def test_visitors_are_told_apart(http, monkeypatch):
     assert starts("203.0.113.8") == 200
     assert [starts(f"2001:db8:1:2::{n}") for n in (1, 2, 3)] == [200, 200, 429]  # one home owns the whole /64
     assert starts("2001:db8:1:3::1") == 200
+    assert not caplog.records
     assert starts("not an address") == 200
+    assert "share one hourly count" in caplog.text
     monkeypatch.delenv("RENDER")
     assert [starts(f"203.0.113.{n}") for n in (20, 21, 22)] == [200, 429, 429]  # one was used by "not an address"

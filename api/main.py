@@ -127,6 +127,7 @@ def visitor(request):
     try:
         ip = ipaddress.ip_address(request.headers.get("cf-connecting-ip", ""))
     except ValueError:
+        log.warning("no visitor address from the proxy: everyone may share one hourly count")
         return here
     return str(ip if ip.version == 4 else ipaddress.ip_network((ip, 64), strict=False))
 
