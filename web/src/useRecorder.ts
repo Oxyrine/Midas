@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const LONGEST = 25_000; // milliseconds. Sarvam takes 30 seconds at most
 const SHORTEST = 400;
-const BITS = 32_000; // a second. The server works out what a clip costs from its size, so keep this in step with CLIP_RATE
+const BITS = 32_000; // a second: plenty for speech, and 25 seconds stays near 100 KB
 
 export type Mic = {
   state: "off" | "asking" | "on" | "recording" | "refused" | "missing";

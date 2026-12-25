@@ -91,10 +91,9 @@ def test_bad_clips_cost_nothing(ears, audio, mime, status):
 
 def test_the_server_works_out_the_cost(ears):
     page = Page(ears.http, "judge")
-    speak(page, clip("Haan", size=20_000), seconds=0.3)  # the browser has no say in it
-    small = ears.spent()
-    speak(page, clip("Nahi nahi", size=400_000))
-    assert 0.049 < small < 0.1 and ears.spent() - small == pytest.approx(29 / 60 * 0.49, abs=1e-3)
+    for i, size in enumerate((1_000, 20_000, 400_000), 1):  # a small file can still be a long recording
+        speak(page, clip(f"hello {i}", size=size), seconds=0.3)  # and the browser has no say in it
+        assert ears.spent() == pytest.approx(i * 29 / 60 * 0.49, abs=1e-3)
 
 
 def test_same_clip_sent_twice(ears):

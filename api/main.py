@@ -29,7 +29,8 @@ VOICES = {"hi-IN": "shubh_enhi_banking", "ta-IN": "gokul_ta_narration"}  # first
 MAX_BODY = 2_200_000
 CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  # what each kind of recording begins with
 LEAST_CLIP = 1_000  # bytes. Under half a second of speech
-CLIP_RATE = 2_000  # bytes a second. The page records at twice this, so a clip is charged as longer than it is, never shorter
+CLIP_SECONDS = 29  # every clip is charged as the longest one allowed: its size says little about its length, and the browser cannot be trusted
+# ponytail: about five times too much for a short answer. Read the length out of the file if the credit limit starts stopping people
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
                                "form-action 'self'; frame-ancestors 'none'",
@@ -131,7 +132,7 @@ def hear(s, audio, mime):
         raise NotNow("no more recordings can be heard now")
     s.clips += 1
     try:
-        text = sarvam.hear(audio, min(29, max(0.3, len(audio) / CLIP_RATE)), mime=mime)["text"].strip()
+        text = sarvam.hear(audio, CLIP_SECONDS, mime=mime)["text"].strip()
     except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can type or press the answer
         log.warning("speech not heard: %s", type(e).__name__)
         text = ""
