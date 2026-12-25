@@ -342,3 +342,14 @@ def test_other_families():
     call.household({"A": loan(10_000, {"ring": (100_000, True)})}, 0)  # nothing is wrong with this one
     call.go()
     assert call.phase == "done" and call.view()["plan"]["cash_now"] == 0
+
+
+def test_meaning_is_shown_under_what_meena_hears():
+    call = Call("judge")
+    rehearse(call, LINES["demo"][4:])
+    v = call.view()
+    assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "Freeing one bangle costs ₹499. ₹9,499 in total is now enough."
+    assert all(("meaning" in line) == (line.get("to") == "meena") for line in v["log"])
+    call = Call("judge")
+    say(call, fact("frees", "needs_approval"))  # two lines in one breath
+    assert call.view()["say"][-1]["meaning"].endswith("on the rest. C has not answered yet.")

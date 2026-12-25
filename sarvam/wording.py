@@ -34,6 +34,21 @@ TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never w
     "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
     "no_answer_yet": "{lender} பதில் இன்னும் வரல."}
 
+ENGLISH = {  # what each Tamil line means, shown under it and never spoken
+    "must_check_payoff": "They normally close the loan, for {payoff}. They must ask a manager whether one {jewel} can be freed on its own. "
+                         "Shall I tell them to ask?",
+    "must_check": "{lender} must ask a manager. Shall I tell them to ask?",
+    "unclear": "{lender} did not give a clear answer. Shall I ask the next question?",
+    "refused": "All right, {lender} will not take an extra jewel. That route is out.",
+    "still_open": "{lender}'s manager has not answered yet. Shall I ask about that?",
+    "new_plan": "Freeing one {jewel} costs {fee}. {cash} in total is now enough.",
+    "enough": "{cash} in total is now enough.",
+    "nothing": "There is nothing to pay now.",
+    "partly": "This cannot be fully fixed now. Paying {cash} would protect the {jewel}. We can ask for time on the rest.",
+    "too_little": "The cash there is now cannot fix this. We can ask for time.",
+    "so_far": "The sum so far is {cash}. {lender} still has to give one detail.",
+    "no_answer_yet": "{lender} has not answered yet."}
+
 JEWELS = {  # the Tamil word as the object of a sentence
     "bangle": "வளையலை", "necklace": "நெக்லஸை", "chain": "செயினை", "ring": "மோதிரத்தை", "earring": "கம்மலை", "jewel": "நகையை"}
 

@@ -28,6 +28,7 @@ export default function CallPane({ view, judge, busy, send, playLender }: Props)
           <li key={i} className={line.who === "midas" ? "midas" : "person"}>
             <span className="who">{speaker(line)}</span>
             <p lang={langOf(line)}>{line.text}</p>
+            {line.meaning && <p className="meaning">{line.meaning}</p>}
           </li>
         ))}
       </ol>

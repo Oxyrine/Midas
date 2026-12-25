@@ -10,7 +10,7 @@ from pathlib import Path
 
 from engine.planner import QUESTIONS, band, demo, simple_topup
 from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
-from sarvam.wording import ASK, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
+from sarvam.wording import ASK, ENGLISH, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
 
 LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
 RUPEES = {"payoff", "release_fee", "join_fee"}  # read back digit by digit; days go straight to Meena
@@ -242,11 +242,11 @@ class Call:
         if p["unfixed"]:
             covered = [n for i, l in r.loans.items() if i in p["pay"] or any(to == i for _, _, to in p["moves"])
                        for n, (_, must) in sorted(l["items"].items(), key=lambda kv: not kv[1][1])]
-            self._tell("partly", cash=cash, jewel_obj=JEWELS[jewel(covered[0])]) if covered else self._tell("too_little")
+            self._tell("partly", cash=cash, jewel=jewel(covered[0])) if covered else self._tell("too_little")
         elif unknown:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
         elif freed:
-            self._tell("new_plan", cash=cash, fee=rupees(r.loans[freed[1]]["release_fee"]), jewel_obj=JEWELS[jewel(freed[0])])
+            self._tell("new_plan", cash=cash, fee=rupees(r.loans[freed[1]]["release_fee"]), jewel=jewel(freed[0]))
         else:
             self._tell("enough" if p["cash"] else "nothing", cash=cash)
         if waits:
@@ -262,8 +262,7 @@ class Call:
         if self.rescue.said[self.open] == "unclear":
             self._tell("unclear", lender=loan)
         elif topic == "frees" and (loan, "payoff") in self.rescue.known:
-            self._tell("must_check_payoff", payoff=rupees(self.rescue.loans[loan]["payoff"]),
-                       jewel_obj=JEWELS[jewel(self._jewel(loan, topic))])
+            self._tell("must_check_payoff", payoff=rupees(self.rescue.loans[loan]["payoff"]), jewel=jewel(self._jewel(loan, topic)))
         else:
             self._tell("must_check", lender=loan)
 
@@ -292,16 +291,18 @@ class Call:
         if text:
             self.log.append({"who": who, "text": text, "typed": typed})
 
-    def _speak(self, to, text, language="hi-IN"):
-        self.say.append({"to": to, "language": language, "text": text})
-        self.log.append({"who": "midas", "to": to, "language": language, "text": text, "typed": False})
+    def _speak(self, to, text, language="hi-IN", **more):
+        self.say.append({"to": to, "language": language, "text": text, **more})
+        self.log.append({"who": "midas", "to": to, "language": language, "text": text, "typed": False, **more})
 
     def _tell(self, template, **values):
-        text = TAMIL[template].format(**values)
+        text = TAMIL[template].format(**values, jewel_obj=JEWELS[values.get("jewel", "jewel")])
+        meaning = ENGLISH[template].format(**values)
         if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
             self.log.pop()
-            text = self.say.pop()["text"] + " " + text
-        self._speak("meena", text, "ta-IN")
+            before = self.say.pop()
+            text, meaning = before["text"] + " " + text, before["meaning"] + " " + meaning
+        self._speak("meena", text, "ta-IN", meaning=meaning)
 
     # ---- the page ------------------------------------------------------------
     def view(self):

@@ -242,15 +242,22 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
   );
 }
 
+function ToMeena({ say }: { say: View["say"] }) {
+  return say.map((s) => (
+    <div key={s.text}>
+      <p className="tamil" lang="ta">
+        {s.text}
+      </p>
+      <p className="meaning">{s.meaning}</p>
+    </div>
+  ));
+}
+
 function MeenaPause({ view, busy, send, say }: { view: View; busy: boolean; send: Send; say: Say }) {
   return (
     <>
       <h3>Explaining to Meena</h3>
-      {view.say.map((s) => (
-        <p className="tamil" lang="ta" key={s.text}>
-          {s.text}
-        </p>
-      ))}
+      <ToMeena say={view.say} />
       {view.fallback && <p role="alert">Midas needs a yes or a no from Meena.</p>}
       <div className="row">
         <button className="main" disabled={busy} onClick={() => send("/go")}>
@@ -269,11 +276,7 @@ function Finished({ view, judge, busy, send, playLender }: { view: View; judge: 
   return (
     <>
       <h3>What Meena hears</h3>
-      {view.say.map((s) => (
-        <p className="tamil" lang="ta" key={s.text}>
-          {s.text}
-        </p>
-      ))}
+      <ToMeena say={view.say} />
       <div className="row">
         {judge ? (
           <button className="main" disabled={busy} onClick={() => send("/restart")}>

@@ -14,7 +14,7 @@ export type Loan = {
 
 export type Waiting = { id: string; loan: string; topic: Topic; amount: number | null; quote: string; doubts: string[] };
 
-export type Line = { who: string; to?: string; text: string; language?: string; typed: boolean };
+export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean };
 
 export type View = {
   id: string;
@@ -43,7 +43,7 @@ export type View = {
   why: string;
   waiting: Waiting[];
   status: "estimate" | "waiting_for_manager" | "partly_fixed" | "ready_to_start";
-  say: { to: string; language: string; text: string; audio: string | null }[];
+  say: { to: string; language: string; text: string; meaning?: string; audio: string | null }[];
   log: Line[];
   mode: "replay" | "record" | "live";
   credits_left: number;
