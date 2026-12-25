@@ -225,6 +225,22 @@ def test_audio_only_for_registered_sentences(http, monkeypatch):
     assert http.get("/audio/" + "0" * 24 + ".mp3").status_code == 404 and len(said) == 1
 
 
+def test_one_session_cannot_buy_endless_speech(http):
+    """Every edit of the family makes new sentences, and each new sentence costs credits."""
+    page, sounds, silent = Page(http), set(), 0
+    for i in range(50):
+        page.send("/household", "PUT", cash=0, loans=[
+            {"owed": 90_000 + i, "deadline": 9, "limit": 85, "jewels": [{"name": "ring", "value": 100_000}]}])
+        page.send("/household", "PUT", cash=90_000, loans=[
+            {"owed": 90_000 + i, "deadline": 9, "limit": 85, "jewels": [{"name": "ring", "value": 100_000}]}])
+        page.send("/go")
+        for line in page.now["say"]:
+            assert line["text"]
+            silent += line["audio"] is None
+            sounds |= {line["audio"]} - {None}
+    assert len(sounds) == store.SOUNDS and silent > 0
+
+
 def test_limits(http, monkeypatch):
     page = Page(http, "judge")
     asked = []
@@ -248,6 +264,8 @@ def test_bad_requests(http):
     page.send("/go", ok=422, extra=1)
     assert http.post(page.url + "/text", content=b"x" * 3_000_000).status_code == 413
     assert http.post(page.url + "/text", content=iter([b"x" * 100])).status_code == 411  # no length given
+    both = {"Transfer-Encoding": "chunked", "Content-Length": "10"}  # the server would believe the first and ignore the second
+    assert http.post(page.url + "/text", content=b"x" * 10, headers=both).status_code == 411
     assert http.get(page.url).json()["step"] == 0
 
 

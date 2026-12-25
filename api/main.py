@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api.call import NotNow
 from api.models import Answer, Change, Decision, Go, Household, Start, Text, Written
-from api.store import AI_TURNS, Store, TooMany
+from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
 from sarvam.understand import FEE_OF, understand, yes_or_no
@@ -37,7 +37,7 @@ spoken, spoken_lock = OrderedDict(), threading.Lock()  # hash -> (text, language
 @app.middleware("http")
 async def guard(request: Request, call_next):
     size = request.headers.get("content-length", "")
-    if request.method in ("POST", "PUT") and not size.isdigit():
+    if request.method in ("POST", "PUT") and (not size.isdigit() or "transfer-encoding" in request.headers):
         r = JSONResponse({"detail": "Content-Length is needed"}, 411)
     elif size.isdigit() and int(size) > MAX_BODY:
         r = JSONResponse({"detail": "too large"}, 413)
@@ -50,8 +50,11 @@ async def guard(request: Request, call_next):
 
 
 # ---- the page state ---------------------------------------------------------
-def audio_url(line):
+def audio_url(s, line):
     key = hashlib.sha256(f"{line['language']}|{line['text']}".encode()).hexdigest()[:24]
+    if key not in s.sounds and len(s.sounds) >= SOUNDS:
+        return None
+    s.sounds.add(key)
     with spoken_lock:
         spoken.setdefault(key, (line["text"], line["language"], threading.Lock()))
         spoken.move_to_end(key)
@@ -62,7 +65,7 @@ def audio_url(line):
 
 def page(s):
     v = s.call.view()
-    v["say"] = [line | {"audio": audio_url(line)} for line in v["say"]]
+    v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
     return v | {"id": s.id, "mode": sarvam.mode, "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 
 
