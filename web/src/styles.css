@@ -90,6 +90,11 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .fields label { flex: 0 1 12rem; }
 .fields .check { flex: 0 0 auto; grid-auto-flow: column; justify-content: start; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 1rem; }
+.notice-box { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid #2c3750; border-radius: 8px; }
+.notice-box select { min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid #757d8c; border-radius: 6px; background: var(--white); color: var(--indigo); font: inherit; }
+.notice-link { align-self: center; color: var(--celadon); font-weight: 600; }
+.notice-note { color: #c9cfdb; font-size: 0.875rem; }
+.check-numbers { padding: 0.5rem 0.75rem; border-radius: 6px; background: var(--celadon); color: var(--indigo); }
 
 /* ---- the call screen ---- */
 .desk { display: grid; grid-template-columns: 25rem minmax(0, 1fr) 19rem; min-height: 0; }

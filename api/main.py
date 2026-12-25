@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api import store
@@ -18,6 +18,7 @@ from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterA
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
+from sarvam.intake import from_notice
 from sarvam.letter import draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
 from sarvam.wording import rupees
@@ -27,6 +28,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 sarvam, sessions = Sarvam(), Store()
 
 VOICES = {"hi-IN": "shubh_enhi_banking", "ta-IN": "gokul_ta_narration"}  # first choices; Aakash still has to pick by ear
+SAMPLE_NOTICE = Path(__file__).parent.parent / "data/sample_notice.png"
 MAX_BODY = 2_200_000
 CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  # what each kind of recording begins with
 LEAST_CLIP = 1_000  # bytes. Under half a second of speech
@@ -252,6 +254,22 @@ def letter(sid: str, body: LetterAsk):
         if not any(item["loan"] == body.loan for item in letters_for(s.call)):
             raise HTTPException(404, "no letter is needed for that lender")
         return draft_letter(sarvam, s.call.rescue, body.loan, body.language)
+
+
+@app.get("/api/sample-notice.png")
+def sample_notice_image():
+    return FileResponse(SAMPLE_NOTICE, media_type="image/png")
+
+
+@app.post("/api/sessions/{sid}/notice/sample")
+def sample_notice(sid: str):
+    """Read the built-in made-up notice. Changes nothing until the visitor submits the form."""
+    find(sid)
+    try:
+        return from_notice(sarvam, SAMPLE_NOTICE.read_bytes(), "image/png")
+    except Exception as e:  # noqa: BLE001 - the visitor can type the numbers instead
+        log.warning("sample notice not read: %s", type(e).__name__)
+        raise HTTPException(503, "Midas could not read the sample notice. Type the figures instead.") from None
 
 
 @app.get("/audio/{key}.mp3")

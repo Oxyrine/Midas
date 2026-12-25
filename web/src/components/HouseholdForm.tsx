@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Send } from "../App";
-import type { Household, View } from "../api";
+import { readSampleNotice, type Household, type NoticeFields, type View } from "../api";
+import { rupees } from "../words";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
 type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
@@ -8,6 +9,7 @@ type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
 const MOST = 10_000_000;
 const noJewel: Jewel = { name: "", value: "", must_keep: false };
 const noLoan: Loan = { owed: "", deadline: "14", limit: "", jewels: [noJewel] };
+const numStr = (n: number | null) => (n === null ? "" : String(n));
 
 export default function HouseholdForm({ view, busy, send, done }: { view: View; busy: boolean; send: Send; done: () => void }) {
   const [cash, setCash] = useState(String(view.cash));
@@ -19,10 +21,49 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       jewels: l.items.map((j) => ({ name: j.name, value: String(j.value), must_keep: j.must_keep })),
     })),
   );
+  const [target, setTarget] = useState(0);
+  const [reading, setReading] = useState(false);
+  const [noticeError, setNoticeError] = useState("");
+  const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null } | null>(null);
 
+  const safeTarget = Math.min(target, Math.max(0, loans.length - 1));
   const setLoan = (i: number, part: Partial<Loan>) => setLoans(loans.map((l, k) => (k === i ? { ...l, ...part } : l)));
   const setJewel = (i: number, n: number, part: Partial<Jewel>) =>
     setLoan(i, { jewels: loans[i]!.jewels.map((j, k) => (k === n ? { ...j, ...part } : j)) });
+
+  function applyNotice(index: number, data: NoticeFields) {
+    setLoans((prev) =>
+      prev.map((loan, i) => {
+        if (i !== index) return loan;
+        const first = loan.jewels[0] ?? noJewel;
+        const nextFirst: Jewel = {
+          name: data.jewel ?? "",
+          value: numStr(data.gold_value),
+          must_keep: first.must_keep,
+        };
+        return {
+          owed: numStr(data.owed),
+          deadline: numStr(data.deadline_days),
+          limit: numStr(data.limit),
+          jewels: [nextFirst],
+        };
+      }),
+    );
+    setChecked({ index, lender: data.lender, demand: data.demand });
+  }
+
+  async function trySample() {
+    setReading(true);
+    setNoticeError("");
+    try {
+      const data = await readSampleNotice(view);
+      applyNotice(safeTarget, data);
+    } catch (e) {
+      setNoticeError(e instanceof Error ? e.message : "Midas could not read the sample notice. Type the figures instead.");
+    } finally {
+      setReading(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,10 +90,46 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     <form className="household" onSubmit={submit}>
       <h2>Change the loans</h2>
       <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
+
+      <section className="notice-box" aria-labelledby="notice-title">
+        <h3 id="notice-title">Fill a loan from a notice</h3>
+        <div className="fields">
+          <label>
+            Loan to fill
+            <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
+              {loans.map((_, i) => (
+                <option key={i} value={i}>
+                  Loan {"ABC"[i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" disabled={busy || reading} onClick={trySample}>
+            {reading ? "Reading notice" : "Try the sample notice"}
+          </button>
+          <a className="notice-link" href="/api/sample-notice.png" target="_blank" rel="noreferrer">
+            View sample notice
+          </a>
+        </div>
+        {noticeError && (
+          <p className="doubt" role="alert">
+            {noticeError}
+          </p>
+        )}
+      </section>
+
       {number("Cash the family has", cash, setCash, 0, MOST)}
       {loans.map((loan, i) => (
         <fieldset key={i}>
           <legend>Loan {"ABC"[i]}</legend>
+          {checked && checked.index === i && (
+            <p className="check-numbers" role="status">
+              <strong>Check every number.</strong>
+              {checked.lender ? ` Read from ${checked.lender}.` : ""}
+              {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""}
+              {" "}Nothing changes until you press Use these loans.
+            </p>
+          )}
           <div className="fields">
             {number("Owed", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
             {number("Working days left", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365)}
@@ -96,7 +173,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             Add a loan
           </button>
         )}
-        <button className="main" disabled={busy}>
+        <button className="main" disabled={busy || reading}>
           Use these loans
         </button>
       </div>

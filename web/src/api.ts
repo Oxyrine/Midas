@@ -77,6 +77,16 @@ export type Household = {
   loans: { owed: number; deadline: number; limit: number | null; jewels: { name: string; value: number; must_keep: boolean }[] }[];
 };
 
+export type NoticeFields = {
+  lender: string | null;
+  jewel: string | null;
+  gold_value: number | null;
+  owed: number | null;
+  demand: number | null;
+  deadline_days: number | null;
+  limit: number | null;
+};
+
 /** gone: the call no longer exists. page: the state as it is now, when a click came too late. */
 export class Refused extends Error {
   constructor(message: string, readonly gone = false, readonly page?: View) {
@@ -132,4 +142,17 @@ export async function fetchLetter(view: View, loan: string, language = "ta-IN"):
   if (r.status === 404) throw new Refused("No letter is needed for that lender.");
   if (r.status === 409) throw new Refused("Finish the calls before drafting letters.");
   throw new Refused("Could not load that letter. Try again.");
+}
+
+/** Read the built-in made-up notice. Never changes the call. */
+export async function readSampleNotice(view: View): Promise<NoticeFields> {
+  const r = await fetch(`/api/sessions/${view.id}/notice/sample`, {
+    method: "POST",
+    signal: AbortSignal.timeout(40_000),
+  }).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  throw new Refused("Midas could not read the sample notice. Type the figures instead.");
 }
