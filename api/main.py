@@ -19,7 +19,7 @@ from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
 from sarvam.intake import BadImage, check_image, from_notice
-from sarvam.letter import draft_letter, letters_for
+from sarvam.letter import available_languages, draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
 from sarvam.wording import rupees, spoken
 
@@ -83,6 +83,7 @@ def page(s):
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
     voice = "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
     return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "letters": letters_for(s.call),
+                "letter_languages": available_languages(sarvam),
                 "notices_left": max(0, store.NOTICES - s.notices),
                 "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 

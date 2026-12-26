@@ -13,6 +13,7 @@ Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
 
 - The planner, the question picker and the session rules, checked against a second search on made-up families
 - Turning a lender's Hindi, Tamil or English reply into facts, with a second model that can block a yes ([scores](docs/understanding.md))
+- Conversation is in Tamil, Hindi and English only; written confirmation letters show Tamil beside English and offer additional Indian languages once saved
 - The whole conversation through an API, by typing or with buttons: read-back, accepting amounts, one follow-up, undo, and playing a lender yourself
 - The page: the call, the plan and every jewel's place side by side, on a laptop or a phone
 - A Sarvam client that saves every answer, records what it cost and stops at a credit limit

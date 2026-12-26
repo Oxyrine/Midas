@@ -9,6 +9,7 @@ from collections import Counter
 
 from engine.planner import needs
 from engine.session import family_cover
+from sarvam.client import NotRecorded, Sarvam
 from sarvam.wording import rupees
 
 BLANK = re.compile(r"\{\d+\}")
@@ -122,13 +123,44 @@ def _display_jewel(name: str) -> str:
     return re.sub(r"(\D)(\d+)$", r"\1 \2", name.strip())
 
 
-def _join_names(names: list[str]) -> str:
+def _join_names(names: list[str], *, english: bool = True) -> str:
     shown = [_display_jewel(n) for n in names]
     if not shown:
         return "the extra jewel"
     if len(shown) == 1:
         return shown[0]
+    if not english:
+        return ", ".join(shown)
     return ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
+def _saved_paragraph(client, en_para: str, language: str) -> str:
+    """Read a translated paragraph from disk only, never calling live Sarvam Translate."""
+    if client is None:
+        raise NotRecorded("no recordings directory")
+    return Sarvam(client.dir, mode="replay").translate(en_para, target=language)
+
+
+def available_languages(client) -> list[dict[str, str]]:
+    """Languages whose full set of fixed paragraphs is ready locally (Tamil always first)."""
+    ready: list[dict[str, str]] = []
+    for code, (name, _, _) in LANGUAGES.items():
+        if code == "ta-IN":
+            ok = all(check_paragraph(en_para, TAMIL.get(key, ""), code) for key, en_para in PARAGRAPHS.items())
+        else:
+            ok = True
+            for en_para in PARAGRAPHS.values():
+                try:
+                    tr_para = _saved_paragraph(client, en_para, code)
+                except Exception:  # noqa: BLE001 - missing or unreadable saved paragraph hides the language
+                    ok = False
+                    break
+                if not check_paragraph(en_para, tr_para, code):
+                    ok = False
+                    break
+        if ok:
+            ready.append({"code": code, "name": name})
+    return ready
 
 
 def _grouped_needs(rescue) -> list[tuple[str, list[str]]]:
@@ -163,7 +195,7 @@ def _title_for(keys: list[str]) -> str:
     return " and ".join(TITLES[k] for k in keys if k in TITLES) or "Written confirmation"
 
 
-def _values_for(key: str, rescue, loan: str, topics: list[str]) -> list[str]:
+def _values_for(key: str, rescue, loan: str, topics: list[str], *, english: bool = True) -> list[str]:
     p = rescue.best_plan()
     info = rescue.loans[loan]
     joined = p.get("join")
@@ -180,14 +212,14 @@ def _values_for(key: str, rescue, loan: str, topics: list[str]) -> list[str]:
         moved_out = [n for n, src, _ in p["moves"] if src == loan]
         fee = rupees(info["release_fee"]) if (loan, "release_fee") in rescue.known else "[release fee]"
         days = str(info["release_days"]) if (loan, "release_days") in rescue.known else "[working days]"
-        return [_join_names(moved_out), rupees(info["owed"]), fee, days]
+        return [_join_names(moved_out, english=english), rupees(info["owed"]), fee, days]
     if key == "amount_due":
         owed = joined["new_loan"] if joined and "written refinance offer" in topics else info["owed"]
         return [rupees(p["pay"][loan]), rupees(owed), f"{info['limit']}%"]
     if key == "take_jewel":
         moved_in = [n for n, _, to in p["moves"] if to == loan]
         names = moved_in or [t[7:] for t in topics if t.startswith("accept ")]
-        return [_join_names(names), rupees(info["owed"]), str(info["intake_days"]), f"{info['limit']}%"]
+        return [_join_names(names, english=english), rupees(info["owed"]), str(info["intake_days"]), f"{info['limit']}%"]
     if key == "more_time":
         short = max(0, -family_cover({loan: info}))
         return [rupees(info["owed"]), rupees(short), str(info["deadline"])]
@@ -225,7 +257,7 @@ def letters_for(call) -> list[dict]:
     return out
 
 
-def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
+def draft_letter(client, rescue, loan: str, language: str = "ta-IN", *, saved_only: bool = True) -> dict:
     """Build English and translated confirmation letter text for one lender."""
     p = rescue.best_plan()
     grouped = dict(_grouped_needs(rescue))
@@ -247,18 +279,24 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
     translated_parts: list[str] | None = [] if language in LANGUAGES else None
     for key in keys:
         en_para = PARAGRAPHS[key]
-        values = _values_for(key, rescue, loan, topics)
-        english_parts.append(_fill(en_para, values))
+        en_values = _values_for(key, rescue, loan, topics, english=True)
+        english_parts.append(_fill(en_para, en_values))
         if translated_parts is not None:
             try:
-                tr_para = TAMIL[key] if language == "ta-IN" else client.translate(en_para, target=language)
+                if language == "ta-IN":
+                    tr_para = TAMIL[key]
+                elif saved_only:
+                    tr_para = _saved_paragraph(client, en_para, language)
+                else:
+                    tr_para = client.translate(en_para, target=language)
             except Exception:  # noqa: BLE001 - fall back to English only on any translation failure
                 translated_parts = None
                 continue
             if not check_paragraph(en_para, tr_para, language):
                 translated_parts = None
                 continue
-            translated_parts.append(_fill(tr_para, values))
+            tr_values = _values_for(key, rescue, loan, topics, english=False)
+            translated_parts.append(_fill(tr_para, tr_values))
 
     lang_name, html_lang = (LANGUAGES[language][0], LANGUAGES[language][1]) if language in LANGUAGES else ("English", "en")
     english_only = translated_parts is None

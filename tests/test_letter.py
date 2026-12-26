@@ -1,28 +1,67 @@
-"""Tests for written confirmation letters (Ticket 7)."""
+"""Tests for written confirmation letters (Tickets 7, 8, and 9)."""
+import hashlib
+import json
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from test_api import LINES, Page
 
 from api import main, store
-from engine.planner import demo
+from engine.planner import demo, loan
 from engine.session import Rescue, fact
-from sarvam.client import NotRecorded, Sarvam
-from sarvam.letter import PARAGRAPHS, TAMIL, check_paragraph, draft_letter, letters_for
+from sarvam.client import Sarvam
+from sarvam.letter import PARAGRAPHS, TAMIL, available_languages, check_paragraph, draft_letter, letters_for
 
 BANNED = re.compile(r"\b(safe|safely|approved|guaranteed?|otp|pin|card)\b", re.IGNORECASE)
 
+HINDI_PARAGRAPHS = {
+    "head": "ऋणदाता {1} को, गोल्ड लोन {2} के बारे में।",
+    "take_jewel": (
+        "हम अपने {2} के लोन के लिए अतिरिक्त सोने के रूप में {1} गिरवी रखना चाहते हैं। "
+        "कृपया पुष्टि करें कि जांच के {3} कार्य दिवसों के भीतर आप इसे स्वीकार करेंगे। "
+        "कृपया यह भी बताएं कि आपकी {4} सीमा के तहत आप इसका क्या मूल्य देंगे।"
+    ),
+    "amount_due": (
+        "यदि हम आज {1} चुकाते हैं, तो हमारा {2} का लोन आपकी {3} सीमा के भीतर होगा। कृपया इसकी पुष्टि करें। "
+        "कृपया यह भी पुष्टि करें कि अभी और कुछ बकाया नहीं है।"
+    ),
+    "part_release": (
+        "कृपया {1} छोड़ दें और हमारा {2} का लोन चालू रखें। रिलीज शुल्क {3} है। "
+        "आप {4} कार्य दिवसों के भीतर सोना लौटा देंगे। कृपया इन शर्तों की पुष्टि करें।"
+    ),
+    "closing": (
+        "हम आज यह लोन बंद करना चाहते हैं। कृपया पुष्टि करें कि सभी शुल्कों सहित {1} पूरी राशि है। "
+        "कृपया यह भी पुष्टि करें कि भुगतान के {2} कार्य दिवसों के भीतर आप हमारा सारा सोना लौटा देंगे।"
+    ),
+    "combine": (
+        "कृपया हमारे गोल्ड लोन को आपकी {2} सीमा के भीतर {1} के एक लोन में मिला दें। मिलाने का शुल्क {3} है। "
+        "यह सोने की जांच के {4} कार्य दिवसों के भीतर हो जाएगा। कृपया इन शर्तों की पुष्टि करें।"
+    ),
+    "more_time": (
+        "हमारा {1} का लोन अपनी सीमा से {2} अधिक है। भुगतान के लिए हमारे पास {3} कार्य दिवस बचे हैं। "
+        "कृपया इस राशि की व्यवस्था करने के लिए हमें और समय दें। तब तक कृपया हमारे सोने की नीलामी न करें।"
+    ),
+    "sign": "कृपया कोई भी भुगतान करने या सोना ले जाने से पहले लिखित में उत्तर दें। धन्यवाद, {1}।",
+}
 
-class BrokenTranslate(Sarvam):
-    def __init__(self, reply):
-        super().__init__(mode="replay")
-        self.reply = reply
 
-    def translate(self, text, source="en-IN", target="ta-IN"):
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        return self.reply
+class ExplodingSDK:
+    """Fails immediately if any code tries to call live Sarvam APIs."""
+
+    @property
+    def text(self):
+        raise AssertionError("must not call live Translate")
+
+
+def _write_translation(folder: Path, en_para: str, text: str, target: str = "hi-IN") -> Path:
+    key = hashlib.sha256(
+        json.dumps(["translate", [en_para, "en-IN", target]], sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()[:24]
+    path = folder / f"translate-{key}.json"
+    path.write_text(json.dumps({"text": text}, ensure_ascii=False), encoding="utf-8")
+    return path
 
 
 def test_fixed_paragraphs_have_no_colons_or_banned_words():
@@ -95,18 +134,25 @@ def test_cash_in_a_combining_letter_is_for_the_combined_loan():
     assert "₹1,50,000" not in draft["english"] + draft["translated"]  # ₹900 does not fix the loan as it is now
 
 
-def test_corrupted_or_missing_translation_falls_back_to_english():
+def test_corrupted_or_missing_translation_falls_back_to_english(tmp_path):
     r = Rescue(demo(), 25_000)
     r.hear("A", [fact("joins", "no"), fact("takes", "yes_if")])
     r.hear("B", [fact("takes", "no"), fact("joins", "no")])
     r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499), fact("release_days", amount=2)])
 
-    for bad in (NotRecorded("missing"), "सिर्फ हिंदी", "English with {1} {2}"):
-        draft = draft_letter(BrokenTranslate(bad), r, "C", "hi-IN")
-        assert draft["english_only"] is True
-        assert draft["translated"] is None
-        assert draft["lang"] == "en"
-        assert "₹499" in draft["english"]
+    live = Sarvam(tmp_path, mode="live", limit=10, sdk=ExplodingSDK())
+
+    # Missing saved file -> falls back to English with 0 live calls
+    draft = draft_letter(live, r, "C", "hi-IN")
+    assert draft["english_only"] is True and draft["translated"] is None and draft["lang"] == "en"
+    assert "₹499" in draft["english"] and live.spent() == 0.0
+
+    # Bad script, lost blank, or untranslated English -> falls back to English with 0 live calls
+    for bad in ("सिर्फ हिंदी", "English with {1} {2}", PARAGRAPHS["part_release"]):
+        _write_translation(tmp_path, PARAGRAPHS["part_release"], bad, "hi-IN")
+        draft = draft_letter(live, r, "C", "hi-IN")
+        assert draft["english_only"] is True and draft["translated"] is None and draft["lang"] == "en"
+        assert "₹499" in draft["english"] and live.spent() == 0.0
 
 
 def test_api_letters_reach_ready_to_start(monkeypatch):
@@ -162,4 +208,88 @@ def test_refusal_offers_more_time_letter(monkeypatch):
     for token in ("₹60,000", "₹9,000", "14", "[Loan number]", "[Borrower name]"):
         assert token in draft["english"]
         assert token in draft["translated"]
+
+
+def test_api_letter_never_spends_credits_in_live_mode(monkeypatch, tmp_path):
+    live = Sarvam(tmp_path, mode="live", limit=10, sdk=ExplodingSDK())
+    monkeypatch.setattr(main, "sarvam", live)
+    monkeypatch.setattr(main, "sessions", store.Store())
+    http = TestClient(main.app, raise_server_exceptions=False)
+    page = Page(http, "judge")
+    page.send("/answer", answer="no")
+    assert page.now["phase"] == "done"
+    assert page.now["letter_languages"] == [{"code": "ta-IN", "name": "Tamil"}]
+
+    r = http.post(page.url + "/letter", json={"loan": "C", "language": "hi-IN"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["english_only"] is True
+    assert body["translated"] is None
+    assert body["lang"] == "en"
+    assert live.spent() == 0.0
+
+
+def test_available_languages_offers_only_complete_saved_languages(tmp_path):
+    client = Sarvam(tmp_path, mode="replay")
+    assert available_languages(client) == [{"code": "ta-IN", "name": "Tamil"}]
+
+    # 7 of 8 Hindi paragraphs saved -> Hindi stays hidden
+    items = list(PARAGRAPHS.items())
+    for key, en_para in items[:-1]:
+        _write_translation(tmp_path, en_para, HINDI_PARAGRAPHS[key], "hi-IN")
+    assert available_languages(client) == [{"code": "ta-IN", "name": "Tamil"}]
+
+    # Save the 8th valid Hindi paragraph -> Tamil first, then Hindi
+    last_key, last_en = items[-1]
+    _write_translation(tmp_path, last_en, HINDI_PARAGRAPHS[last_key], "hi-IN")
+    assert available_languages(client) == [
+        {"code": "ta-IN", "name": "Tamil"},
+        {"code": "hi-IN", "name": "Hindi"},
+    ]
+
+    r = Rescue(demo(), 25_000)
+    r.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=2)])
+    r.hear("B", [fact("takes", "no"), fact("joins", "no")])
+    r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499), fact("release_days", amount=2)])
+    draft = draft_letter(client, r, "C", "hi-IN")
+    assert not draft["english_only"] and draft["lang"] == "hi" and draft["translated"]
+    for token in ("bangle 2", "₹20,000", "₹499", "2", "[Loan number]", "[Borrower name]"):
+        assert token in draft["english"]
+        assert token in draft["translated"]
+
+    # Corrupt 1 Hindi paragraph -> Hindi disappears and draft falls back to English only
+    _write_translation(tmp_path, PARAGRAPHS["part_release"], "बिना रिक्त स्थान", "hi-IN")
+    assert available_languages(client) == [{"code": "ta-IN", "name": "Tamil"}]
+    assert draft_letter(client, r, "C", "hi-IN")["english_only"] is True
+
+
+def test_two_jewels_use_comma_outside_english_and_made_up_family(tmp_path):
+    for key, en_para in PARAGRAPHS.items():
+        _write_translation(tmp_path, en_para, HINDI_PARAGRAPHS[key], "hi-IN")
+    client = Sarvam(tmp_path, mode="replay")
+
+    family = {
+        "A": loan(150_000, {"necklace": (150_000, True)}, limit=85, deadline=14),
+        "C": loan(20_000, {"ring": (30_000, True), "bangle1": (16_000, False), "bangle2": (16_000, False)}, limit=85, deadline=14),
+    }
+    r = Rescue(family, 25_000)
+    r.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=3)])
+    r.hear("C", [fact("joins", "no"), fact("frees", "yes"), fact("release_fee", amount=499), fact("release_days", amount=2)])
+    assert sorted(n for n, src, to in r.best_plan()["moves"] if src == "C" and to == "A") == ["bangle1", "bangle2"]
+
+    for target, loan_id, numbers in (
+        ("ta-IN", "C", ("₹20,000", "₹499", "2")),
+        ("hi-IN", "C", ("₹20,000", "₹499", "2")),
+        ("ta-IN", "A", ("₹1,50,000", "3", "85%")),
+        ("hi-IN", "A", ("₹1,50,000", "3", "85%")),
+    ):
+        draft = draft_letter(client, r, loan_id, target)
+        assert not draft["english_only"] and draft["translated"]
+        assert not BANNED.search(draft["english"])
+        assert "bangle 1 and bangle 2" in draft["english"]
+        assert "bangle 1, bangle 2" in draft["translated"]
+        assert " and " not in draft["translated"]
+        for token in (*numbers, "[Loan number]", "[Borrower name]"):
+            assert token in draft["english"]
+            assert token in draft["translated"]
 

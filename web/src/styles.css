@@ -179,6 +179,11 @@ summary { cursor: pointer; min-height: 1.75rem; font-weight: 600; }
 .letter-tab.confirmed { background: var(--celadon-pale); border-color: var(--celadon); color: var(--indigo); }
 .letter-tab.confirmed[aria-selected="true"] { background: var(--celadon); border-color: var(--indigo); }
 .letter-title { font-size: 0.9375rem; }
+.letter-lang { max-width: 14rem; }
+.letter-lang select {
+  min-height: 2.5rem; padding: 0.25rem 0.625rem; border: 1px solid #757d8c; border-radius: 6px;
+  background: var(--white); color: var(--indigo); font: inherit;
+}
 .letter-note { font-size: 0.8125rem; color: var(--muted); }
 .letter-grid { display: grid; gap: 0.5rem; }
 .letter-body {

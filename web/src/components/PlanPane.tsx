@@ -72,7 +72,9 @@ export default function PlanPane({ view, busy, send }: { view: View; busy: boole
 
 function Letters({ view, items, busy, send }: { view: View; items: LetterItem[]; busy: boolean; send: Send }) {
   const nextLoan = items.find((i) => i.next_topic !== null)?.loan ?? items[0]!.loan;
+  const languages = view.letter_languages.length > 0 ? view.letter_languages : [{ code: "ta-IN", name: "Tamil" }];
   const [selectedLoan, setSelectedLoan] = useState(nextLoan);
+  const [language, setLanguage] = useState(languages[0]!.code);
   const [draft, setDraft] = useState<LetterDraft | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -85,6 +87,12 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
     else if (!items.some((i) => i.loan === selectedLoan)) setSelectedLoan(items[0]!.loan);
   }, [items, view.step]);
 
+  useEffect(() => {
+    if (!languages.some((lang) => lang.code === language)) {
+      setLanguage(languages[0]!.code);
+    }
+  }, [view.letter_languages, language]);
+
   const current = items.find((i) => i.loan === selectedLoan) ?? items[0]!;
 
   useEffect(() => {
@@ -92,7 +100,7 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
     setLoading(true);
     setError("");
     setCopied(false);
-    fetchLetter(view, current.loan, "ta-IN")
+    fetchLetter(view, current.loan, language)
       .then((d) => {
         if (alive) setDraft(d);
       })
@@ -108,7 +116,7 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
     return () => {
       alive = false;
     };
-  }, [view.id, view.step, current.loan]);
+  }, [view.id, view.step, current.loan, language]);
 
   async function copyLetter() {
     if (!draft) return;
@@ -144,6 +152,16 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
         <strong>{current.title}</strong>
         {current.confirmed ? " — Confirmed in writing" : ""}
       </p>
+      <label className="letter-lang">
+        Letter language
+        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+          {languages.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {error && (
         <p className="doubt" role="alert">
           {error}
@@ -158,10 +176,10 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
         <>
           <p className="letter-note">
             {draft.english_only
-              ? "English draft only. Check before sending."
+              ? "Draft for the family to send. English draft only. Check before sending."
               : draft.language === "ta-IN"
-                ? "Check before sending."
-                : "Machine translated. Check before sending."}
+                ? "Draft for the family to send. Check before sending."
+                : "Draft for the family to send. Machine translated. Check before sending."}
           </p>
           <div className="letter-grid">
             {draft.translated && (

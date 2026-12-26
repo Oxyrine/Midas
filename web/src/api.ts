@@ -24,6 +24,8 @@ export type LetterItem = {
   next_topic: string | null;
 };
 
+export type LetterLanguage = { code: string; name: string };
+
 export type LetterDraft = {
   loan: string;
   kind: "plan" | "more_time";
@@ -69,6 +71,7 @@ export type View = {
   /** off: Midas cannot hear at all now. used_up: this rescue has no recordings left. */
   voice: "ready" | "used_up" | "off";
   letters: LetterItem[];
+  letter_languages: LetterLanguage[];
   notices_left?: number;
   credits_left: number;
 };
