@@ -1,5 +1,6 @@
 import json
 import random
+import re
 import time
 from pathlib import Path
 
@@ -49,7 +50,7 @@ def test_demo_cash():
     assert ("C", "release_fee") in plus[0] and ("C", "release_fee") in plus[1] and plus[4] == []
     v = call.view()
     assert v["phase"] == "done" and v["status"] == "estimate" and v["next"]["action"] == "get_written"
-    assert v["say"][0]["text"] == "ஒரு வளையலை விடுவிக்க ₹499. இப்போ மொத்தம் ₹9,499 போதும்."
+    assert v["say"][0]["text"] == "லெண்டர் C ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."
 
 
 def test_where_the_demo_stops_for_a_person():
@@ -75,7 +76,7 @@ def test_where_the_demo_stops_for_a_person():
     call.lender_says(LINES["demo"][3]["say"], LINES["demo"][3]["facts"], typed=False)
     v = call.view()
     assert v["phase"] == "pause" and v["plan"]["unfixed"] == ["B"] and v["plan"]["cash_to_fix_all"] == 29_400
-    assert v["say"][0]["text"].startswith("சரி, B கூடுதல் நகை எடுக்க மாட்டாங்க.")
+    assert v["say"][0]["text"].startswith("லெண்டர் B கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க.")
     call.go()
     assert call.view()["say"][0]["text"] == ("Kya is scheme mein part-release allowed hai? Ek bangle thirty thousand ka hai, "
                                              "aur loan twenty thousand ka.")
@@ -311,6 +312,8 @@ def test_random_moves_on_random_families(seed):
                 assert call.rescue.loans == known  # no amount moves without Meena
                 assert all(call.rescue.said[k] == "no" for k, a in said.items() if a == "no")
             assert not any("{" in line["text"] for line in v["say"])
+            for lender in re.findall(r"Lender (\w) agreed", " ".join(line["meaning"] for line in v["say"])):
+                assert call.rescue.said[lender, "frees"] in ("yes", "yes_if")  # Meena never hears of a yes nobody gave
             assert v["phase"] != "accept" or v["waiting"]
 
 
@@ -383,7 +386,7 @@ def test_meaning_is_shown_under_everything_midas_says():
     call = Call("judge")
     rehearse(call, LINES["demo"][4:])
     v = call.view()
-    assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "Freeing one bangle costs ₹499. ₹9,499 in total is now enough."
+    assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "Lender C agreed to give back one bangle. The fee for that is ₹499. In total, ₹9,499 is enough now."
     assert all(bool(line.get("meaning")) == (line["who"] == "midas") for line in v["log"])
     heard = [line["meaning"] for line in v["log"] if line.get("to") == "C"]
     assert "Is part-release allowed in this scheme? One bangle is worth ₹30,000, and the loan is ₹20,000." in heard
@@ -391,3 +394,22 @@ def test_meaning_is_shown_under_everything_midas_says():
     call = Call("judge")
     say(call, fact("frees", "needs_approval"))  # two lines in one breath
     assert call.view()["say"][-1]["meaning"].endswith("on the rest. C has not answered yet.")
+
+
+def test_the_tamil_lines_aakash_approved():
+    """Word for word. Changing one means asking him again, and buying its sound again."""
+    demo, refusal = Call(), judge(1)
+    heard = []
+    demo.go()
+    for line in [*LINES["demo"], None]:
+        rehearse(demo, [line] if line else [])
+        heard += [x["text"] for x in demo.log if x["who"] == "midas" and x["to"] == "meena"]
+    assert list(dict.fromkeys(heard)) == [
+        ("லெண்டர் C கிட்ட பேசினேன். முழு கடனையும் முடிக்க ₹20,400 கட்டணும்னு சொல்றாங்க. "
+        "ஒரு வளையலை மட்டும் திருப்பித் தர, மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?"),
+        ("லெண்டர் B கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க. "
+        "லெண்டர் C-யோட மேனேஜர் என்ன சொன்னார்னு இன்னும் தெரியல. திரும்பக் கேட்கட்டுமா?"),
+        "லெண்டர் C ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."]
+    assert refusal["say"][-1]["text"] == (
+        "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. ₹20,400 கட்டினா நெக்லஸைக் காப்பாத்தலாம். "
+        "மத்த கடனுக்கு இன்னும் கொஞ்சம் நேரம் கேட்கலாம்.")

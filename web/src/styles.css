@@ -299,6 +299,10 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 @media (min-width: 64rem) and (min-height: 36rem) {
   .app:not(.celadon) { height: 100dvh; }
   .work { overflow-y: auto; }
+  /* Meena's yes and no stay in view, however long the Tamil above them is */
+  .dock .tamil { font-size: clamp(1.1875rem, 2.9dvh, 1.5rem); line-height: 1.4; }
+  .indigo .dock, .indigo .dock > .row { background: inherit; } /* so both follow the pane while it changes colour */
+  .indigo .dock > .row { position: sticky; bottom: 0; padding-block: 0.5rem; }
   .dock { max-height: calc(100dvh - 20.5rem); overflow-y: auto; }
 }
 @media (min-width: 64rem) and (max-width: 80rem) {
