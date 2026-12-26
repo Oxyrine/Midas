@@ -9,7 +9,7 @@ from api import main, store
 from engine.planner import demo
 from engine.session import Rescue, fact
 from sarvam.client import NotRecorded, Sarvam
-from sarvam.letter import PARAGRAPHS, check_paragraph, draft_letter, letters_for
+from sarvam.letter import PARAGRAPHS, TAMIL, check_paragraph, draft_letter, letters_for
 
 BANNED = re.compile(r"\b(safe|safely|approved|guaranteed?|otp|pin|card)\b", re.IGNORECASE)
 
@@ -29,6 +29,14 @@ def test_fixed_paragraphs_have_no_colons_or_banned_words():
     for key, text in PARAGRAPHS.items():
         assert ":" not in text, key
         assert not BANNED.search(text), key
+
+
+def test_tamil_says_the_same_as_the_english():
+    """Aakash approved each pair. Same blanks and one Tamil sentence for each English one, so an edit to one side shows."""
+    assert TAMIL.keys() == PARAGRAPHS.keys()
+    for key, english in PARAGRAPHS.items():
+        assert check_paragraph(english, TAMIL[key], "ta-IN"), key
+        assert english.count(".") == TAMIL[key].count("."), key
 
 
 def test_check_paragraph_rules():
@@ -71,8 +79,7 @@ def _all_five_plan_cases():
 
 @pytest.mark.parametrize("rescue, loan, expected", _all_five_plan_cases())
 def test_all_five_kinds_keep_numbers_in_tamil(rescue, loan, expected):
-    client = Sarvam(mode="replay")
-    draft = draft_letter(client, rescue, loan, "ta-IN")
+    draft = draft_letter(None, rescue, loan, "ta-IN")  # no client: approved Tamil is never sent to be translated
     assert not draft["english_only"] and draft["lang"] == "ta" and draft["translated"]
     assert re.search(r"[\u0B80-\u0BFF]", draft["translated"])
     assert not BANNED.search(draft["english"])
@@ -81,14 +88,21 @@ def test_all_five_kinds_keep_numbers_in_tamil(rescue, loan, expected):
         assert token in draft["translated"], (loan, token, draft["translated"])
 
 
+def test_cash_in_a_combining_letter_is_for_the_combined_loan():
+    rescue, loan, _ = _all_five_plan_cases()[4]
+    draft = draft_letter(None, rescue, loan, "ta-IN")
+    assert "If we pay ₹900 today, our loan of ₹2,30,400 will" in draft["english"]
+    assert "₹1,50,000" not in draft["english"] + draft["translated"]  # ₹900 does not fix the loan as it is now
+
+
 def test_corrupted_or_missing_translation_falls_back_to_english():
     r = Rescue(demo(), 25_000)
     r.hear("A", [fact("joins", "no"), fact("takes", "yes_if")])
     r.hear("B", [fact("takes", "no"), fact("joins", "no")])
     r.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499), fact("release_days", amount=2)])
 
-    for bad in (NotRecorded("missing"), "தமிழ் மட்டுமே", "English with {1} {2}"):
-        draft = draft_letter(BrokenTranslate(bad), r, "C", "ta-IN")
+    for bad in (NotRecorded("missing"), "सिर्फ हिंदी", "English with {1} {2}"):
+        draft = draft_letter(BrokenTranslate(bad), r, "C", "hi-IN")
         assert draft["english_only"] is True
         assert draft["translated"] is None
         assert draft["lang"] == "en"

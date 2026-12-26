@@ -159,7 +159,9 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
           <p className="letter-note">
             {draft.english_only
               ? "English draft only. Check before sending."
-              : "Machine translated. Check before sending."}
+              : draft.language === "ta-IN"
+                ? "Check before sending."
+                : "Machine translated. Check before sending."}
           </p>
           <div className="letter-grid">
             {draft.translated && (

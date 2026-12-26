@@ -1,6 +1,7 @@
 """Drafts written confirmation letters from fixed paragraphs. Numbers and blanks are filled in by code.
 
-Only the fixed English paragraphs are sent to Sarvam Translate, once per language, and saved in recordings/.
+The Tamil is written by hand and approved by Aakash. For other languages, only the fixed English paragraphs are sent to
+Sarvam Translate, once per language, and saved in recordings/.
 A letter falls back to English only if a translation is missing, drops or changes a blank, or is not in the target script.
 """
 import re
@@ -25,34 +26,68 @@ LANGUAGES = {
     "od-IN": ("Odia", "or", re.compile(r"[\u0B00-\u0B7F]")),
 }
 
-# Fixed English paragraphs. Keep free of colons, which made Sarvam Translate return English unchanged.
+# Fixed English paragraphs. Keep free of colons, which made Sarvam Translate return English unchanged, and keep the
+# sentences short: long ones came back with parts moved or missing.
 PARAGRAPHS = {
-    "head": "To Lender {1}, regarding gold loan {2}.",
+    "head": "To lender {1}, about gold loan {2}.",
     "take_jewel": (
-        "Please confirm in writing that you will accept {1} as additional gold on this loan of {2} "
-        "within {3} working days of testing, and state the value placed on the gold under your {4} limit."
+        "We want to pledge {1} as extra gold for our loan of {2}. "
+        "Please confirm that you will accept it within {3} working days of testing it. "
+        "Please also tell us what value you will give it under your {4} limit."
     ),
     "amount_due": (
-        "Please confirm in writing that paying {1} today brings this loan of {2} "
-        "within your {3} limit with no other charges due now."
+        "If we pay {1} today, our loan of {2} will be within your {3} limit. Please confirm this. "
+        "Please also confirm that nothing else is due now."
     ),
     "part_release": (
-        "Please confirm in writing that you will release {1} while keeping this loan of {2} open, "
-        "for a release fee of {3}, and return the gold within {4} working days."
+        "Please release {1} and keep our loan of {2} open. The release fee is {3}. "
+        "You will return the gold within {4} working days. Please confirm these terms."
     ),
     "closing": (
-        "Please confirm in writing that {1} is the full closing amount to end this loan today "
-        "with all charges included, and that all pledged gold will be returned within {2} working days of payment."
+        "We want to close this loan today. Please confirm that {1} is the full amount, with all charges included. "
+        "Please also confirm that you will return all our gold within {2} working days of payment."
     ),
     "combine": (
-        "Please confirm in writing your offer to combine our gold loans into one loan of {1} "
-        "under your {2} limit, for a combining fee of {3}, within {4} working days of testing the gold."
+        "Please combine our gold loans into one loan of {1}, within your {2} limit. The combining fee is {3}. "
+        "This will be done within {4} working days of testing the gold. Please confirm these terms."
     ),
     "more_time": (
-        "Our loan of {1} is currently short of its limit by {2}, with {3} working days remaining. "
-        "Please grant us additional time in writing to arrange this amount and hold any auction action meanwhile."
+        "Our loan of {1} is over its limit by {2}. We have {3} working days left to pay. "
+        "Please give us more time to arrange this amount. Please do not auction our gold until then."
     ),
-    "sign": "Please reply in writing with these terms before any payment or gold move is made. Sincerely, {1}.",
+    "sign": "Please reply in writing before we pay or move any gold. Thank you, {1}.",
+}
+
+# The same paragraphs in Tamil, one sentence for each English one. Change both together, and ask Aakash to read the Tamil.
+TAMIL = {
+    "head": "கடன் வழங்குநர் {1} அவர்களுக்கு, தங்கக் கடன் {2} பற்றி.",
+    "take_jewel": (
+        "எங்கள் {2} கடனுக்குக் கூடுதல் தங்கமாக {1} அடகு வைக்க விரும்புகிறோம். "
+        "அதைப் பரிசோதித்த {3} வேலை நாட்களுக்குள் ஏற்றுக்கொள்வீர்கள் என்பதை உறுதிப்படுத்தவும். "
+        "உங்கள் {4} வரம்பின்படி அதற்கு எவ்வளவு மதிப்பு தருவீர்கள் என்பதையும் தெரிவிக்கவும்."
+    ),
+    "amount_due": (
+        "இன்று {1} செலுத்தினால், எங்கள் {2} கடன் உங்கள் {3} வரம்பிற்குள் வரும். இதை உறுதிப்படுத்தவும். "
+        "இப்போது வேறு எந்தத் தொகையும் செலுத்த வேண்டியதில்லை என்பதையும் உறுதிப்படுத்தவும்."
+    ),
+    "part_release": (
+        "{1}-ஐ விடுவித்து, எங்கள் {2} கடனைத் தொடரவும். விடுவிப்புக் கட்டணம் {3}. "
+        "{4} வேலை நாட்களுக்குள் தங்கத்தைத் திருப்பித் தருவீர்கள். இந்த விதிமுறைகளை உறுதிப்படுத்தவும்."
+    ),
+    "closing": (
+        "இந்தக் கடனை இன்று முடிக்க விரும்புகிறோம். "
+        "எல்லாக் கட்டணங்களும் சேர்த்து முழுத் தொகை {1} என்பதை உறுதிப்படுத்தவும். "
+        "பணம் செலுத்திய {2} வேலை நாட்களுக்குள் எங்கள் தங்கம் முழுவதையும் திருப்பித் தருவீர்கள் என்பதையும் உறுதிப்படுத்தவும்."
+    ),
+    "combine": (
+        "எங்கள் தங்கக் கடன்களை, உங்கள் {2} வரம்பிற்குள், {1} கொண்ட ஒரே கடனாக இணைக்கவும். இணைப்புக் கட்டணம் {3}. "
+        "தங்கத்தைப் பரிசோதித்த {4} வேலை நாட்களுக்குள் இது முடியும். இந்த விதிமுறைகளை உறுதிப்படுத்தவும்."
+    ),
+    "more_time": (
+        "எங்கள் {1} கடன் அதன் வரம்பைவிட {2} அதிகமாக உள்ளது. செலுத்த இன்னும் {3} வேலை நாட்கள் உள்ளன. "
+        "இந்தத் தொகையை ஏற்பாடு செய்ய எங்களுக்குக் கூடுதல் அவகாசம் கொடுங்கள். அதுவரை எங்கள் தங்கத்தை ஏலம் விட வேண்டாம்."
+    ),
+    "sign": "நாங்கள் பணம் செலுத்துவதற்கோ தங்கத்தை மாற்றுவதற்கோ முன்பு எழுத்துப்பூர்வமாகப் பதிலளிக்கவும். நன்றி, {1}.",
 }
 
 TITLES = {
@@ -147,7 +182,8 @@ def _values_for(key: str, rescue, loan: str, topics: list[str]) -> list[str]:
         days = str(info["release_days"]) if (loan, "release_days") in rescue.known else "[working days]"
         return [_join_names(moved_out), rupees(info["owed"]), fee, days]
     if key == "amount_due":
-        return [rupees(p["pay"][loan]), rupees(info["owed"]), f"{info['limit']}%"]
+        owed = joined["new_loan"] if joined and "written refinance offer" in topics else info["owed"]
+        return [rupees(p["pay"][loan]), rupees(owed), f"{info['limit']}%"]
     if key == "take_jewel":
         moved_in = [n for n, _, to in p["moves"] if to == loan]
         names = moved_in or [t[7:] for t in topics if t.startswith("accept ")]
@@ -215,7 +251,7 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
         english_parts.append(_fill(en_para, values))
         if translated_parts is not None:
             try:
-                tr_para = client.translate(en_para, target=language)
+                tr_para = TAMIL[key] if language == "ta-IN" else client.translate(en_para, target=language)
             except Exception:  # noqa: BLE001 - fall back to English only on any translation failure
                 translated_parts = None
                 continue
