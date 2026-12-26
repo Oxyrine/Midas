@@ -20,7 +20,7 @@ from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterA
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import Sarvam
-from sarvam.intake import BadImage, check_image, from_notice
+from sarvam.intake import BadImage, NoLoan, check_image, from_notice, from_voice
 from sarvam.letter import available_languages, draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
 from sarvam.wording import rupees, spoken
@@ -82,11 +82,14 @@ def audio_url(s, line):
     return f"/audio/{key}.mp3"
 
 
+def voice_state(s):
+    return "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
+
+
 def page(s):
     v = s.call.view()
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
-    voice = "off" if not sarvam.can_hear() else "ready" if s.clips < store.CLIPS else "used_up"
-    return v | {"id": s.id, "mode": sarvam.mode, "voice": voice, "letters": letters_for(s.call),
+    return v | {"id": s.id, "mode": sarvam.mode, "voice": voice_state(s), "letters": letters_for(s.call),
                 "letter_languages": available_languages(sarvam),
                 "notices_left": max(0, store.NOTICES - s.notices),
                 "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
@@ -306,6 +309,25 @@ async def upload_notice(sid: str, request: Request, made_up: Annotated[bool, Que
         log.warning("uploaded notice not read: %s", type(e).__name__)
         raise HTTPException(503, "Midas could not read that notice. Type the figures instead.") from None
     return fields | {"notices_left": left}
+
+
+@app.post("/api/sessions/{sid}/loan/spoken")
+def spoken_loan(sid: str, clip: Annotated[tuple, Depends(recording)]):
+    """One loan described aloud. Changes nothing until the visitor submits the form."""
+    s = find(sid)
+    with s.lock:
+        if s.clips >= store.CLIPS:
+            raise HTTPException(429, "no more recordings can be heard in this rescue")
+        s.clips += 1
+    audio, mime = clip
+    try:
+        fields = from_voice(sarvam, audio, CLIP_SECONDS, mime)
+    except NoLoan:
+        raise HTTPException(422, "no loan details in that recording") from None
+    except Exception as e:  # noqa: BLE001 - the visitor can type the numbers instead
+        log.warning("spoken loan not read: %s", type(e).__name__)
+        raise HTTPException(503, "Midas could not use that recording. Type the figures instead.") from None
+    return fields | {"voice": voice_state(s)}
 
 
 @app.get("/audio/{key}.mp3")

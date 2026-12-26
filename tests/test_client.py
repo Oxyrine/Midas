@@ -125,7 +125,7 @@ def test_dictate(tmp_path):
              "output": {"text": '{"owed": 60000}', "usage": {"llm_input_tokens": 1, "llm_output_tokens": 1}}}
     s = Sarvam(tmp_path, "record", 1, fake_network(reply, seen))
     assert s.dictate(b"clip", 6, "audio/webm", "Return JSON") == {
-        "transcript": "அம் ஒரு", "text": "ஒரு", "output": '{"owed": 60000}'}
+        "transcript": "அம் ஒரு", "text": "ஒரு", "output": '{"owed": 60000}', "degraded": False}
     assert seen[0][0] == "/v2/dictate" and s.spent() == 0.05
     with pytest.raises(ValueError):
         s.dictate(b"clip", 31, "audio/webm")

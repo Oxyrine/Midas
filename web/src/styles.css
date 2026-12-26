@@ -596,13 +596,16 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
 }
 .dock.meena button.talk.recording,
 .dock.meena button.talk.recording:hover:not(:disabled),
-.dock.meena button.talk.recording:active:not(:disabled) {
+.dock.meena button.talk.recording:active:not(:disabled),
+.household button.talk.recording,
+.household button.talk.recording:hover:not(:disabled),
+.household button.talk.recording:active:not(:disabled) {
   background: var(--indigo-ink);
   border-color: var(--indigo-ink);
   color: var(--indigo);
 }
 .mic-note { font-size: 0.875rem; color: var(--ink-muted); }
-.dock.meena .mic-note { color: var(--indigo-muted); }
+.dock.meena .mic-note, .household .mic-note { color: var(--indigo-muted); }
 .mic-note:empty { display: none; }
 
 .heard {

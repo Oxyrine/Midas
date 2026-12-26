@@ -1,4 +1,5 @@
 """Speaking to Midas, through the API. Sarvam's speech service is a stand-in; every other answer is a saved one."""
+import json
 import shutil
 import time
 from types import SimpleNamespace as N
@@ -223,3 +224,89 @@ def test_a_long_wait_opens_the_buttons(ears, monkeypatch, slow):
     assert page.now["heard"] == ({"who": "C", "text": line} if slow == "mind" else None)
     page.send("/answer", answer="yes", amount=499)
     assert page.now["phase"] == "readback"
+
+
+# ---- describing a loan aloud (Dictate) ----------------------------------------
+ONE_LOAN = {"jewel": "chain", "gold_value": None, "owed": "60,000", "deadline_days": 14, "limit": None}
+SAID = "I pledged a chain. I owe 60,000, and there are 14 working days left."
+
+
+def describe(page, audio, ok=200, mime="audio/webm;codecs=opus"):
+    r = page.http.post(page.url + "/loan/spoken", content=audio, headers={"Content-Type": mime})
+    assert r.status_code == ok, r.text
+    return r.json()
+
+
+@pytest.fixture
+def pen(ears):
+    """ears, with Dictate working too. pen.reply is what it answers; pen.heard lists what it was sent."""
+    pen = N(heard=[], http=ears.http, spent=ears.spent, reply=(f"No no, 50,000. {SAID}", SAID, json.dumps(ONE_LOAN)))
+
+    def transcribe(file, **more):
+        pen.heard.append((file, more))
+        heard, text, output = pen.reply
+        return N(transcript=heard, text=text, output=None if output is None else N(text=output))
+    main.sarvam.sdk.dictate = N(transcribe=transcribe)
+    return pen
+
+
+def test_describing_a_loan_fills_the_form_and_nothing_else(pen):
+    page = Page(pen.http)
+    got = describe(page, clip("describe 1"))
+    assert got == {"lender": None, "demand": None, "jewel": "chain", "gold_value": None, "owed": 60_000, "deadline_days": 14,
+                   "limit": None, "heard": SAID, "voice": "ready"}
+    assert pen.spent() == pytest.approx(29 / 60 * 0.5, abs=1e-3)  # charged like every other clip
+    assert pen.http.get(page.url).json() | {"credits_left": 0} == page.now | {"credits_left": 0}
+
+
+def test_a_number_the_speaker_took_back_is_dropped(pen):
+    pen.reply = (pen.reply[0], SAID, json.dumps(ONE_LOAN | {"owed": "50,000", "gold_value": 90_000}))
+    got = describe(Page(pen.http), clip("describe 2"))
+    assert (got["owed"], got["gold_value"], got["deadline_days"]) == (None, None, 14)
+
+
+@pytest.mark.parametrize("text, output", [
+    ("", None), ("Hello?", None), ("Hello?", "Sorry, no loan here"), ("Hello?", "[1, 2]"), ("Hello?", '{"jewel": {"a": 1}, "owed": [5]}')])
+def test_no_loan_in_the_words(pen, text, output):
+    pen.reply = (text, text, output)
+    page = Page(pen.http)
+    describe(page, clip(f"nothing {text} {output}"), 422)
+    assert pen.http.get(page.url).json() | {"credits_left": 0} == page.now | {"credits_left": 0}
+
+
+def test_json_inside_other_words_is_still_read(pen):
+    pen.reply = (SAID, SAID, f"```json\n{json.dumps(ONE_LOAN)}\n```")
+    assert describe(Page(pen.http), clip("describe 3"))["owed"] == 60_000
+
+
+def test_untidied_words_are_not_trusted(pen):
+    """When Dictate cannot tidy the words, a number the speaker took back is still in them."""
+    raw = f"50,000. No no, {SAID}"
+    said = N(transcript=raw, text=raw, output=N(text=json.dumps(ONE_LOAN | {"owed": 50_000})), degraded="timeout")
+    main.sarvam.sdk.dictate = N(transcribe=lambda **_: said)
+    describe(Page(pen.http), clip("describe raw"), 503)
+
+
+def test_descriptions_count_towards_the_clip_limit(pen, monkeypatch):
+    monkeypatch.setattr(store, "CLIPS", 1)
+    page = Page(pen.http)
+    assert describe(page, clip("describe 4"))["voice"] == "used_up"
+    describe(page, clip("describe 5"), 429)
+    speak(page, clip("Haan"), 409)
+    assert len(pen.heard) == 1
+
+
+def test_bad_descriptions_cost_nothing(pen):
+    page = Page(pen.http)
+    for audio, mime, status in ((clip("a", b"<html>"), "audio/webm", 415), (clip("a"), "image/png", 415), (clip("a", size=300), "audio/webm", 400)):
+        describe(page, audio, status, mime)
+    assert pen.heard == [] and pen.spent() == 0
+
+
+def test_dictate_down(pen, caplog):
+    def broken(**_):
+        raise TimeoutError("key 1234 rejected")
+    main.sarvam.sdk.dictate = N(transcribe=broken)
+    page = Page(pen.http)
+    assert "1234" not in str(describe(page, clip("describe 6"), 503)) + caplog.text
+    assert pen.http.get(page.url).json() | {"credits_left": 0} == page.now | {"credits_left": 0}

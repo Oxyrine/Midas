@@ -58,7 +58,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
   if (mic.state === "off" || mic.state === "asking")
     return (
       <div className="mic">
-        <button className="main icon-btn" disabled={mic.state === "asking"} onClick={mic.turnOn}>
+        <button type="button" className="main icon-btn" disabled={mic.state === "asking"} onClick={mic.turnOn}>
           <MicIcon />
           <span>{mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}</span>
         </button>
@@ -70,6 +70,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
   return (
     <div className="mic">
       <button
+        type="button"
         ref={button}
         className={recording ? "main talk recording icon-btn" : "main talk icon-btn"}
         disabled={busy}

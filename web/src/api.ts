@@ -169,6 +169,24 @@ export async function readSampleNotice(view: View): Promise<NoticeFields> {
   throw new Refused("Midas could not read the sample notice. Type the figures instead.");
 }
 
+/** One loan described aloud. Never changes the call. heard: the words the figures came from. */
+export async function describeLoan(view: View, clip: Blob): Promise<NoticeFields & { heard: string; voice: View["voice"] }> {
+  const r = await fetch(`/api/sessions/${view.id}/loan/spoken`, {
+    method: "POST",
+    headers: { "Content-Type": clip.type },
+    body: clip,
+    signal: AbortSignal.timeout(45_000),
+  }).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  if (r.status === 400) throw new Refused("That recording was almost empty. Check that your microphone isn't muted.");
+  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 422) throw new Refused("Midas did not hear a loan in that. Say what is pledged and what is owed, or type the figures.");
+  if (r.status === 429) throw new Refused("This rescue has used all its recordings. Type the figures instead.");
+  throw new Refused("Midas could not use that recording. Type the figures instead.");
+}
+
 /** Upload a shrunk made-up notice image. Never changes the call. */
 export async function uploadNotice(view: View, image: Blob, madeUp: boolean): Promise<NoticeFields & { notices_left: number }> {
   const q = new URLSearchParams({ made_up: madeUp ? "true" : "false" });

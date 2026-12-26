@@ -192,7 +192,8 @@ class Sarvam:
 
         def run():
             r = self.sdk.dictate.transcribe(file=file, request_options=SLOW, **extra)
-            return {"transcript": r.transcript, "text": r.text, "output": r.output.text if r.output else None}
+            return {"transcript": r.transcript, "text": r.text, "output": r.output.text if r.output else None,
+                    "degraded": bool(getattr(r, "degraded", None))}  # then "text" is only the raw transcript
         cost = seconds / 60 * PRICE["dictate_min"]
         return self._call("dictate", [hashlib.sha256(audio).hexdigest(), output_rules], cost, run, lambda _: cost)
 

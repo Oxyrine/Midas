@@ -97,7 +97,13 @@ export function useRecorder(onClip: (clip: Blob) => void): Mic {
     else stop();
   }, [stop]);
 
-  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
+  useEffect(
+    () => () => {
+      recorder.current = null; // so a recording cut off by closing the form is not sent
+      stream.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
 
   return { state, tapped, tooShort, turnOn, turnOff, press, release, cancel };
 }

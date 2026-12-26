@@ -1,9 +1,11 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Send } from "../App";
-import { readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
+import { describeLoan, readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
+import { useRecorder } from "../useRecorder";
 import { rupees } from "../words";
 import { UploadIcon } from "./Icons";
+import Talk from "./Talk";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
 type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
@@ -28,14 +30,15 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const [madeUp, setMadeUp] = useState(false);
   const [noticesLeft, setNoticesLeft] = useState<number>(view.notices_left ?? 2);
   const [noticeError, setNoticeError] = useState("");
-  const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null } | null>(null);
+  const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null; heard?: string } | null>(null);
+  const [voice, setVoice] = useState(view.voice);
 
   const safeTarget = Math.min(target, Math.max(0, loans.length - 1));
   const setLoan = (i: number, part: Partial<Loan>) => setLoans(loans.map((l, k) => (k === i ? { ...l, ...part } : l)));
   const setJewel = (i: number, n: number, part: Partial<Jewel>) =>
     setLoan(i, { jewels: loans[i]!.jewels.map((j, k) => (k === n ? { ...j, ...part } : j)) });
 
-  function applyNotice(index: number, data: NoticeFields) {
+  function applyNotice(index: number, data: NoticeFields & { heard?: string }) {
     setLoans((prev) =>
       prev.map((loan, i) => {
         if (i !== index) return loan;
@@ -53,7 +56,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
         };
       }),
     );
-    setChecked({ index, lender: data.lender, demand: data.demand });
+    setChecked({ index, lender: data.lender, demand: data.demand, heard: data.heard });
   }
 
   async function trySample() {
@@ -90,6 +93,21 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       setReading(false);
     }
   }
+
+  async function onDescribed(clip: Blob) {
+    setReading(true);
+    setNoticeError("");
+    try {
+      const data = await describeLoan(view, clip);
+      setVoice(data.voice);
+      applyNotice(safeTarget, data);
+    } catch (err) {
+      setNoticeError(err instanceof Error ? err.message : "Midas could not use that recording. Type the figures instead.");
+    } finally {
+      setReading(false);
+    }
+  }
+  const mic = useRecorder((clip) => void onDescribed(clip));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -162,6 +180,14 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
               onChange={(e) => void onUpload(e)}
             />
           </label>
+          {voice !== "off" && (
+            <>
+              <div className="notice-divider" />
+              <h3>Or describe the loan aloud</h3>
+              <p className="notice-note">Say what is pledged, what the gold is worth, what is owed and the working days left, in Tamil, Hindi or English.</p>
+              <Talk voice={voice} mic={mic} busy={busy || reading} to={`describe loan ${"ABC"[safeTarget]}`} />
+            </>
+          )}
           {noticeError && (
             <p className="doubt" role="alert">
               {noticeError}
@@ -178,6 +204,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
           {checked && checked.index === i && (
             <p className="check-numbers" role="status">
               <strong>Check every number.</strong>
+              {checked.heard ? ` Midas heard: “${checked.heard}”` : ""}
               {checked.lender ? ` Read from ${checked.lender}.` : ""}
               {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""}
               {" "}Nothing changes until you press Use these loans.
