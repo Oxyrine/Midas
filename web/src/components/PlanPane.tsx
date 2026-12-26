@@ -183,13 +183,19 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
           </p>
           <div className="letter-grid">
             {draft.translated && (
-              <pre className="letter-body" lang={draft.lang}>
-                {draft.translated}
-              </pre>
+              <div className="letter-sheet">
+                <div className="letter-sheet-head">{draft.language_name}</div>
+                <pre className="letter-body" lang={draft.lang}>
+                  {draft.translated}
+                </pre>
+              </div>
             )}
-            <pre className="letter-body letter-english" lang="en">
-              {draft.english}
-            </pre>
+            <div className="letter-sheet is-english">
+              <div className="letter-sheet-head">English</div>
+              <pre className="letter-body" lang="en">
+                {draft.english}
+              </pre>
+            </div>
           </div>
           <div className="row">
             <button type="button" onClick={copyLetter}>

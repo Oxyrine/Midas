@@ -63,7 +63,7 @@ export default function Opening({ view, busy, send, playLender }: Props) {
         <button disabled={busy} onClick={playLender}>
           Play the lender yourself
         </button>
-        <button disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>
+        <button className="quiet" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>
           {editing ? "Close the form" : "Change the loans"}
         </button>
       </div>
