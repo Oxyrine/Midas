@@ -1,30 +1,71 @@
 # Midas
 
-Midas calls a family's gold loan lenders, asks what each will allow, and reworks the cheapest way to
-keep the family's gold after every answer. The AI hears and speaks; plain Python does every sum.
+A family with gold loans at several lenders can often keep its gold for far less cash than it thinks. Midas calls each
+lender, asks what it will allow, and reworks the cheapest plan after every answer. The AI hears and speaks; plain Python
+does every sum.
+
+In the demo, fixing three loans one by one takes ₹31,500. Taken together they are over by only ₹500, and after the lenders
+have answered, ₹9,499 is enough.
+
+**Try it: https://midas-gold.onrender.com** (the first visit can take a minute while the free server wakes)
 
 **Lenders are simulated and the family is made up. This is a demo, not financial advice.**
 
-**Try it: https://midas-gold.onrender.com** (turn your sound on; the first visit can take a minute while the free server wakes)
+Built for the Sarvam Year-End Hackathon, 25 to 29 December 2026. Track: Save More Money.
 
-Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
+## What it does
 
-## Working so far
+1. Midas greets each lender in Hindi and asks one question at a time. You answer as the lender: aloud, by typing or with buttons.
+2. It turns the reply into facts. A second model can block a yes that was not really one, and "I must ask my manager" never counts as a yes.
+3. It repeats every rupee amount to the lender, and Meena accepts it before it enters the plan.
+4. It explains each change to Meena in Tamil and waits for her yes. If she says no, it stops there.
+5. At the end she gets a letter for each lender the plan depends on, and one asking for more time for any loan left short.
 
-- The planner, the question picker and the session rules, checked against a second search on made-up families
-- Turning a lender's Hindi, Tamil or English reply into facts, with a second model that can block a yes ([scores](docs/understanding.md))
-- Conversation is in Tamil, Hindi and English only; written confirmation letters show Tamil beside English and offer additional Indian languages once saved
-- The whole conversation through an API, by typing or with buttons: read-back, accepting amounts, one follow-up, undo, and playing a lender yourself
-- The page: the call, the plan and every jewel's place side by side, on a laptop or a phone
-- A Sarvam client that saves every answer, records what it cost and stops at a credit limit
+You can play lender C yourself, invent a fee, refuse, or say you must ask, and watch the plan change. You can also enter other
+loans by hand, from a made-up lender's notice, or by describing one aloud.
 
-Each Sarvam product has answered at least one real call. What we learned is in [docs/first-calls.md](docs/first-calls.md).
+## Sarvam products
 
-## Try it
+| Product | What it does here | Where |
+| --- | --- | --- |
+| Saaras v4 | Turns a spoken answer into text, in Hindi, Tamil, English or a mix | [`api/main.py`](api/main.py), `hear()` |
+| Sarvam 105B | Lists the facts in a lender's reply | [`sarvam/understand.py`](sarvam/understand.py) |
+| Prism | Checks each yes, spots pressure to pay now, and can block an answer | [`sarvam/understand.py`](sarvam/understand.py) |
+| Bulbul v4 Flash | Speaks Hindi to lenders and Tamil to Meena, each in its own voice | [`api/main.py`](api/main.py), `audio()` |
+| Sarvam Translate | Translates the fixed paragraphs of the Hindi letters. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
+| Document AI | Reads a notice into the loan form | [`sarvam/intake.py`](sarvam/intake.py) |
+| Dictate | Fills the loan form from a spoken description, without the numbers the speaker took back | [`sarvam/intake.py`](sarvam/intake.py) |
 
-Needs [uv](https://docs.astral.sh/uv/) and Node 24. No API key is needed: the demo's lines run on saved Sarvam answers.
+Every call goes through [`sarvam/client.py`](sarvam/client.py), which saves answers, records what each one cost and stops at a
+credit limit. [docs/first-calls.md](docs/first-calls.md) lists what we learned from the first calls.
+
+## How well it understands
+
+On 40 typed lender lines, which also guided the work, it got 38 exactly right, 39 led to the same plan, and no wrong yes got
+through. On 20 blind lines it got 17 exactly right, but one wrong yes got through. A check added afterwards blocks that one, and
+it was tuned on the same kind of reply. We wrote all the lines ourselves. [docs/understanding.md](docs/understanding.md) has the
+full scores, including the kind of reply it does worst on.
+
+## What is simulated
+
+- Lenders, their answers and the family. No phone call is made and no lender is contacted.
+- "Confirmed in writing" is a button. Midas sends nothing: the family would send the letters itself.
+- With no API key, the demo's lines run on saved Sarvam answers, and new wording opens the answer buttons.
+
+## Known limits
+
+- Conversation is in Tamil, Hindi and English only. Letters come in Tamil and Hindi, always beside the English.
+- Speech has been tested with generated voices, not yet measured with people's.
+- A yes that depends on a check first is sometimes blocked, and then needs a click.
+- Rescues live in memory. They end after an hour without use, or when the server restarts.
+- A visitor's words, recordings and notices go to Sarvam, and Document AI keeps files for 45 days. Use made-up details only.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/) and Node 24. No API key is needed.
 
 ```sh
+git clone https://github.com/Oxyrine/Midas && cd Midas
 uv sync
 npm ci --prefix web
 npm run build --prefix web
@@ -33,12 +74,14 @@ uv run uvicorn api.main:app --port 8000
 
 Then open http://127.0.0.1:8000.
 
-## Run the tests
+To use Sarvam itself, copy `.env.example` to `.env`, add your key, set `SARVAM_MODE=live`, and start it with
+`uv run --env-file .env uvicorn api.main:app --port 8000`.
 
-Needs [uv](https://docs.astral.sh/uv/). No API key is needed.
+## Test it
 
 ```sh
-uv sync
 uv run pytest -q
 uv run python -m tests.stress 1000 1
 ```
+
+The second command checks the planner against a separately written search on 1,000 made-up families.
