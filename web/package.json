@@ -7,6 +7,7 @@
     "build": "tsc && vite build"
   },
   "dependencies": {
+    "@fontsource/fraunces": "^6.0.0",
     "@fontsource/mukta": "^5.3.1",
     "@fontsource/mukta-malar": "^5.3.1",
     "react": "^19.3.1",

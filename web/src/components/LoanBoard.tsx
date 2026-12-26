@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { View } from "../api";
 import { ANSWER, jewelName, loansText, QUESTION, rupees } from "../words";
+import { JewelIcon, LockIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
 function useSlide(key: string) {
@@ -34,7 +35,23 @@ export default function LoanBoard({ view }: { view: View }) {
 
   return (
     <section className="board" aria-labelledby="board-title" ref={board}>
-      <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go, if they agree"}</h2>
+      <div className="board-head">
+        <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go, if they agree"}</h2>
+        <div className="board-legend" aria-hidden="true">
+          <span className="legend-item">
+            <span className="legend-swatch is-gold" />
+            <span>Gold</span>
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch is-cash" />
+            <span>Cash</span>
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch is-hole" />
+            <span>Leaves or short</span>
+          </span>
+        </div>
+      </div>
       {Object.entries(loans).map(([id, loan]) => {
         const joined = plan.join?.takes.includes(id);
         const closed = plan.close.includes(id);
@@ -64,11 +81,23 @@ export default function LoanBoard({ view }: { view: View }) {
             <div className="tray">
               {here.map((j) => (
                 <div key={j.name} className={j.from === id ? "jewel" : "jewel moved"} data-jewel={j.name} style={wide(j.value)}>
-                  <b>{jewelName(j.name)}</b>
-                  <span>{rupees(j.value)}</span>
-                  {j.must_keep && <span>Must keep</span>}
-                  {j.from !== id && <span>from loan {j.from}</span>}
-                  {closed && <span>back to Meena</span>}
+                  <span className="jewel-top">
+                    <JewelIcon name={j.name} />
+                    <b>{jewelName(j.name)}</b>
+                  </span>
+                  <span className="jewel-val">{rupees(j.value)}</span>
+                  {(j.must_keep || j.from !== id || closed) && (
+                    <span className="jewel-tags">
+                      {j.must_keep && (
+                        <span className="jewel-tag">
+                          <LockIcon width={12} height={12} />
+                          <span>Must keep</span>
+                        </span>
+                      )}
+                      {j.from !== id && <span className="jewel-tag is-moved">from loan {j.from}</span>}
+                      {closed && <span className="jewel-tag">back to Meena</span>}
+                    </span>
+                  )}
                 </div>
               ))}
               {gone.map((j) => (

@@ -5,6 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
+import { VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
 type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; forMeena: boolean };
@@ -134,14 +135,21 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
           {ready.map((x) => (
             <li key={x.say}>
               <button
+                type="button"
+                className="example-btn"
                 disabled={busy}
                 onClick={() => {
                   void say(x.say); // this silences Midas first
                   play([x.sound]);
                 }}
               >
-                <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
-                {x.meaning && <span className="meaning">{x.meaning}</span>}
+                <span className="example-icon">
+                  <VolumeIcon />
+                </span>
+                <span className="example-copy">
+                  <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
+                  {x.meaning && <span className="meaning">{x.meaning}</span>}
+                </span>
               </button>
             </li>
           ))}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { isRupees, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { CheckIcon, CopyIcon, DocumentIcon } from "./Icons";
 
 export default function PlanPane({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
   const { plan, plus, loans } = view;
@@ -10,28 +11,32 @@ export default function PlanPane({ view, busy, send }: { view: View; busy: boole
   const days = plus.filter((p) => !isRupees(p.topic));
   return (
     <section className="plan" aria-labelledby="plan-title">
-      <h2 id="plan-title">Cash needed now</h2>
-      <p className="cash-now" aria-live="polite">
-        <b key={plan.cash_now}>{rupees(plan.cash_now)}</b>
-        {fees.map((p) => (
-          <span key={p.loan + p.topic}>
-            plus lender {p.loan}'s {NUMBER[p.topic]}
-          </span>
-        ))}
-        {closing.length > 0 && (
-          <span>
-            if {loansText(closing, "lender")} {closing.length === 1 ? "closes" : "close"} for what is owed
-          </span>
-        )}
-      </p>
-      <p>The family has {rupees(view.cash)}.</p>
-      <p className={`status ${view.status}`}>{STATUS[view.status]}</p>
-      {plan.unfixed.length > 0 && (
-        <p>
-          {loansText(plan.unfixed)} {plan.unfixed.length === 1 ? "stays" : "stay"} short.
-          {plan.cash_to_fix_all > plan.cash_now && ` Fixing every loan takes ${rupees(plan.cash_to_fix_all)}.`}
+      <div className="plan-hero">
+        <div className="plan-hero-top">
+          <h2 id="plan-title">Cash needed now</h2>
+          <p className={`status ${view.status}`}>{STATUS[view.status]}</p>
+        </div>
+        <p className="cash-now" aria-live="polite">
+          <b key={plan.cash_now}>{rupees(plan.cash_now)}</b>
+          {fees.map((p) => (
+            <span key={p.loan + p.topic}>
+              plus lender {p.loan}'s {NUMBER[p.topic]}
+            </span>
+          ))}
+          {closing.length > 0 && (
+            <span>
+              if {loansText(closing, "lender")} {closing.length === 1 ? "closes" : "close"} for what is owed
+            </span>
+          )}
         </p>
-      )}
+        <p className="plan-cash-meta">The family has {rupees(view.cash)}.</p>
+        {plan.unfixed.length > 0 && (
+          <p className="plan-short-note">
+            {loansText(plan.unfixed)} {plan.unfixed.length === 1 ? "stays" : "stay"} short.
+            {plan.cash_to_fix_all > plan.cash_now && ` Fixing every loan takes ${rupees(plan.cash_to_fix_all)}.`}
+          </p>
+        )}
+      </div>
 
       <h3>The plan</h3>
       <ul className="steps">
@@ -132,7 +137,10 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
 
   return (
     <section className="letters" aria-labelledby="letters-title">
-      <h3 id="letters-title">Get it in writing</h3>
+      <h3 id="letters-title" className="letters-heading">
+        <DocumentIcon />
+        <span>Get it in writing</span>
+      </h3>
       <div className="letter-tabs" role="tablist" aria-label="Letters">
         {items.map((item) => (
           <button
@@ -198,8 +206,9 @@ function Letters({ view, items, busy, send }: { view: View; items: LetterItem[];
             </div>
           </div>
           <div className="row">
-            <button type="button" onClick={copyLetter}>
-              {copied ? "Copied" : "Copy letter"}
+            <button type="button" className="icon-btn" onClick={copyLetter}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              <span>{copied ? "Copied" : "Copy letter"}</span>
             </button>
             {current.next_topic && (
               <button

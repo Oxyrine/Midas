@@ -4,6 +4,7 @@ import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
 import PlanPane from "./components/PlanPane";
+import { MidasMark, RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
 import { useRecorder } from "./useRecorder";
 import { useSpeaker } from "./useSpeaker";
 
@@ -124,18 +125,30 @@ export default function App() {
         Skip to the call
       </a>
       <header className="top">
-        <strong>Midas</strong>
+        <div className="brand">
+          <MidasMark />
+          <strong>Midas</strong>
+        </div>
         <span className="simulated">Simulated lenders. Made-up family.</span>
         <div className="tools">
-          <button onClick={speaker.toggle}>{speaker.muted ? "Unmute" : "Mute"}</button>
+          <button type="button" className="icon-btn" onClick={speaker.toggle}>
+            {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
+            <span>{speaker.muted ? "Unmute" : "Mute"}</span>
+          </button>
           {!opening && (
             <>
-              {(mic.state === "on" || mic.state === "recording") && <button onClick={mic.turnOff}>Turn off the microphone</button>}
-              <button disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
-                Undo
+              {(mic.state === "on" || mic.state === "recording") && (
+                <button type="button" onClick={mic.turnOff}>
+                  Turn off the microphone
+                </button>
+              )}
+              <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+                <UndoIcon />
+                <span>Undo</span>
               </button>
-              <button disabled={busy} onClick={() => begin("meena")}>
-                Start over
+              <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
+                <RefreshIcon />
+                <span>Start over</span>
               </button>
             </>
           )}

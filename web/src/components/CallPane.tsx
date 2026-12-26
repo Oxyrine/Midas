@@ -20,11 +20,18 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   }, [view.log.length, view.phase]);
 
   const onHold = view.phase === "pause" || view.phase === "accept";
+  const done = view.phase === "done";
+  const dotState = done ? "done" : onHold ? "hold" : "live";
+  const stateLabel = done ? "Completed" : onHold ? "Paused for Meena" : "Live call";
   return (
     <section className={onHold ? "call on-hold" : "call"} aria-labelledby="call-title">
-      <h2 id="call-title">
-        {view.phase === "done" ? "The calls are finished" : onHold ? "Lender on hold" : `On the line: lender ${view.speaking_to}`}
-      </h2>
+      <div className="call-head">
+        <span className={`call-dot is-${dotState}`} aria-hidden="true" />
+        <h2 id="call-title">
+          {done ? "The calls are finished" : onHold ? "Lender on hold" : `On the line: lender ${view.speaking_to}`}
+        </h2>
+        <span className="call-state">{stateLabel}</span>
+      </div>
       <ol className="log" ref={list} role="log" aria-label="What was said" tabIndex={0}>
         {view.log.map((line, i) => (
           <li key={i} className={line.who === "midas" ? "midas" : "person"}>

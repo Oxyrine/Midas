@@ -3,6 +3,7 @@ import type { Send } from "../App";
 import { readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
 import { rupees } from "../words";
+import { UploadIcon } from "./Icons";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
 type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
@@ -117,52 +118,62 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
 
       <section className="notice-box" aria-labelledby="notice-title">
-        <h3 id="notice-title">Fill a loan from a notice</h3>
-        <div className="fields">
-          <label>
-            Loan to fill
-            <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
-              {loans.map((_, i) => (
-                <option key={i} value={i}>
-                  Loan {"ABC"[i]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" disabled={busy || reading} onClick={trySample}>
-            {reading ? "Reading notice" : "Try the sample notice"}
-          </button>
-          <a className="notice-link" href="/api/sample-notice.png" target="_blank" rel="noreferrer">
-            View sample notice
+        <div className="notice-preview">
+          <a className="notice-thumb" href="/api/sample-notice.png" target="_blank" rel="noreferrer">
+            <img src="/api/sample-notice.png" alt="Sample lender notice" width="120" height="160" />
+            <span>View sample notice</span>
           </a>
         </div>
-        <label className="check notice-check">
-          <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
-          This is a made-up notice
-        </label>
-        <p className="notice-note">
-          Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.
-          {" "}{noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
-        </p>
-        <label>
-          Upload your own made-up notice (PNG, JPEG or WebP)
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={busy || reading || !madeUp || noticesLeft <= 0}
-            onChange={(e) => void onUpload(e)}
-          />
-        </label>
-        {noticeError && (
-          <p className="doubt" role="alert">
-            {noticeError}
+        <div className="notice-controls">
+          <h3 id="notice-title">Fill a loan from a notice</h3>
+          <div className="fields">
+            <label>
+              Loan to fill
+              <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
+                {loans.map((_, i) => (
+                  <option key={i} value={i}>
+                    Loan {"ABC"[i]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" disabled={busy || reading} onClick={trySample}>
+              {reading ? "Reading notice" : "Try the sample notice"}
+            </button>
+          </div>
+          <div className="notice-divider" />
+          <label className="check notice-check">
+            <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
+            This is a made-up notice
+          </label>
+          <p className="notice-note">
+            Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.
+            {" "}{noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
           </p>
-        )}
+          <label className="notice-upload">
+            <span className="notice-upload-label">
+              <UploadIcon />
+              <span>Upload your own made-up notice (PNG, JPEG or WebP)</span>
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={busy || reading || !madeUp || noticesLeft <= 0}
+              onChange={(e) => void onUpload(e)}
+            />
+          </label>
+          {noticeError && (
+            <p className="doubt" role="alert">
+              {noticeError}
+            </p>
+          )}
+        </div>
       </section>
 
       {number("Cash the family has", cash, setCash, 0, MOST)}
-      {loans.map((loan, i) => (
-        <fieldset key={i}>
+      <div className="loans-editor">
+        {loans.map((loan, i) => (
+          <fieldset key={i}>
           <legend>Loan {"ABC"[i]}</legend>
           {checked && checked.index === i && (
             <p className="check-numbers" role="status">
@@ -208,7 +219,8 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             )}
           </div>
         </fieldset>
-      ))}
+        ))}
+      </div>
       <div className="row">
         {loans.length < 3 && (
           <button type="button" onClick={() => setLoans([...loans, noLoan])}>

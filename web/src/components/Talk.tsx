@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { View } from "../api";
 import type { Mic } from "../useRecorder";
+import { MicIcon } from "./Icons";
 
 type Props = { voice: View["voice"]; mic: Mic; busy: boolean; /** what holding the button is for, such as "answer as lender C" */ to: string };
 
@@ -57,8 +58,9 @@ export default function Talk({ voice, mic, busy, to }: Props) {
   if (mic.state === "off" || mic.state === "asking")
     return (
       <div className="mic">
-        <button className="main" disabled={mic.state === "asking"} onClick={mic.turnOn}>
-          {mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}
+        <button className="main icon-btn" disabled={mic.state === "asking"} onClick={mic.turnOn}>
+          <MicIcon />
+          <span>{mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}</span>
         </button>
         <p className="mic-note">Your voice is sent to Sarvam to be turned into text. Use made-up details only.</p>
       </div>
@@ -69,7 +71,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
     <div className="mic">
       <button
         ref={button}
-        className={recording ? "main talk recording" : "main talk"}
+        className={recording ? "main talk recording icon-btn" : "main talk icon-btn"}
         disabled={busy}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -86,7 +88,8 @@ export default function Talk({ voice, mic, busy, to }: Props) {
         }}
         onContextMenu={(e) => e.preventDefault()} // a long press on a phone
       >
-        {!recording ? `Hold or tap to ${to}` : mic.tapped ? "Listening. Tap to send." : "Listening. Let go to send."}
+        <MicIcon />
+        <span>{!recording ? `Hold or tap to ${to}` : mic.tapped ? "Listening. Tap to send." : "Listening. Let go to send."}</span>
       </button>
       <p className="mic-note" role="status">
         {recording ? "Recording stops and sends by itself after 25 seconds." : mic.tooShort ? "That was too short. Hold the button while you speak, or tap, speak and tap again." : ""}
