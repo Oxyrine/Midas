@@ -34,6 +34,6 @@ jobs:
       # live mode with no key, the way Render first starts it: the demo must still run on saved answers
       - run: docker run -d --name midas -p 10000:10000 -e SARVAM_MODE=live -e CREDIT_LIMIT=100 midas
       - run: curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:10000/api/health
-      - run: python3 scripts/walk.py http://127.0.0.1:10000
+      - run: python3 scripts/walk.py http://127.0.0.1:10000 --sound
       - if: failure()
         run: docker logs midas

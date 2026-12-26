@@ -45,6 +45,12 @@ def amounts(text):
     return {int(n.replace(",", "")) for n in re.findall(r"₹(\d[\d,]*\d|\d)", text)}
 
 
+def ending(sound):
+    """The last 45% of an MP3, cut where a frame starts: every frame begins with the same three bytes as the first.
+    In a long line Saaras once wrote a spoken 10,999 as 10990. Hearing the ending alone, it wrote 10,999."""
+    return sound[sound.index(sound[:3], int(len(sound) * 0.55)):]
+
+
 def run():
     s, wrong, missing = Sarvam(), [], 0.0
     before = s.spent()
@@ -55,14 +61,19 @@ def run():
             sound = s.say(text, language, voice)
             voiced = True
             heard = s.hear(sound, seconds, language, "audio/mpeg")["text"]
+            lost = amounts(meaning) - set(heard_numbers(heard))
+            again = None
+            if lost:
+                seconds /= 2  # what this one costs, and what is printed if it is not saved
+                again = s.hear(ending(sound), seconds, language, "audio/mpeg")["text"]
+                heard, lost = f"{heard}\n  its ending again: {again}", lost - set(heard_numbers(again))
         except NotRecorded:
             cost = (0 if voiced else len(text) / 1000 * PRICE["tts_1k"]) + seconds / 60 * PRICE["stt_min"]
             missing += cost
             print(f"{'NOT LISTENED TO' if voiced else 'NOT SAVED'} {cost:.2f}  {voice}\n  {text}\n  {meaning}")
             continue
-        lost = amounts(meaning) - set(heard_numbers(heard))
         wrong += [text] if lost else []
-        print(f"{'WRONG, no ' + str(lost) if lost else 'ok'}  {voice}\n  {text}\n  heard: {heard}")
+        print(f"{'WRONG, no ' + str(lost) if lost else 'ok, on a second listen' if again else 'ok'}  {voice}\n  {text}\n  heard: {heard}")
     print(f"\n{missing:.2f} credits still to buy. {s.spent() - before:.2f} spent now, {s.spent():.2f} in the ledger.")
     return 1 if wrong or missing else 0
 

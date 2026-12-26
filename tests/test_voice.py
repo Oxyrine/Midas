@@ -10,6 +10,9 @@ from test_api import LINES, Page
 
 from api import main, store
 from sarvam.client import Sarvam
+from sarvam.intake import from_voice
+from scripts.first_calls import MEENA
+from scripts.warm_audio import ending, every_line
 
 WEBM, MP4 = b"\x1aE\xdf\xa3", b"\0\0\0\x20ftypM4A "
 
@@ -310,3 +313,20 @@ def test_dictate_down(pen, caplog):
     page = Page(pen.http)
     assert "1234" not in str(describe(page, clip("describe 6"), 503)) + caplog.text
     assert pen.http.get(page.url).json() | {"credits_left": 0} == page.now | {"credits_left": 0}
+
+
+def test_dictate_itself_drops_the_number_meena_took_back():
+    """A real answer from Dictate, saved on 26 December, to a generated voice: 50,000, no no, 60,000."""
+    client = Sarvam(mode="replay")
+    loan = from_voice(client, client.say(MEENA, "ta-IN", "gokul_ta_narration"), 15, "audio/mpeg")
+    assert (loan["jewel"], loan["owed"]) == ("chain", 60_000)
+    assert [loan[k] for k in ("gold_value", "deadline_days", "limit")] == [None, None, None]
+
+
+def test_a_line_heard_again_is_cut_where_a_frame_starts():
+    """Bulbul's frames are all 384 bytes. Cut anywhere else, the clip may not play."""
+    client = Sarvam(mode="replay")
+    for text, language, voice in every_line():
+        sound = client.say(text, language, voice)
+        cut = len(sound) - len(ending(sound))
+        assert cut % 384 == 0 and 0.55 <= cut / len(sound) < 0.6
