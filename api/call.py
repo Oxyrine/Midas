@@ -10,7 +10,7 @@ from pathlib import Path
 
 from engine.planner import QUESTIONS, band, demo, simple_topup
 from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
-from sarvam.wording import ASK, ENGLISH, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
+from sarvam.wording import ASK, ASK_ENGLISH, ENGLISH, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
 
 LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
 RUPEES = {"payoff", "release_fee", "join_fee"}  # read back digit by digit; days go straight to Meena
@@ -77,7 +77,7 @@ class Call:
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
-        self.greeted, self.say, self.log = False, [], []
+        self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
         self.now = self.rescue.next()
         self._start_here()
 
@@ -196,7 +196,7 @@ class Call:
         self.say = []
         if item := self._reading():
             self.phase, self.loan, self.topic = "readback", item["loan"], item["topic"]
-            return self._speak(self.loan, read_back(item["amount"]))
+            return self._speak(self.loan, *read_back(item["amount"]))
         if self.waiting:
             self.phase = "accept"
             self.fallback = "type" if self.waiting[0]["amount"] is None else None
@@ -213,13 +213,15 @@ class Call:
 
     def _ask(self, loan, topic, again=False):
         self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
-        if not self.greeted:
-            self.greeted = True
-            self._speak(loan, ASK["hello"])
+        if loan not in self.greeted:
+            self.greeted.add(loan)
+            self._speak(loan, ASK["hello"], ASK_ENGLISH["hello"])
         name = self._jewel(loan, topic)
         l = self.rescue.loans[loan]
-        self._speak(loan, ASK["again" if again and topic == "frees" else topic].format(
-            all="teeno" if len(self.rescue.loans) == 3 else "saare", jewel=jewel(name), value=amount_words(l["items"][name][0]) if name in l["items"] else "", owed=amount_words(l["owed"])))
+        line, three, worth = "again" if again and topic == "frees" else topic, len(self.rescue.loans) == 3, l["items"].get(name)
+        self._speak(loan, *(lines[line].format(all=every, jewel=jewel(name), value=money(worth[0]) if worth else "", owed=money(l["owed"]))
+                            for lines, every, money in ((ASK, "teeno" if three else "saare", amount_words),
+                                                        (ASK_ENGLISH, "all three" if three else "all", rupees))))
 
     def _failed(self, topic):
         """A number was wrong or missing. Ask once more, then let someone type it."""
@@ -291,9 +293,10 @@ class Call:
         if text:
             self.log.append({"who": who, "text": text, "typed": typed})
 
-    def _speak(self, to, text, language="hi-IN", **more):
-        self.say.append({"to": to, "language": language, "text": text, **more})
-        self.log.append({"who": "midas", "to": to, "language": language, "text": text, "typed": False, **more})
+    def _speak(self, to, text, meaning, language="hi-IN"):
+        line = {"to": to, "language": language, "text": text, "meaning": meaning}
+        self.say.append(line)
+        self.log.append({"who": "midas", "typed": False} | line)
 
     def _tell(self, template, **values):
         text = TAMIL[template].format(**values, jewel_obj=JEWELS[values.get("jewel", "jewel")])
@@ -302,7 +305,7 @@ class Call:
             self.log.pop()
             before = self.say.pop()
             text, meaning = before["text"] + " " + text, before["meaning"] + " " + meaning
-        self._speak("meena", text, "ta-IN", meaning=meaning)
+        self._speak("meena", text, meaning, "ta-IN")
 
     # ---- the page ------------------------------------------------------------
     def view(self):

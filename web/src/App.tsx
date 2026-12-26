@@ -111,7 +111,7 @@ export default function App() {
               Undo
             </button>
             <button disabled={busy} onClick={() => begin("meena")}>
-              New call
+              Start over
             </button>
           </div>
         )}

@@ -8,6 +8,7 @@ import pytest
 from api.call import Call, Desk, NotNow, rehearse
 from engine.planner import QUESTIONS, household, loan
 from engine.session import Rescue, fact
+from sarvam.wording import ASK
 
 LINES = json.loads(Path("data/lines.json").read_text(encoding="utf-8"))
 
@@ -344,12 +345,47 @@ def test_other_families():
     assert call.phase == "done" and call.view()["plan"]["cash_now"] == 0
 
 
-def test_meaning_is_shown_under_what_meena_hears():
+def test_each_lender_is_greeted_once_on_its_own_call():
+    call = Call("meena")
+    call.go()
+    rehearse(call, LINES["demo"])
+    said = [(line["to"], line["text"]) for line in call.view()["log"] if line["who"] == "midas" and line["to"] != "meena"]
+    assert [to for to, text in said if text == ASK["hello"]] == ["A", "C", "B"]
+    for to in "ABC":
+        assert next(text for who, text in said if who == to) == ASK["hello"]
+    assert "?" not in ASK["hello"]  # so "haan, boliye" cannot be heard as a yes to it
+
+
+def test_undo_and_starting_over_forget_the_greeting():
+    call = Call("meena")
+    call.go()
+    first = call.view()["say"]
+    assert first[0]["text"] == ASK["hello"]
+    call.undo()
+    call.go()
+    assert call.view()["say"] == first
+    call.restart()
+    call.go()
+    assert call.view()["say"] == first
+    say(call, fact("joins", "no"))
+    assert [line["text"] for line in call.view()["say"]] != first and ASK["hello"] not in [x["text"] for x in call.view()["say"]]
+
+
+def test_playing_the_lender_does_not_greet_twice():
+    call = Call("judge")  # C was greeted in the part already played
+    assert [line["text"] for line in call.view()["log"] if line.get("to") == "C"].count(ASK["hello"]) == 1
+    assert ASK["hello"] not in [line["text"] for line in call.view()["say"]]
+
+
+def test_meaning_is_shown_under_everything_midas_says():
     call = Call("judge")
     rehearse(call, LINES["demo"][4:])
     v = call.view()
     assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "Freeing one bangle costs ₹499. ₹9,499 in total is now enough."
-    assert all(("meaning" in line) == (line.get("to") == "meena") for line in v["log"])
+    assert all(bool(line.get("meaning")) == (line["who"] == "midas") for line in v["log"])
+    heard = [line["meaning"] for line in v["log"] if line.get("to") == "C"]
+    assert "Is part-release allowed in this scheme? One bangle is worth ₹30,000, and the loan is ₹20,000." in heard
+    assert "₹20,400. Is that right?" in heard and "₹499. Is that right?" in heard
     call = Call("judge")
     say(call, fact("frees", "needs_approval"))  # two lines in one breath
     assert call.view()["say"][-1]["meaning"].endswith("on the rest. C has not answered yet.")

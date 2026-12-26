@@ -16,8 +16,21 @@ ASK = {  # to a lender: spoken Hindi in Roman letters, amounts in English number
     "release_days": "Gold kitne din mein milega?",
     "read_back": "{words}. {digits}. Sahi hai?",
     "no_fee": "Koi fee nahi. Sahi hai?",
-    "hello": "Namaste. Main Midas hoon, ek AI assistant. Meena ji line par hain. "
-             "Kya main sun sakta hoon aur kuch sawaal pooch sakta hoon?"}
+    "hello": "Namaste. Main Midas hoon, ek AI assistant. Meena ji line par hain, "
+             "aur main unke gold loan ke baare mein kuch sawaal poochunga."}  # no question: "haan, boliye" must not sound like a yes
+
+ASK_ENGLISH = {  # what each of those lines means, shown under it and never spoken
+    "joins": "Can you combine {all} of her gold loans into one?",
+    "takes": "Will you take one extra {jewel} into this loan?",
+    "frees": "Can one {jewel} be released without closing the loan?",
+    "again": "Is part-release allowed in this scheme? One {jewel} is worth {value}, and the loan is {owed}.",
+    "payoff": "How much in total would close the loan today?",
+    "release_fee": "What is the fee to release one {jewel}?",
+    "join_fee": "What is the fee to combine the loans?",
+    "release_days": "In how many days will the gold come back?",
+    "read_back": "{amount}. Is that right?",
+    "no_fee": "No fee. Is that right?",
+    "hello": "Hello. I am Midas, an AI assistant. Meena is on the line, and I will ask some questions about her gold loan."}
 
 TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never written by AI
     "must_check_payoff": "வழக்கமா கடனை முடிக்கணுமாம், {payoff}. ஒரு {jewel_obj} மட்டும் விடலாமான்னு மேனேஜர்கிட்ட கேட்கணுமாம். "
@@ -86,4 +99,8 @@ def jewel(name):
 
 
 def read_back(n):
-    return ASK["read_back"].format(words=amount_words(n).capitalize(), digits=digit_words(n).capitalize()) if n else ASK["no_fee"]
+    """(what Midas says, what it means)"""
+    if not n:
+        return ASK["no_fee"], ASK_ENGLISH["no_fee"]
+    return (ASK["read_back"].format(words=amount_words(n).capitalize(), digits=digit_words(n).capitalize()),
+            ASK_ENGLISH["read_back"].format(amount=rupees(n)))
