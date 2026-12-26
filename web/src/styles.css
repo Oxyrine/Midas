@@ -169,9 +169,13 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
 }
 .skip:focus { top: 0.5rem; }
 
+/* ---- frame base (must precede dark surface overrides) ---- */
+.app { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); }
+.app:has(> .note) { grid-template-rows: auto auto 1fr auto; }
+
 /* ---- dark midnight-indigo surfaces (opening stage and Meena dock) ---- */
-.on-opening, .dock.meena { background: var(--indigo); color: var(--indigo-ink); }
-.on-opening { background: linear-gradient(180deg, var(--indigo-mid) 0%, var(--indigo) 100%); }
+.app.on-opening, .dock.meena { background: var(--indigo); color: var(--indigo-ink); }
+.app.on-opening { background: linear-gradient(180deg, var(--indigo-mid) 0%, var(--indigo) 100%); }
 .on-opening label, .dock.meena label { color: var(--indigo-muted); }
 .on-opening input:not([type="checkbox"]):not([type="file"]),
 .on-opening select,
@@ -196,8 +200,8 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
 }
 .on-opening button.quiet, .dock.meena button.quiet {
   background: transparent;
-  border-color: var(--indigo-line);
-  color: var(--indigo-muted);
+  border-color: var(--indigo-line-strong);
+  color: var(--indigo-ink);
 }
 .on-opening button.quiet:hover:not(:disabled), .dock.meena button.quiet:hover:not(:disabled) {
   background: var(--indigo-raised);
@@ -226,8 +230,6 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
 .brand-mark-ring { stroke: var(--gold); }
 .on-opening .brand-mark-bg { fill: var(--indigo-raised); }
 
-.app { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); }
-.app:has(> .note) { grid-template-rows: auto auto 1fr auto; }
 .top {
   display: flex;
   align-items: center;
@@ -319,7 +321,7 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
 /* ---- opening bullion ledger panel ---- */
 .opening-ledger {
   background: var(--indigo-panel);
-  border: 1px solid var(--indigo-line);
+  border: 1px solid var(--indigo-line-strong);
   border-radius: var(--r-panel);
   overflow: hidden;
   min-width: 0;
@@ -566,6 +568,11 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; colo
   border-top: 1px solid var(--rule);
   background: var(--paper-raised);
   align-content: start;
+}
+.dock.meena {
+  background: var(--indigo);
+  color: var(--indigo-ink);
+  border-top-color: var(--indigo-line);
 }
 .dock:focus { outline: none; }
 .dock > h3 { font-size: 0.9375rem; font-weight: 600; }
