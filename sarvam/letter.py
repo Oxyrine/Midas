@@ -1,7 +1,7 @@
 """Drafts written confirmation letters from fixed paragraphs. Numbers and blanks are filled in by code.
 
 The Tamil is written by hand and approved by Aakash. For other languages, only the fixed English paragraphs are sent to
-Sarvam Translate, once per language, and saved in recordings/.
+Sarvam Translate, once per language, and saved in recordings/. CORRECTIONS mends the mistakes we found in them.
 A letter falls back to English only if a translation is missing, drops or changes a blank, or is not in the target script.
 """
 import re
@@ -91,6 +91,54 @@ TAMIL = {
     "sign": "நாங்கள் பணம் செலுத்துவதற்கோ தங்கத்தை மாற்றுவதற்கோ முன்பு எழுத்துப்பூர்வமாகப் பதிலளிக்கவும். நன்றி, {1}.",
 }
 
+# Mistakes found by reading what Sarvam Translate returned: units it guessed for a blank, "promise" for "pledge", a
+# lost limit or working day, "release" as from prison. {(language, paragraph): [(its words, ours)]}. No native speaker has checked these.
+CORRECTIONS = {
+    ("hi-IN", "take_jewel"): [
+        ("{1} अतिरिक्त सोने का वादा करना चाहते हैं", "{1} अतिरिक्त सोने के रूप में गिरवी रखना चाहते हैं"),
+        ("स्वीकार कर लेंगी", "स्वीकार कर लेंगे"), ("क्या मूल्य देंगी", "क्या मूल्य देंगे")],
+    ("hi-IN", "part_release"): [
+        ("{1} को रिहा करें", "{1} को गिरवी से मुक्त करें"),
+        ("रिहाई शुल्क", "छुड़ाने का शुल्क"),
+        ("वापस कर देंगी", "वापस कर देंगे")],
+    ("hi-IN", "closing"): [("वापस कर देंगी", "वापस कर देंगे")],
+    ("hi-IN", "more_time"): [("हमारे {1} का ऋण {2} से अपनी सीमा से अधिक है", "हमारा {1} का ऋण अपनी सीमा से {2} अधिक है")],
+    ("hi-IN", "sign"): [("कृपया भुगतान करने", "कृपया हमारे भुगतान करने")],
+    ("te-IN", "take_jewel"): [("మేము {2} రుణం కోసం {1} అదనపు బంగారాన్ని", "మేము మా {2} రుణానికి {1}ని అదనపు బంగారంగా")],
+    ("te-IN", "closing"): [("మీరు చెల్లించిన", "మేము చెల్లించిన")],
+    ("te-IN", "more_time"): [("{2} దాటిపోయింది", "{2} మేర దాటిపోయింది")],
+    ("kn-IN", "take_jewel"): [("ಹೆಚ್ಚುವರಿ ಚಿನ್ನವಾಗಿ ನೀಡಲು", "ಹೆಚ್ಚುವರಿ ಚಿನ್ನವಾಗಿ ಅಡವಿಡಲು")],
+    ("kn-IN", "amount_due"): [("ಬೇರೆ ಏನೂ", "ಈಗ ಬೇರೆ ಏನೂ")],
+    ("kn-IN", "more_time"): [("ಸಾಲದ ಮಿತಿ {2} ಮೀರಿದೆ", "ಸಾಲವು ಅದರ ಮಿತಿಯನ್ನು {2} ರಷ್ಟು ಮೀರಿದೆ")],
+    ("ml-IN", "take_jewel"): [("{1} രൂപ അധിക സ്വർണ്ണം", "{1} അധിക സ്വർണ്ണമായി")],
+    ("ml-IN", "part_release"): [("സ്വർണം തിരികെ നൽകും", "നിങ്ങൾ സ്വർണം തിരികെ നൽകും")],
+    ("ml-IN", "closing"): [("തിരികെ നൽകുമെന്ന് ഉറപ്പാക്കുക", "നിങ്ങൾ തിരികെ നൽകുമെന്ന് ദയവായി സ്ഥിരീകരിക്കുക")],
+    ("mr-IN", "take_jewel"): [
+        ("{1} अतिरिक्त सोने देण्याची प्रतिज्ञा करू इच्छितो", "{1} अतिरिक्त सोने म्हणून तारण ठेवू इच्छितो"),
+        ("{3} दिवसांच्या", "{3} कार्यालयीन दिवसांच्या"), ("खात्री करा", "पुष्टी करा")],
+    ("mr-IN", "amount_due"): [
+        ("जर आपण आज {1} पैसे भरले, तर आपले {2} चे कर्ज आपल्या", "जर आम्ही आज {1} भरले, तर आमचे {2} चे कर्ज तुमच्या"),
+        ("निश्चित करा", "पुष्टी करा")],
+    ("mr-IN", "closing"): [("खात्री करा", "पुष्टी करा"), ("निश्चित करा", "पुष्टी करा")],
+    ("mr-IN", "more_time"): [("आपले {1}", "आमचे {1}"), ("आपल्याकडे {3} दिवस", "आमच्याकडे {3} कार्यालयीन दिवस")],
+    ("bn-IN", "take_jewel"): [("{1} অতিরিক্ত সোনা দিতে চাই", "{1} অতিরিক্ত সোনা হিসেবে বন্ধক রাখতে চাই")],
+    ("bn-IN", "amount_due"): [("{3} টাকার সীমার", "{3} সীমার")],
+    ("bn-IN", "part_release"): [("{1} কে মুক্তি দিন", "{1} বন্ধক থেকে মুক্ত করুন"), ("মুক্তির ফি", "ছাড়ানোর ফি")],
+    ("bn-IN", "more_time"): [("ঋণ {2} এর বেশি", "ঋণ তার সীমার চেয়ে {2} বেশি")],
+    ("gu-IN", "take_jewel"): [
+        ("{1} વધારાના સોનાનું વચન આપવા", "{1} વધારાના સોના તરીકે ગીરવે મૂકવા"), ("ખાતરી કરો", "પુષ્ટિ કરો")],
+    ("gu-IN", "amount_due"): [("જો આપણે", "જો અમે"), ("તો આપણી", "તો અમારી")],
+    ("gu-IN", "closing"): [("કૃપા કરીને ખાતરી કરો", "કૃપા કરીને પુષ્ટિ કરો"), ("એ પણ ખાતરી કરો", "એ પણ પુષ્ટિ કરો")],
+    ("pa-IN", "head"): [("ਦੇਣ ਵਾਲੀ", "ਦੇਣ ਵਾਲੇ")],
+    ("pa-IN", "part_release"): [("{1} ਨੂੰ ਰਿਹਾਅ ਕਰੋ", "{1} ਨੂੰ ਰਿਲੀਜ਼ ਕਰੋ")],
+    ("pa-IN", "more_time"): [("{2} ਨਾਲ ਆਪਣੀ ਸੀਮਾ ਤੋਂ ਵੱਧ", "ਆਪਣੀ ਸੀਮਾ ਤੋਂ {2} ਵੱਧ")],
+    ("od-IN", "take_jewel"): [("{1} ଅତିରିକ୍ତ ସୁନା ଦେବାକୁ ପ୍ରତିଜ୍ଞା କରୁଛୁ", "{1} ଅତିରିକ୍ତ ସୁନା ଭାବରେ ବନ୍ଧକ ରଖିବାକୁ ଚାହୁଁଛୁ")],
+    ("od-IN", "amount_due"): [("{1} ପଇସା ଦେଉ", "{1} ଦେଉ"), ("{3} ଟଙ୍କା ସୀମା", "{3} ସୀମା")],
+    ("od-IN", "closing"): [("ଆପଣ ପୈଠ କରିବାର {2} କାର୍ଯ୍ୟ ଦିବସ ମଧ୍ୟରେ ଆମର", "ଆମେ ପୈଠ କରିବାର {2} କାର୍ଯ୍ୟ ଦିବସ ମଧ୍ୟରେ ଆପଣ ଆମର")],
+    ("od-IN", "combine"): [
+        ("ଆମର ସମସ୍ତ ସୁନା ଋଣକୁ", "ଆମର ସୁନା ଋଣଗୁଡ଼ିକୁ"), ("{2} ଟଙ୍କା ସୀମା", "{2} ସୀମା"), ("{3} ଟଙ୍କା", "{3}")],
+}
+
 TITLES = {
     "take_jewel": "Take the extra jewel",
     "amount_due": "Exact amount due",
@@ -112,7 +160,7 @@ def check_paragraph(english: str, translated: str, target: str) -> bool:
     stripped = BLANK.sub("", translated)
     if "{" in stripped or "}" in stripped:
         return False
-    return bool(LANGUAGES[target][2].search(translated))
+    return bool(LANGUAGES[target][2].search(translated)) and not re.search(r"[A-Za-z]{2}", stripped)  # no English left in it
 
 
 def _fill(template: str, values: list[str]) -> str:
@@ -134,33 +182,28 @@ def _join_names(names: list[str], *, english: bool = True) -> str:
     return ", ".join(shown[:-1]) + " and " + shown[-1]
 
 
-def _saved_paragraph(client, en_para: str, language: str) -> str:
-    """Read a translated paragraph from disk only, never calling live Sarvam Translate."""
+def _translated(client, key: str, language: str) -> str:
+    """A paragraph in another language, from disk only: a visitor's letter never calls Sarvam."""
+    if language == "ta-IN":
+        return TAMIL[key]
     if client is None:
         raise NotRecorded("no recordings directory")
-    return Sarvam(client.dir, mode="replay").translate(en_para, target=language)
+    text = Sarvam(client.dir, mode="replay").translate(PARAGRAPHS[key], target=language)
+    for wrong, right in CORRECTIONS.get((language, key), []):
+        text = text.replace(wrong, right)
+    return text
+
+
+def _is_ready(client, language: str) -> bool:
+    try:
+        return all(check_paragraph(english, _translated(client, key, language), language) for key, english in PARAGRAPHS.items())
+    except Exception:  # noqa: BLE001 - a missing or unreadable saved paragraph hides the language
+        return False
 
 
 def available_languages(client) -> list[dict[str, str]]:
     """Languages whose full set of fixed paragraphs is ready locally (Tamil always first)."""
-    ready: list[dict[str, str]] = []
-    for code, (name, _, _) in LANGUAGES.items():
-        if code == "ta-IN":
-            ok = all(check_paragraph(en_para, TAMIL.get(key, ""), code) for key, en_para in PARAGRAPHS.items())
-        else:
-            ok = True
-            for en_para in PARAGRAPHS.values():
-                try:
-                    tr_para = _saved_paragraph(client, en_para, code)
-                except Exception:  # noqa: BLE001 - missing or unreadable saved paragraph hides the language
-                    ok = False
-                    break
-                if not check_paragraph(en_para, tr_para, code):
-                    ok = False
-                    break
-        if ok:
-            ready.append({"code": code, "name": name})
-    return ready
+    return [{"code": code, "name": name} for code, (name, _, _) in LANGUAGES.items() if _is_ready(client, code)]
 
 
 def _grouped_needs(rescue) -> list[tuple[str, list[str]]]:
@@ -258,7 +301,7 @@ def letters_for(call) -> list[dict]:
     return out
 
 
-def draft_letter(client, rescue, loan: str, language: str = "ta-IN", *, saved_only: bool = True) -> dict:
+def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
     """Build English and translated confirmation letter text for one lender."""
     p = rescue.best_plan()
     grouped = dict(_grouped_needs(rescue))
@@ -285,12 +328,7 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN", *, saved_on
         english_parts.append(re.sub(r"\b1 working days\b", "1 working day", _fill(en_para, en_values)))
         if translated_parts is not None:
             try:
-                if language == "ta-IN":
-                    tr_para = TAMIL[key]
-                elif saved_only:
-                    tr_para = _saved_paragraph(client, en_para, language)
-                else:
-                    tr_para = client.translate(en_para, target=language)
+                tr_para = _translated(client, key, language)
             except Exception:  # noqa: BLE001 - fall back to English only on any translation failure
                 translated_parts = None
                 continue

@@ -255,7 +255,8 @@ class Call:
         elif unknown:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
         elif freed:
-            self._tell("new_plan", lender=freed[1], cash=cash, fee=rupees(r.loans[freed[1]]["release_fee"]), jewel=jewel(freed[0]))
+            fee = rupees(r.loans[freed[1]]["release_fee"])
+            self._tell("new_plan", lender=freed[1], cash=cash, fee=fee, jewel=jewel(freed[0]))
         else:
             self._tell("enough" if p["cash"] else "nothing", cash=cash)
         if waits:
@@ -271,7 +272,8 @@ class Call:
         if self.rescue.said[self.open] == "unclear":
             self._tell("unclear", lender=loan)
         elif topic == "frees" and (loan, "payoff") in self.rescue.known:
-            self._tell("must_check_payoff", lender=loan, payoff=rupees(self.rescue.loans[loan]["payoff"]), jewel=jewel(self._jewel(loan, topic)))
+            payoff = rupees(self.rescue.loans[loan]["payoff"])
+            self._tell("must_check_payoff", lender=loan, payoff=payoff, jewel=jewel(self._jewel(loan, topic)))
         else:
             self._tell("must_check", lender=loan)
 

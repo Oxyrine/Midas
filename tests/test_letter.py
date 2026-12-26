@@ -12,7 +12,16 @@ from api import main, store
 from engine.planner import demo, loan
 from engine.session import Rescue, fact
 from sarvam.client import Sarvam
-from sarvam.letter import PARAGRAPHS, TAMIL, available_languages, check_paragraph, draft_letter, letters_for
+from sarvam.letter import (
+    CORRECTIONS,
+    LANGUAGES,
+    PARAGRAPHS,
+    TAMIL,
+    available_languages,
+    check_paragraph,
+    draft_letter,
+    letters_for,
+)
 
 BANNED = re.compile(r"\b(safe|safely|approved|guaranteed?|otp|pin|card)\b", re.IGNORECASE)
 
@@ -159,7 +168,8 @@ def test_corrupted_or_missing_translation_falls_back_to_english(tmp_path):
     assert "₹499" in draft["english"] and live.spent() == 0.0
 
     # Bad script, lost blank, or untranslated English -> falls back to English with 0 live calls
-    for bad in ("सिर्फ हिंदी", "English with {1} {2}", PARAGRAPHS["part_release"]):
+    for bad in ("सिर्फ हिंदी", "English with {1} {2}", PARAGRAPHS["part_release"],
+                "Please release {1} and keep our loan of {2} open. शुल्क {3}, {4} दिन."):
         _write_translation(tmp_path, PARAGRAPHS["part_release"], bad, "hi-IN")
         draft = draft_letter(live, r, "C", "hi-IN")
         assert draft["english_only"] is True and draft["translated"] is None and draft["lang"] == "en"
@@ -305,33 +315,58 @@ def test_two_jewels_use_comma_outside_english_and_made_up_family(tmp_path):
             assert token in draft["translated"]
 
 
-def test_saved_hindi_letters_replay():
-    client = Sarvam(mode="replay")
-    langs = available_languages(client)
-    assert langs[0] == {"code": "ta-IN", "name": "Tamil"}
-    assert langs[1] == {"code": "hi-IN", "name": "Hindi"}
+MONEY_WORD = r"\s*(?:रुपये|रुपए|रूपये|पैसे|రూపాయ|ರೂಪಾಯಿ|രൂപ|টাকা|রুপি|રૂપિયા|ਰੁਪਏ|ଟଙ୍କା|ପଇସା)"
 
-    for rescue, loan_id, expected in _all_five_plan_cases():
-        draft = draft_letter(client, rescue, loan_id, "hi-IN")
-        assert not draft["english_only"] and draft["lang"] == "hi" and draft["translated"]
-        assert re.search(r"[\u0900-\u097F]", draft["translated"])
+
+def _all_letters():
+    short = Rescue(demo(), 25_000)
+    short.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=2)])
+    short.hear("B", [fact("takes", "no"), fact("joins", "no")])
+    short.hear("C", [fact("joins", "no"), fact("frees", "no"), fact("payoff", amount=20_400), fact("release_days", amount=2)])
+    return [*_all_five_plan_cases(), (short, "B", ["₹60,000", "₹9,000", "14", "[Loan number]", "[Borrower name]"])]
+
+
+@pytest.mark.parametrize("code", [c for c in LANGUAGES if c != "ta-IN"])
+def test_saved_letters_keep_every_number_in_every_language(code):
+    client = Sarvam(mode="replay")
+    for rescue, loan_id, expected in _all_letters():
+        draft = draft_letter(client, rescue, loan_id, code)
+        text = draft["translated"]
+        assert not draft["english_only"] and draft["lang"] == LANGUAGES[code][1] and LANGUAGES[code][2].search(text)
         assert not BANNED.search(draft["english"])
         for token in expected:
-            assert token in draft["english"], (loan_id, token, draft["english"])
-            assert token in draft["translated"], (loan_id, token, draft["translated"])
+            assert token in draft["english"], (loan_id, token)
+            assert token in text, (loan_id, token, text)
+        # Translate guessed that some blanks were money, and wrote "85% rupees" and "bangle 2 rupees"
+        assert not re.search(r"(?:%|bangle 2|\])" + MONEY_WORD, text), text
 
-    r_short = Rescue(demo(), 25_000)
-    r_short.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=2)])
-    r_short.hear("B", [fact("takes", "no"), fact("joins", "no")])
-    r_short.hear("C", [fact("joins", "no"), fact("frees", "no"), fact("payoff", amount=20_400), fact("release_days", amount=2)])
-    draft = draft_letter(client, r_short, "B", "hi-IN")
-    assert draft["kind"] == "more_time" and not draft["english_only"] and draft["lang"] == "hi"
-    assert re.search(r"[\u0900-\u097F]", draft["translated"])
-    assert not BANNED.search(draft["english"])
-    for token in ("₹60,000", "₹9,000", "14", "[Loan number]", "[Borrower name]"):
-        assert token in draft["english"]
-        assert token in draft["translated"]
 
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_a_made_up_family_keeps_its_numbers_in_every_language(code):
+    r = Rescue({
+        "A": loan(150_000, {"necklace": (150_000, True)}, limit=85, deadline=14),
+        "C": loan(20_000, {"ring": (30_000, True), "bangle1": (16_000, False), "bangle2": (16_000, False)}, limit=85, deadline=14),
+    }, 25_000)
+    r.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=3)])
+    r.hear("C", [fact("joins", "no"), fact("frees", "yes"), fact("release_fee", amount=1_750), fact("release_days", amount=6)])
+    for loan_id, numbers in (("A", ["₹1,50,000", "3", "85%"]), ("C", ["₹20,000", "₹1,750", "6"])):
+        text = draft_letter(Sarvam(mode="replay"), r, loan_id, code)["translated"]
+        for token in (*numbers, "bangle 1, bangle 2", "[Loan number]", "[Borrower name]"):
+            assert token in text, (loan_id, token, text)
+
+
+def test_all_ten_languages_are_offered_tamil_first():
+    assert [x["code"] for x in available_languages(Sarvam(mode="replay"))] == list(LANGUAGES)
+
+
+def test_every_correction_still_changes_something():
+    client = Sarvam(mode="replay")
+    for (code, key), pairs in CORRECTIONS.items():
+        text = client.translate(PARAGRAPHS[key], target=code)
+        for wrong, right in pairs:
+            assert text.count(wrong) == 1, (code, key, wrong, text)
+            text = text.replace(wrong, right)
+        assert check_paragraph(PARAGRAPHS[key], text, code), (code, key)
 
 
 @pytest.mark.parametrize("days, words", [(1, "within 1 working day of"), (2, "within 2 working days of"), (11, "within 11 working days of")])

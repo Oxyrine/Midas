@@ -1,4 +1,5 @@
 """The web server: routes, limits and headers. Every change returns the whole page state, so the page never merges anything."""
+import functools
 import hashlib
 import ipaddress
 import logging
@@ -47,6 +48,7 @@ HEADERS = {
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff"}
 
+letter_languages = functools.cache(available_languages)  # 72 files to read, and they never change while the server runs
 sounds, sounds_lock = OrderedDict(), threading.Lock()  # hash -> (text, language, voice, lock): with EXAMPLES, all /audio will say
 EXAMPLES = {f"{group}-{i}": (spoken(x["say"], x["language"]), x["language"], EXAMPLE, threading.Lock())  # "demo-0": Dock.tsx uses these names
             for group, lines in LINES.items() for i, x in enumerate(lines)}
@@ -90,7 +92,7 @@ def page(s):
     v = s.call.view()
     v["say"] = [line | {"audio": audio_url(s, line)} for line in v["say"]]
     return v | {"id": s.id, "mode": sarvam.mode, "voice": voice_state(s), "letters": letters_for(s.call),
-                "letter_languages": available_languages(sarvam),
+                "letter_languages": letter_languages(sarvam),
                 "notices_left": max(0, store.NOTICES - s.notices),
                 "credits_left": max(0, round(sarvam.limit - sarvam.spent(), 1))}
 

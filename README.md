@@ -32,7 +32,7 @@ loans by hand, from a made-up lender's notice, or by describing one aloud.
 | Sarvam 105B | Lists the facts in a lender's reply | [`sarvam/understand.py`](sarvam/understand.py) |
 | Prism | Checks each yes, spots pressure to pay now, and can block an answer | [`sarvam/understand.py`](sarvam/understand.py) |
 | Bulbul v4 Flash | Speaks Hindi to lenders and Tamil to Meena, each in its own voice | [`api/main.py`](api/main.py), `audio()` |
-| Sarvam Translate | Translates the fixed paragraphs of the Hindi letters. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
+| Sarvam Translate | Translates the fixed paragraphs of the letters into nine languages. We corrected the mistakes we found. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
 | Document AI | Reads a notice into the loan form | [`sarvam/intake.py`](sarvam/intake.py) |
 | Dictate | Fills the loan form from a spoken description, without the numbers the speaker took back | [`sarvam/intake.py`](sarvam/intake.py) |
 
@@ -50,11 +50,13 @@ full scores, including the kind of reply it does worst on.
 
 - Lenders, their answers and the family. No phone call is made and no lender is contacted.
 - "Confirmed in writing" is a button. Midas sends nothing: the family would send the letters itself.
-- With no API key, the demo's lines run on saved Sarvam answers, and new wording opens the answer buttons.
+- With no API key, the demo runs on saved Sarvam answers and saved sound, and new wording opens the answer buttons.
 
 ## Known limits
 
-- Conversation is in Tamil, Hindi and English only. Letters come in Tamil and Hindi, always beside the English.
+- Conversation is in Tamil, Hindi and English only. Letters come in ten languages, always beside the English.
+- Only the Tamil letters were checked by someone who speaks the language. We found and fixed mistakes in the other nine, such as an 85% limit
+  that became "85% rupees", so expect more. The page marks them as machine translated.
 - Speech has been tested with generated voices, not yet measured with people's.
 - A yes that depends on a check first is sometimes blocked, and then needs a click.
 - Rescues live in memory. They end after an hour without use, or when the server restarts.
