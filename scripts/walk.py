@@ -1,19 +1,22 @@
-"""Play the whole typed demo against a running Midas and check every figure. Standard library only.
+"""Play the whole typed demo against a running Midas and check every figure and every letter. Standard library only.
 
     python scripts/walk.py http://127.0.0.1:8000
+    python scripts/walk.py http://127.0.0.1:8000 --sound    (also every spoken line)
 
 On a site in live mode with a key, each lender line is a real Sarvam call: about 0.4 credits a run.
+There, --sound also buys each line that has no saved sound yet: scripts/warm_audio.py lists them with their price.
 """
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
 
 BASE = sys.argv[1].rstrip("/")
 LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
-slow = []
+slow, sounds = [], {}
 
 
 def send(path, **body):
@@ -23,36 +26,75 @@ def send(path, **body):
     with urllib.request.urlopen(ask, timeout=120) as r:
         page = json.load(r)
     slow.append((round(time.perf_counter() - began, 2), path.rsplit("/", 1)[-1][:12]))
+    sounds.update({x["audio"]: x["text"] for x in page.get("say", [])})
     return page
 
 
+def move(page, path, **body):
+    return send(f"/api/sessions/{page['id']}/{path}", turn_id=uuid.uuid4().hex, step=page["step"], **body)
+
+
 def play(start, lines):
-    """The lenders say these lines; everyone else says yes. Returns the cash needed at the end."""
+    """The lenders say these lines; everyone else says yes. Returns the page at the end."""
     page, lines = send("/api/sessions", start=start), list(lines)
-
-    def move(path, **body):
-        return send(f"/api/sessions/{page['id']}/{path}", turn_id=uuid.uuid4().hex, step=page["step"], **body)
-
     if page["phase"] == "start":
-        page = move("go")
+        page = move(page, "go")
     while True:
         phase = page["phase"]
         if phase == "readback":
-            page = move("text", text="Haan")
+            page = move(page, "text", text="Haan")
         elif phase == "accept":
-            page = move("facts/" + page["waiting"][0]["id"], accept=True)
+            page = move(page, "facts/" + page["waiting"][0]["id"], accept=True)
         elif phase == "pause":
-            page = move("text", text="சரி")
+            page = move(page, "text", text="சரி")
         elif phase == "lender" and lines:
-            page = move("text", text=lines.pop(0)["say"])
+            page = move(page, "text", text=lines.pop(0)["say"])
             assert not page["fallback"], page["log"][-1]
         else:
-            return page["plan"]["cash_now"]
+            return page
+
+
+def letters(page):
+    """Open every letter this page offers, then confirm them in turn. Returns [(lender, kind)] and the last status."""
+    for x in page["letters"]:
+        letter = send(f"/api/sessions/{page['id']}/letter", loan=x["loan"])
+        assert letter["translated"] and "[Loan number]" in letter["english"], letter
+    offered = [(x["loan"], x["kind"]) for x in page["letters"]]
+    while todo := [x for x in page["letters"] if x["next_topic"]]:
+        page = move(page, "written", loan=todo[0]["loan"], what=todo[0]["next_topic"])
+    return offered, page["status"]
+
+
+def silent():
+    """The lines that have no sound: what Midas said on this run, and every example answer."""
+    lines = sounds | {f"/audio/{group}-{i}.mp3": x["say"] for group in ("demo", "judge") for i, x in enumerate(LINES[group])}
+    lost = []
+    for url, text in lines.items():
+        try:
+            with urllib.request.urlopen(urllib.request.Request(BASE + (url or "/none"), headers={"User-Agent": "midas-walk"}), timeout=60) as r:
+                ok = r.headers["Content-Type"] == "audio/mpeg" and len(r.read()) > 1_000
+        except urllib.error.HTTPError:
+            ok = False
+        lost += [] if ok else [text]
+    return lost, len(lines)
 
 
 with urllib.request.urlopen(BASE + "/", timeout=120) as r:
     assert b"Midas" in r.read() and "default-src 'self'" in r.headers["Content-Security-Policy"]
-ends = {"demo": play("meena", LINES["demo"])} | {x["say"]: play("judge", [x]) for x in LINES["judge"]}
+demo = play("meena", LINES["demo"])
+judge = {x["say"]: play("judge", [x]) for x in LINES["judge"]}
+ends = {k: page["plan"]["cash_now"] for k, page in ({"demo": demo} | judge).items()}
 print(json.dumps(ends, ensure_ascii=False, indent=1))
 print("slowest replies, in seconds:", sorted(slow, reverse=True)[:6], "of", len(slow))
 assert list(ends.values()) == [9_499, 10_999, 20_400, 20_400], ends
+
+written = letters(demo)
+assert written == ([("A", "plan"), ("B", "plan"), ("C", "plan")], "ready_to_start"), written
+refused = letters(judge[LINES["judge"][1]["say"]])
+assert ("B", "more_time") in refused[0] and refused[1] != "ready_to_start", refused
+print("letters open, and the demo reaches ready to start; after a refusal:", refused)
+
+if "--sound" in sys.argv:
+    lost, total = silent()
+    print(f"{total - len(lost)} of {total} spoken lines have sound")
+    assert not lost, lost
