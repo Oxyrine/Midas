@@ -280,7 +280,8 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN", *, saved_on
     for key in keys:
         en_para = PARAGRAPHS[key]
         en_values = _values_for(key, rescue, loan, topics, english=True)
-        english_parts.append(_fill(en_para, en_values))
+        # said here, because changing the paragraph itself would lose its bought translations
+        english_parts.append(re.sub(r"\b1 working days\b", "1 working day", _fill(en_para, en_values)))
         if translated_parts is not None:
             try:
                 if language == "ta-IN":

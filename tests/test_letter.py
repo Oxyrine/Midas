@@ -321,3 +321,12 @@ def test_saved_hindi_letters_replay():
         assert token in draft["english"]
         assert token in draft["translated"]
 
+
+
+@pytest.mark.parametrize("days, words", [(1, "within 1 working day of"), (2, "within 2 working days of"), (11, "within 11 working days of")])
+def test_one_day_is_not_plural(days, words):
+    rescue = Rescue(demo(), 25_000)
+    rescue.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=days)])
+    rescue.hear("B", [fact("takes", "no"), fact("joins", "no")])
+    rescue.hear("C", [fact("frees", "yes"), fact("release_fee", amount=499)])
+    assert words in draft_letter(None, rescue, "A")["english"]

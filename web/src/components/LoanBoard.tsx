@@ -74,7 +74,7 @@ export default function LoanBoard({ view }: { view: View }) {
             <header>
               <h3>Loan {id}</h3>
               <span>
-                owes {rupees(loan.owed)}, {loan.deadline} working days left
+                owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
               </span>
               <strong>{state}</strong>
             </header>
