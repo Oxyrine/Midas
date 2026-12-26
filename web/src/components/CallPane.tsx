@@ -16,25 +16,21 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const forMeena = view.speaking_to === "meena";
 
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
+    // the newest line from its first word, however little room there is
+    const newest = [...(list.current?.querySelectorAll<HTMLElement>("li:not(.hidden)") ?? [])].at(-1);
+    if (newest) list.current!.scrollTo({ top: newest.offsetTop - 4 });
   }, [view.log.length, view.phase]);
 
-  const onHold = view.phase === "pause" || view.phase === "accept";
-  const done = view.phase === "done";
-  const dotState = done ? "done" : onHold ? "hold" : "live";
-  const stateLabel = done ? "Completed" : onHold ? "Paused for Meena" : "Live call";
+  // The dock shows these words large, so here they are only for screen readers, which this list tells about new lines.
+  const below = view.phase === "pause" || view.phase === "done" ? view.say.map((s) => s.text) : [];
+  const newest = view.log.length - 1;
+  const heading = view.phase === "done" ? "The calls are finished" : forMeena ? "Lender on hold while Meena decides" : `On the line: lender ${view.speaking_to}`;
   return (
-    <section className={onHold ? "call on-hold" : "call"} aria-labelledby="call-title">
-      <div className="call-head">
-        <span className={`call-dot is-${dotState}`} aria-hidden="true" />
-        <h2 id="call-title">
-          {done ? "The calls are finished" : onHold ? "Lender on hold" : `On the line: lender ${view.speaking_to}`}
-        </h2>
-        <span className="call-state">{stateLabel}</span>
-      </div>
+    <section className={forMeena ? "call indigo" : "call celadon"} aria-labelledby="call-title">
+      <h2 id="call-title">{heading}</h2>
       <ol className="log" ref={list} role="log" aria-label="What was said" tabIndex={0}>
         {view.log.map((line, i) => (
-          <li key={i} className={line.who === "midas" ? "midas" : "person"}>
+          <li key={i} className={i > newest - below.length && below.includes(line.text) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === newest ? " newest" : ""}`}>
             <span className="who">{speaker(line)}</span>
             <p lang={langOf(line)}>{line.text}</p>
             {line.meaning && <p className="meaning">{line.meaning}</p>}
@@ -50,7 +46,6 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         mic={mic}
         play={play}
         playLender={playLender}
-        forMeena={forMeena}
       />
     </section>
   );

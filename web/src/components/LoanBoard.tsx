@@ -25,41 +25,31 @@ function useSlide(key: string) {
   return board;
 }
 
-const wide = (n: number) => ({ "--size": n }) as CSSProperties;
+const wide = (part: number, whole: number) => ({ "--wide": `${(100 * part) / whole}%` }) as CSSProperties;
 
 export default function LoanBoard({ view }: { view: View }) {
   const { loans, plan, answers } = view;
   const board = useSlide(JSON.stringify([plan.moves, plan.close, plan.join]));
   const goesTo = new Map(plan.moves.map(([name, , to]) => [name, to]));
   const everyJewel = Object.entries(loans).flatMap(([from, l]) => l.items.map((j) => ({ ...j, from, at: goesTo.get(j.name) ?? from })));
+  const rows = Object.entries(loans).map(([id, loan]) => {
+    const here = everyJewel.filter((j) => j.at === id);
+    const gone = loan.items.filter((j) => goesTo.has(j.name));
+    const cash = plan.pay[id] ?? 0;
+    const lacks = !cash && plan.unfixed.includes(id) ? loan.short : 0;
+    const length = [...here, ...gone].reduce((n, j) => n + j.value, cash + lacks); // for drawing only
+    return { id, loan, here, gone, cash, lacks, length };
+  });
+  const longest = Math.max(...rows.map((r) => r.length));
 
   return (
     <section className="board" aria-labelledby="board-title" ref={board}>
-      <div className="board-head">
-        <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go, if they agree"}</h2>
-        <div className="board-legend" aria-hidden="true">
-          <span className="legend-item">
-            <span className="legend-swatch is-gold" />
-            <span>Gold</span>
-          </span>
-          <span className="legend-item">
-            <span className="legend-swatch is-cash" />
-            <span>Cash</span>
-          </span>
-          <span className="legend-item">
-            <span className="legend-swatch is-hole" />
-            <span>Leaves or short</span>
-          </span>
-        </div>
-      </div>
-      {Object.entries(loans).map(([id, loan]) => {
+      <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go, if they agree"}</h2>
+      {rows.map(({ id, loan, here, gone, cash, lacks }) => {
         const joined = plan.join?.takes.includes(id);
         const closed = plan.close.includes(id);
         const stays = plan.unfixed.includes(id);
-        const cash = plan.pay[id];
         const covered = loan.short > 0 && !stays;
-        const here = everyJewel.filter((j) => j.at === id);
-        const gone = loan.items.filter((j) => goesTo.has(j.name));
         const state = joined
           ? `Moves into loan ${plan.join!.to}`
           : closed
@@ -69,71 +59,71 @@ export default function LoanBoard({ view }: { view: View }) {
               : covered
                 ? "Covered in this plan"
                 : `Room for ${rupees(loan.room)}`;
+        const said = answers.filter((a) => a.loan === id);
         return (
-          <article key={id} className={`loan${covered || joined ? " covered" : ""}${stays ? " short" : ""}${loan.room ? " spare" : ""}`}>
+          <article key={id} className={covered || joined ? "loan covered" : "loan"}>
             <header>
               <h3>Loan {id}</h3>
-              <span>
-                owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
-              </span>
-              <strong>{state}</strong>
+              <p className={stays ? "tag bad" : covered || joined ? "tag good" : "tag"}>{state}</p>
+              <p>owes {rupees(loan.owed)}</p>
+              <p>
+                {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
+              </p>
             </header>
             <div className="tray">
               {here.map((j) => (
-                <div key={j.name} className={j.from === id ? "jewel" : "jewel moved"} data-jewel={j.name} style={wide(j.value)}>
-                  <span className="jewel-top">
+                <div key={j.name} className="gold jewel" data-jewel={j.name} style={wide(j.value, longest)}>
+                  <b>
                     <JewelIcon name={j.name} />
-                    <b>{jewelName(j.name)}</b>
-                  </span>
-                  <span className="jewel-val">{rupees(j.value)}</span>
-                  {(j.must_keep || j.from !== id || closed) && (
-                    <span className="jewel-tags">
-                      {j.must_keep && (
-                        <span className="jewel-tag">
-                          <LockIcon width={12} height={12} />
-                          <span>Must keep</span>
-                        </span>
-                      )}
-                      {j.from !== id && <span className="jewel-tag is-moved">from loan {j.from}</span>}
-                      {closed && <span className="jewel-tag">back to Meena</span>}
+                    {jewelName(j.name)}
+                  </b>
+                  <span>{rupees(j.value)}</span>
+                  {j.must_keep && (
+                    <span className="keep">
+                      <LockIcon width={13} height={13} />
+                      Must keep
                     </span>
                   )}
+                  {j.from !== id && <span>from loan {j.from}</span>}
+                  {closed && <span>back to Meena</span>}
                 </div>
               ))}
               {gone.map((j) => (
-                <div key={j.name} className="hole" style={wide(j.value)}>
+                <div key={j.name} className="hole" style={wide(j.value, longest)}>
                   {jewelName(j.name)} leaves
                 </div>
               ))}
-              {cash ? (
-                <div className="cash" style={wide(cash)}>
-                  <b>{rupees(cash)}</b>
-                  <span>in cash</span>
-                </div>
-              ) : (
-                stays && (
-                  <div className="hole" style={wide(loan.short)}>
-                    {rupees(loan.short)} short
-                  </div>
-                )
+              {cash > 0 && (
+                <>
+                  <div className="cash" style={wide(cash, longest)} />
+                  <p>
+                    <b>{rupees(cash)}</b> in cash
+                  </p>
+                </>
+              )}
+              {lacks > 0 && (
+                <>
+                  <div className="lacks" style={wide(lacks, longest)} />
+                  <p className="bad-text">
+                    <b>{rupees(lacks)}</b> short
+                  </p>
+                </>
               )}
             </div>
-            {answers.some((a) => a.loan === id) && (
+            {said.length > 0 && (
               <ul className="said" aria-label={`What lender ${id} said`}>
-                {answers
-                  .filter((a) => a.loan === id)
-                  .map((a) => (
-                    <li key={a.topic} className={a.label}>
-                      <span className="route">{QUESTION[a.topic]}</span> <b>{ANSWER[a.label]}</b>
-                    </li>
-                  ))}
+                {said.map((a) => (
+                  <li key={a.topic} className={a.label}>
+                    <span className="asked">{QUESTION[a.topic]}</span> <b>{ANSWER[a.label]}</b>
+                  </li>
+                ))}
               </ul>
             )}
           </article>
         );
       })}
       {plan.join && (
-        <p className="joined">
+        <p>
           Loan {plan.join.to} would take over {loansText(plan.join.takes, "loan")}, and owe {rupees(plan.join.new_loan)}.
         </p>
       )}

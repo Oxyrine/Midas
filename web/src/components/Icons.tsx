@@ -18,7 +18,7 @@ function base(props: IconProps): IconProps {
   };
 }
 
-/** Matches public/favicon.svg: midnight-indigo square with burnished-gold ring. */
+/** Matches public/favicon.svg: indigo square with a gold ring. */
 export function MidasMark(props: IconProps) {
   return (
     <svg
@@ -27,11 +27,10 @@ export function MidasMark(props: IconProps) {
       viewBox="0 0 32 32"
       aria-hidden="true"
       focusable="false"
-      className="brand-mark"
       {...props}
     >
-      <rect className="brand-mark-bg" width="32" height="32" rx="7" />
-      <circle className="brand-mark-ring" cx="16" cy="16" r="8.5" fill="none" strokeWidth="4.75" />
+      <rect fill="#0B1325" width="32" height="32" rx="7" />
+      <circle stroke="#F2B53A" cx="16" cy="16" r="8.5" fill="none" strokeWidth="4.75" />
     </svg>
   );
 }
@@ -58,8 +57,9 @@ export function JewelIcon({ name, ...props }: IconProps & { name: string }) {
   if (lower.includes("chain")) {
     return (
       <svg {...base(props)}>
-        <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.8 5.13" />
-        <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.32-1.32" />
+        <ellipse cx="6" cy="7" rx="3.6" ry="2.4" transform="rotate(45 6 7)" />
+        <ellipse cx="12" cy="13" rx="3.6" ry="2.4" transform="rotate(45 12 13)" />
+        <ellipse cx="18" cy="19" rx="3.6" ry="2.4" transform="rotate(45 18 19)" />
       </svg>
     );
   }
@@ -150,36 +150,6 @@ export function LockIcon(props: IconProps) {
     <svg {...base(props)}>
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
-export function UploadIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M12 16V4" />
-      <path d="m7 9 5-5 5 5" />
-      <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-    </svg>
-  );
-}
-
-export function DocumentIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-      <path d="M9 13h6" />
-      <path d="M9 17h4" />
-    </svg>
-  );
-}
-
-export function ArrowRightIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M5 12h14" />
-      <path d="m13 6 6 6-6 6" />
     </svg>
   );
 }

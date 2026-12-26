@@ -8,10 +8,10 @@ import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words
 import { VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; forMeena: boolean };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
 
-/** Everything a person can do right now. White when a lender is speaking, indigo when Meena decides. */
-export default function Dock({ view, judge, busy, send, mic, play, playLender, forMeena }: Props) {
+/** Everything a person can do right now, in the colour of the call pane around it. */
+export default function Dock({ view, judge, busy, send, mic, play, playLender }: Props) {
   const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
   const dock = useRef<HTMLDivElement>(null);
@@ -19,6 +19,10 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, f
   useEffect(() => {
     if (document.activeElement === document.body) dock.current?.focus({ preventScroll: true });
   }, []);
+  // What went wrong is said at the top. When typing is the way out, the text box has already taken the focus.
+  useEffect(() => {
+    if (view.fallback !== "type") dock.current?.scrollTo(0, 0);
+  }, [view.step, view.fallback]);
   const inner = {
     start: null,
     lender: <LenderTurn {...{ view, judge, busy, send, say, play }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
@@ -28,7 +32,7 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, f
     done: <Finished {...{ view, judge, busy, send, playLender }} />,
   }[view.phase];
   return (
-    <div className={forMeena ? "dock meena" : "dock"} aria-busy={busy} ref={dock} tabIndex={-1}>
+    <div className="dock" aria-busy={busy} ref={dock} tabIndex={-1}>
       {view.heard && <Heard {...{ heard: view.heard, busy, send }} />}
       {inner}
       <p className="thinking" role="status">
@@ -55,8 +59,8 @@ function Heard({ heard, busy, send }: { heard: NonNullable<View["heard"]>; busy:
 
 /** After a recording with no words in it. */
 function Silence({ view }: { view: View }) {
-  if (view.fallback === "again") return <p role="alert">Midas did not hear any words. Please say it once more.</p>;
-  if (view.fallback === "type" && view.phase !== "accept") return <p role="alert">Midas still can't hear any words. Type the reply instead.</p>;
+  if (view.fallback === "again") return <p className="alert" role="alert">Midas did not hear any words. Please say it once more.</p>;
+  if (view.fallback === "type" && view.phase !== "accept") return <p className="alert" role="alert">Midas still can't hear any words. Type the reply instead.</p>;
   return null;
 }
 
@@ -122,7 +126,7 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
     <>
       <h3>{judge ? `You are lender ${id}. Try to break the plan.` : `Answer as lender ${id}`}</h3>
       {lost && (
-        <p className="ask" role="alert">
+        <p className="alert" role="alert">
           {last ? "Midas could not turn that into an answer it can rely on." : "Midas could not use that recording."} Press what the lender meant, or say it
           another way.
         </p>
@@ -216,7 +220,7 @@ function ReadBack({ view, busy, say, talk }: { view: View; busy: boolean; say: S
     <>
       <h3>Midas repeats the amount. Did it hear lender {view.speaking_to} correctly?</h3>
       <Silence view={view} />
-      {view.fallback === "buttons" && <p role="alert">Midas needs a yes, a no, or the right amount.</p>}
+      {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes, a no, or the right amount.</p>}
       <div className="row">
         <button className="main" disabled={busy} onClick={() => say("Haan")}>
           Yes, that is right
@@ -242,7 +246,7 @@ function AmountCards({ view, busy, send, talk }: { view: View; busy: boolean; se
       </ul>
       <Silence view={view} />
       {view.waiting[0]?.amount !== null && talk}
-      {view.fallback === "buttons" && <p role="alert">Midas needs a yes or a no from Meena for the first number.</p>}
+      {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena for the first number.</p>}
     </>
   );
 }
@@ -268,7 +272,7 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
         </>
       )}
       {item.doubts.map((d) => (
-        <p className="doubt" key={d} role="alert">
+        <p className="alert" key={d} role="alert">
           Check this one: {d}.
         </p>
       ))}
@@ -325,7 +329,7 @@ function MeenaPause({ view, busy, send, say, talk }: { view: View; busy: boolean
       <h3>Explaining to Meena</h3>
       <ToMeena say={view.say} />
       <Silence view={view} />
-      {view.fallback === "buttons" && <p role="alert">Midas needs a yes or a no from Meena.</p>}
+      {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena.</p>}
       <div className="row">
         <button className="main" disabled={busy} onClick={() => send("/go")}>
           Yes, carry on

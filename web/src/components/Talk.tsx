@@ -47,11 +47,11 @@ export default function Talk({ voice, mic, busy, to }: Props) {
   }, []);
 
   if (voice === "off") return null;
-  if (voice === "used_up") return <p className="mic-note">This rescue has used all its recordings. Type or press the rest.</p>;
-  if (mic.state === "missing") return <p className="mic-note">Midas can't find a microphone in this browser. Type or press the answer.</p>;
+  if (voice === "used_up") return <p className="small">This rescue has used all its recordings. Type or press the rest.</p>;
+  if (mic.state === "missing") return <p className="small">Midas can't find a microphone in this browser. Type or press the answer.</p>;
   if (mic.state === "refused")
     return (
-      <p className="mic-note" role="status">
+      <p className="small" role="status">
         The microphone is blocked. Type or press the answer, or allow it in your browser's site settings and reload.
       </p>
     );
@@ -62,7 +62,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
           <MicIcon />
           <span>{mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}</span>
         </button>
-        <p className="mic-note">Your voice is sent to Sarvam to be turned into text. Use made-up details only.</p>
+        <p className="small">Your voice is sent to Sarvam to be turned into text. Use made-up details only.</p>
       </div>
     );
 
@@ -92,7 +92,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
         <MicIcon />
         <span>{!recording ? `Hold or tap to ${to}` : mic.tapped ? "Listening. Tap to send." : "Listening. Let go to send."}</span>
       </button>
-      <p className="mic-note" role="status">
+      <p className="small" role="status">
         {recording ? "Recording stops and sends by itself after 25 seconds." : mic.tooShort ? "That was too short. Hold the button while you speak, or tap, speak and tap again." : ""}
       </p>
     </div>

@@ -3,6 +3,7 @@ import { change, readCall, Refused, speak, startCall, type View } from "./api";
 import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
+import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
 import { MidasMark, RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
 import { useRecorder } from "./useRecorder";
@@ -91,7 +92,7 @@ export default function App() {
 
   if (ended)
     return (
-      <main className="message">
+      <main className="message celadon">
         <h1>This call ended because the demo restarted</h1>
         <p>Midas keeps calls in memory only, so nothing from it was saved.</p>
         <button className="main" disabled={busy} onClick={() => begin(start)}>
@@ -103,7 +104,7 @@ export default function App() {
 
   if (!view)
     return (
-      <main className="message">
+      <main className="message celadon">
         <h1>Midas</h1>
         {note ? (
           <>
@@ -120,7 +121,7 @@ export default function App() {
 
   const opening = view.phase === "start";
   return (
-    <div className={opening ? "app on-opening" : "app"}>
+    <div className={opening ? "app celadon" : "app"}>
       <a className="skip" href="#main">
         Skip to the call
       </a>
@@ -139,7 +140,7 @@ export default function App() {
             <>
               {(mic.state === "on" || mic.state === "recording") && (
                 <button type="button" onClick={mic.turnOff}>
-                  Turn off the microphone
+                  Turn off mic
                 </button>
               )}
               <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
@@ -164,8 +165,11 @@ export default function App() {
       ) : (
         <main id="main" className="desk">
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
-          <LoanBoard view={view} />
-          <PlanPane view={view} busy={busy} send={send} />
+          <div className="work">
+            <PlanPane view={view} />
+            <LoanBoard view={view} />
+            {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} />}
+          </div>
         </main>
       )}
       <footer className="foot">

@@ -1,10 +1,9 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Send } from "../App";
 import { describeLoan, readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
 import { useRecorder } from "../useRecorder";
 import { rupees } from "../words";
-import { UploadIcon } from "./Icons";
 import Talk from "./Talk";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
@@ -32,6 +31,11 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const [noticeError, setNoticeError] = useState("");
   const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null; heard?: string } | null>(null);
   const [voice, setVoice] = useState(view.voice);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus(); // the button that opened this form is gone
+    window.scrollTo(0, 0);
+  }, []);
 
   const safeTarget = Math.min(target, Math.max(0, loans.length - 1));
   const setLoan = (i: number, part: Partial<Loan>) => setLoans(loans.map((l, k) => (k === i ? { ...l, ...part } : l)));
@@ -131,48 +135,115 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   );
 
   return (
-    <form className="household" onSubmit={submit}>
-      <h2>Change the loans</h2>
-      <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
+    <main id="main">
+      <form className="household" onSubmit={submit}>
+        <header>
+          <h1 ref={title} tabIndex={-1}>
+            Change the loans
+          </h1>
+          <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
+        </header>
 
-      <section className="notice-box" aria-labelledby="notice-title">
-        <div className="notice-preview">
-          <a className="notice-thumb" href="/api/sample-notice.png" target="_blank" rel="noreferrer">
-            <img src="/api/sample-notice.png" alt="Sample lender notice" width="120" height="160" />
-            <span>View sample notice</span>
-          </a>
-        </div>
-        <div className="notice-controls">
-          <h3 id="notice-title">Fill a loan from a notice</h3>
-          <div className="fields">
-            <label>
-              Loan to fill
-              <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
-                {loans.map((_, i) => (
-                  <option key={i} value={i}>
-                    Loan {"ABC"[i]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" disabled={busy || reading} onClick={trySample}>
-              {reading ? "Reading notice" : "Try the sample notice"}
+        <div className="editor">
+          {number("Cash the family has", cash, setCash, 0, MOST)}
+          {loans.map((loan, i) => (
+            <fieldset key={i} className="white">
+              <legend>Loan {"ABC"[i]}</legend>
+              {checked && checked.index === i && (
+                <p className="check-numbers" role="status">
+                  <strong>Check every number.</strong>
+                  {checked.heard ? ` Midas heard: “${checked.heard}”` : ""}
+                  {checked.lender ? ` Read from ${checked.lender}.` : ""}
+                  {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""} Nothing changes until you press Use these loans.
+                </p>
+              )}
+              <div className="fields">
+                {number("Owed", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
+                {number("Working days left", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365)}
+                {number("Limit, % of gold value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false)}
+              </div>
+              {loan.jewels.map((j, n) => (
+                <div className="fields" key={n}>
+                  <label>
+                    Jewel
+                    <input required maxLength={30} value={j.name} onChange={(e) => setJewel(i, n, { name: e.target.value })} />
+                  </label>
+                  {number("Gold value", j.value, (value) => setJewel(i, n, { value }), 1, MOST)}
+                  <div className="row">
+                    <label className="check">
+                      <input type="checkbox" checked={j.must_keep} onChange={(e) => setJewel(i, n, { must_keep: e.target.checked })} />
+                      Must keep
+                    </label>
+                    {loan.jewels.length > 1 && (
+                      <button type="button" className="plain" onClick={() => setLoan(i, { jewels: loan.jewels.filter((_, k) => k !== n) })}>
+                        Remove<span className="hidden"> {j.name || "this jewel"}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <div className="row">
+                {loan.jewels.length < 3 && (
+                  <button type="button" onClick={() => setLoan(i, { jewels: [...loan.jewels, noJewel] })}>
+                    Add a jewel
+                  </button>
+                )}
+                {loans.length > 1 && (
+                  <button type="button" className="plain" onClick={() => setLoans(loans.filter((_, k) => k !== i))}>
+                    Remove loan {"ABC"[i]}
+                  </button>
+                )}
+              </div>
+            </fieldset>
+          ))}
+          <div className="row">
+            <button className="main big" disabled={busy || reading}>
+              Use these loans
+            </button>
+            {loans.length < 3 && (
+              <button type="button" className="big" onClick={() => setLoans([...loans, noLoan])}>
+                Add a loan
+              </button>
+            )}
+            <button type="button" className="plain big" onClick={done}>
+              Go back without changing
             </button>
           </div>
-          <div className="notice-divider" />
-          <label className="check notice-check">
+        </div>
+
+        <section className="fill" aria-labelledby="fill-title">
+          <h2 id="fill-title">Let Midas fill a loan in</h2>
+          <label>
+            Loan to fill
+            <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
+              {loans.map((_, i) => (
+                <option key={i} value={i}>
+                  Loan {"ABC"[i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {noticeError && (
+            <p className="alert" role="alert">
+              {noticeError}
+            </p>
+          )}
+
+          <h3>From a lender's notice</h3>
+          <div className="sample">
+            <a href="/api/sample-notice.png" target="_blank" rel="noreferrer">
+              <img src="/api/sample-notice.png" alt="The made-up sample notice, opened full size in a new tab" width="96" height="128" />
+            </a>
+            <button type="button" disabled={busy || reading} onClick={trySample}>
+              {reading ? "Reading" : "Try the sample notice"}
+            </button>
+          </div>
+          <label className="check">
             <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
             This is a made-up notice
           </label>
-          <p className="notice-note">
-            Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.
-            {" "}{noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
-          </p>
-          <label className="notice-upload">
-            <span className="notice-upload-label">
-              <UploadIcon />
-              <span>Upload your own made-up notice (PNG, JPEG or WebP)</span>
-            </span>
+          <label>
+            Upload your own made-up notice (PNG, JPEG or WebP)
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -180,84 +251,20 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
               onChange={(e) => void onUpload(e)}
             />
           </label>
+          <p className="small">
+            Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.{" "}
+            {noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
+          </p>
+
           {voice !== "off" && (
             <>
-              <div className="notice-divider" />
               <h3>Or describe the loan aloud</h3>
-              <p className="notice-note">Say what is pledged, what the gold is worth, what is owed and the working days left, in Tamil, Hindi or English.</p>
+              <p className="small">Say what is pledged, what the gold is worth, what is owed and the working days left, in Tamil, Hindi or English.</p>
               <Talk voice={voice} mic={mic} busy={busy || reading} to={`describe loan ${"ABC"[safeTarget]}`} />
             </>
           )}
-          {noticeError && (
-            <p className="doubt" role="alert">
-              {noticeError}
-            </p>
-          )}
-        </div>
-      </section>
-
-      {number("Cash the family has", cash, setCash, 0, MOST)}
-      <div className="loans-editor">
-        {loans.map((loan, i) => (
-          <fieldset key={i}>
-          <legend>Loan {"ABC"[i]}</legend>
-          {checked && checked.index === i && (
-            <p className="check-numbers" role="status">
-              <strong>Check every number.</strong>
-              {checked.heard ? ` Midas heard: “${checked.heard}”` : ""}
-              {checked.lender ? ` Read from ${checked.lender}.` : ""}
-              {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""}
-              {" "}Nothing changes until you press Use these loans.
-            </p>
-          )}
-          <div className="fields">
-            {number("Owed", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
-            {number("Working days left", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365)}
-            {number("Limit, % of gold value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false)}
-          </div>
-          {loan.jewels.map((j, n) => (
-            <div className="fields" key={n}>
-              <label>
-                Jewel
-                <input required maxLength={30} value={j.name} onChange={(e) => setJewel(i, n, { name: e.target.value })} />
-              </label>
-              {number("Gold value", j.value, (value) => setJewel(i, n, { value }), 1, MOST)}
-              <label className="check">
-                <input type="checkbox" checked={j.must_keep} onChange={(e) => setJewel(i, n, { must_keep: e.target.checked })} />
-                Must keep
-              </label>
-              {loan.jewels.length > 1 && (
-                <button type="button" onClick={() => setLoan(i, { jewels: loan.jewels.filter((_, k) => k !== n) })}>
-                  Remove<span className="hidden"> {j.name || "this jewel"}</span>
-                </button>
-              )}
-            </div>
-          ))}
-          <div className="row">
-            {loan.jewels.length < 3 && (
-              <button type="button" onClick={() => setLoan(i, { jewels: [...loan.jewels, noJewel] })}>
-                Add a jewel
-              </button>
-            )}
-            {loans.length > 1 && (
-              <button type="button" onClick={() => setLoans(loans.filter((_, k) => k !== i))}>
-                Remove loan {"ABC"[i]}
-              </button>
-            )}
-          </div>
-        </fieldset>
-        ))}
-      </div>
-      <div className="row">
-        {loans.length < 3 && (
-          <button type="button" onClick={() => setLoans([...loans, noLoan])}>
-            Add a loan
-          </button>
-        )}
-        <button className="main" disabled={busy || reading}>
-          Use these loans
-        </button>
-      </div>
-    </form>
+        </section>
+      </form>
+    </main>
   );
 }
