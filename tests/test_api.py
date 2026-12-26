@@ -279,7 +279,7 @@ def test_limits(http, monkeypatch):
         page.send("/text", text="hello?")
         assert page.now["fallback"] == "buttons"
     assert len(asked) == 25  # after that the buttons still work, and cost nothing
-    for _ in range(29):
+    for _ in range(store.PER_HOUR - 1):
         assert http.post("/api/sessions", json={"start": "judge"}).status_code == 200
     assert http.post("/api/sessions", json={"start": "judge"}).status_code == 429
     assert http.get(page.url).status_code == 200
