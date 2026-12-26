@@ -76,6 +76,7 @@ class Call:
         self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
+        self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
         self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
         self.now = self.rescue.next()
@@ -90,9 +91,9 @@ class Call:
 
     # ---- moves ------------------------------------------------------------
     @change("start", "pause")
-    def go(self, yes=True, text=None):
+    def go(self, yes=True, text=None, typed=True):
         """Meena's yes: Midas asks its next question. Her "not now" ends the call with the plan as it is."""
-        self._note("meena", text)
+        self._note("meena", text, typed)
         self.now = action, loan, topic, _ = self._next()
         if not yes or action not in ("ask", "follow_up", "get_detail"):
             return self._finish()
@@ -128,6 +129,12 @@ class Call:
         self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
         self.fallback = "type" if self.phase == "accept" and self.waiting[0]["amount"] is None else "buttons"
 
+    @change("start", "lender", "readback", "accept", "pause")
+    def silent(self):
+        """A recording with no words in it. Ask once more, then offer typing, or the buttons where there is no text box."""
+        twice, self.quiet = self.quiet == len(self.log), len(self.log)
+        self.fallback = "again" if not twice else "buttons" if self.phase == "accept" else "type"
+
     @change("readback")
     def readback(self, ok, text=None, typed=True):
         self._note(self.loan, text, typed)
@@ -138,12 +145,12 @@ class Call:
         self._onward()
 
     @change("accept")
-    def decide(self, fact_id, accept=False, amount=None, text=None):
+    def decide(self, fact_id, accept=False, amount=None, text=None, typed=True):
         """Meena accepts an amount, types the right one, or turns it down."""
         item = next((w for w in self.waiting if w["id"] == fact_id), None)
         if item is None or (accept and amount is None and item["amount"] is None):
             raise NotNow("there is no such amount to accept")
-        self._note("meena", text)
+        self._note("meena", text, typed)
         self.loan, topic, typed_box = item["loan"], item["topic"], item["amount"] is None
         if amount is not None or accept:
             n = item["amount"] if amount is None else amount
@@ -316,6 +323,7 @@ class Call:
             "simulated": True, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
             "speaking_to": self.loan if self.phase in ("lender", "readback") else "meena",
             "asking": self.topic if self.phase in ("lender", "readback") else None,
+            "heard": self._heard(),
             "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
             "cash": r.cash,
             "loans": {i: {"owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
@@ -331,6 +339,11 @@ class Call:
             "why": self._why(),
             "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
             "status": r.status(), "say": list(self.say), "log": list(self.log)}
+
+    def _heard(self):
+        """The spoken words the last move came from. Undo takes back exactly that move."""
+        new = self.log[len(self.past[-1]["log"]):] if self.past else []
+        return next(({"who": x["who"], "text": x["text"]} for x in new if x["who"] != "midas" and not x["typed"]), None)
 
     def _stakes(self):
         action, _, _, why = self.now

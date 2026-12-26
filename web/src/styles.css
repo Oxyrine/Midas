@@ -119,6 +119,10 @@ label { display: grid; gap: 0.25rem; font-size: 0.875rem; }
 .talk.recording, .talk.recording:hover:not(:disabled), .talk.recording:active:not(:disabled) { background: var(--celadon); border-color: var(--indigo); color: var(--indigo); }
 .dock.meena button.talk.recording, .dock.meena button.talk.recording:hover:not(:disabled), .dock.meena button.talk.recording:active:not(:disabled) { background: var(--white); border-color: var(--white); }
 .mic-note { font-size: 0.875rem; }
+.heard { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.heard > p:first-child { flex-basis: 100%; font-size: 0.875rem; }
+.heard-words { flex: 1 1 auto; max-height: 9.6rem; overflow-y: auto; font-size: 1.5rem; line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; }
+.dock.meena .heard { border-color: #2c3750; }
 .mic-note:empty { display: none; }
 .typed { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
 .typed label { flex: 1 1 12rem; }
@@ -215,6 +219,7 @@ summary { cursor: pointer; min-height: 1.75rem; font-weight: 600; }
 }
 @media (max-width: 40rem) {
   .sum b { font-size: 4rem; }
+  .top button { padding-inline: 0.625rem; }
   .loans-table, .loans-table tbody, .loans-table tr, .loans-table td, .loans-table th[scope="row"] { display: block; }
   .loans-table thead { display: none; }
   .loans-table tr { padding: 0.75rem 0; border-bottom: 1px solid #2c3750; }

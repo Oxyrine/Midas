@@ -142,7 +142,7 @@ class Sarvam:
 
         def run():
             r = self.sdk.speech_to_text.transcribe(file=file, model="saaras:v4", mode=mode,
-                                                   keyterms=KEYTERMS, request_options=SLOW, **extra)
+                                                   keyterms=KEYTERMS, request_options=FAST, **extra)
             return {"text": r.transcript, "language": r.language_code}
         cost = seconds / 60 * PRICE["stt_min"]
         return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, KEYTERMS], cost, run, lambda _: cost)

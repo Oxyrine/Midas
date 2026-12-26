@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const LONGEST = 25_000; // milliseconds. Sarvam takes 30 seconds at most
-const SHORTEST = 400;
+const SHORT = 400; // a quicker press is a tap, and a quicker recording holds no words
 const BITS = 32_000; // a second: plenty for speech, and 25 seconds stays near 100 KB
 
 export type Mic = {
   state: "off" | "asking" | "on" | "recording" | "refused" | "missing";
-  /** The last press was too short to hold any words. */
+  /** Recording was started by a tap, so it goes on until the next one. */
+  tapped: boolean;
+  /** The last recording was too short to hold any words. */
   tooShort: boolean;
   turnOn: () => Promise<void>;
   turnOff: () => void;
-  start: () => void;
-  /** Ends the recording and sends it. */
-  stop: () => void;
+  /** The talk button goes down: start recording, or end and send what a tap started. */
+  press: () => void;
+  /** The button comes up: send it, unless that was only a tap. */
+  release: () => void;
+  /** Ends the recording and throws it away. */
+  cancel: () => void;
 };
 
 const kind = () => ["audio/webm;codecs=opus", "audio/mp4"].find((t) => window.MediaRecorder?.isTypeSupported(t));
@@ -21,17 +26,27 @@ const kind = () => ["audio/webm;codecs=opus", "audio/mp4"].find((t) => window.Me
 export function useRecorder(onClip: (clip: Blob) => void): Mic {
   const [state, setState] = useState<Mic["state"]>(() => (navigator.mediaDevices && kind() ? "off" : "missing"));
   const [tooShort, setTooShort] = useState(false);
+  const [tapped, setTapped] = useState(false);
+  const down = useRef(0); // when the button was pressed, or 0 if it is not held
   const stream = useRef<MediaStream>(null);
   const recorder = useRef<MediaRecorder>(null);
   const send = useRef(onClip);
   send.current = onClip;
 
+  const cancel = useCallback(() => {
+    const r = recorder.current;
+    if (!r) return;
+    recorder.current = null; // so onstop drops the clip
+    if (r.state === "recording") r.stop();
+    setState("on");
+  }, []);
+
   const turnOff = useCallback(() => {
-    recorder.current = null; // a clip cut off here is dropped
+    cancel();
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     setState("off");
-  }, []);
+  }, [cancel]);
 
   const turnOn = useCallback(async () => {
     setState("asking");
@@ -49,8 +64,11 @@ export function useRecorder(onClip: (clip: Blob) => void): Mic {
     if (recorder.current?.state === "recording") recorder.current.stop();
   }, []);
 
-  const start = useCallback(() => {
-    if (!stream.current || recorder.current?.state === "recording") return;
+  const press = useCallback(() => {
+    if (recorder.current) return stop(); // the second tap
+    if (!stream.current) return;
+    down.current = performance.now();
+    setTapped(false);
     const r = new MediaRecorder(stream.current, { mimeType: kind(), audioBitsPerSecond: BITS });
     const parts: Blob[] = [];
     const began = performance.now();
@@ -61,7 +79,7 @@ export function useRecorder(onClip: (clip: Blob) => void): Mic {
       if (recorder.current !== r) return;
       recorder.current = null;
       setState("on");
-      const short = performance.now() - began < SHORTEST;
+      const short = performance.now() - began < SHORT;
       setTooShort(short);
       if (!short) send.current(new Blob(parts, { type: r.mimeType }));
     };
@@ -71,7 +89,15 @@ export function useRecorder(onClip: (clip: Blob) => void): Mic {
     setState("recording");
   }, [stop]);
 
+  const release = useCallback(() => {
+    const held = performance.now() - down.current;
+    if (!down.current) return; // already let go
+    down.current = 0;
+    if (held < SHORT) setTapped(true);
+    else stop();
+  }, [stop]);
+
   useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
 
-  return { state, tooShort, turnOn, turnOff, start, stop };
+  return { state, tapped, tooShort, turnOn, turnOff, press, release, cancel };
 }

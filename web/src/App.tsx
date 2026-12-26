@@ -36,6 +36,7 @@ export default function App() {
     if (working.current) return false;
     working.current = true;
     speaker.stop(); // the visitor has moved on
+    recorder.cancel(); // a recording still running answers a question that is gone
     setBusy(true);
     setNote("");
     try {
@@ -72,12 +73,18 @@ export default function App() {
   }, []);
 
   const send: Send = (path, body, method) => run(() => change(view!, path, body, method));
-  const recorder = useRecorder((clip) => void run(() => speak(view!, clip)));
+  async function sendClip(clip: Blob) {
+    const before = view!;
+    if (await run(() => speak(before, clip))) return;
+    // it never arrived, or took too long, so the same question stays and the answer buttons open
+    setView((now) => (now === before ? { ...now, fallback: "buttons" } : now));
+  }
+  const recorder = useRecorder((clip) => void sendClip(clip));
   const mic = {
     ...recorder,
-    start: () => {
+    press: () => {
       speaker.stop(); // or Midas would hear itself
-      recorder.start();
+      recorder.press();
     },
   };
 

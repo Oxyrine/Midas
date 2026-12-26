@@ -4,7 +4,9 @@ import ipaddress
 import logging
 import os
 import threading
+import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Annotated
 
@@ -35,6 +37,8 @@ CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  
 LEAST_CLIP = 1_000  # bytes. Under half a second of speech
 CLIP_SECONDS = 29  # every clip is charged as the longest one allowed: its size says little about its length, and the browser cannot be trusted
 # ponytail: about five times too much for a short answer. Read the length out of the file if the credit limit starts stopping people
+WAIT = 7  # seconds for hearing and understanding one spoken turn. The page gives up at 8 and opens the answer buttons
+helpers = ThreadPoolExecutor(40)  # work that ran out of time finishes here, unused, so its credits are still written down
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
                                "form-action 'self'; frame-ancestors 'none'",
@@ -112,22 +116,22 @@ def change(sid, body, move):
         return now
 
 
-def listen(s, text, typed):
-    """One turn of words, from whoever the call is waiting for."""
+def listen(s, text, typed, end=None):
+    """One turn of words, from whoever the call is waiting for. Understanding them stops at `end`, if there is one."""
     call = s.call
     if call.phase == "done":
         raise NotNow("the call is over")
     said = None if call.phase == "lender" else yes_or_no(text)
     if call.phase in ("start", "pause") and said is not None:
-        return call.go(said, text)
+        return call.go(said, text, typed)
     if call.phase == "accept" and said is not None and (call.waiting[0]["amount"] is not None or not said):
-        return call.decide(call.waiting[0]["id"], accept=said, text=text)
+        return call.decide(call.waiting[0]["id"], accept=said, text=text, typed=typed)
     if call.phase == "readback" and said is not None:
         return call.readback(said, text, typed)
     if call.phase in ("lender", "readback") and s.ai_turns < AI_TURNS:
         s.ai_turns += 1
         try:
-            facts, agreed = understand(sarvam, call.topic, text)
+            facts, agreed = helpers.submit(understand, sarvam, call.topic, text).result(end and max(0, end - time.monotonic()))
         except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
             log.warning("reply not understood: %s", type(e).__name__)
             agreed = False
@@ -141,14 +145,15 @@ def hear(s, audio, mime):
     if s.call.phase == "done" or s.clips >= store.CLIPS:
         raise NotNow("no more recordings can be heard now")
     s.clips += 1
+    end = time.monotonic() + WAIT
     try:
-        text = sarvam.hear(audio, CLIP_SECONDS, mime=mime)["text"].strip()
+        text = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, mime=mime).result(WAIT)["text"].strip()
     except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can type or press the answer
         log.warning("speech not heard: %s", type(e).__name__)
-        text = ""
-    if not text:
         return s.call.stuck("", typed=False)
-    listen(s, text, typed=False)
+    if not any(c.isalnum() for c in text):
+        return s.call.silent()
+    listen(s, text, typed=False, end=end)
 
 
 async def recording(request: Request):

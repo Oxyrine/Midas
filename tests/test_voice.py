@@ -1,5 +1,6 @@
 """Speaking to Midas, through the API. Sarvam's speech service is a stand-in; every other answer is a saved one."""
 import shutil
+import time
 from types import SimpleNamespace as N
 
 import pytest
@@ -57,7 +58,7 @@ def finish(page, lender_lines, say):
         if phase == "lender" and not lines:
             break
         say(lines.pop(0) if phase == "lender" else "हाँ" if phase == "readback" else "சரி")
-        seen.append({k: v for k, v in page.now.items() if k not in ("id", "log", "credits_left")}
+        seen.append({k: v for k, v in page.now.items() if k not in ("id", "log", "credits_left", "heard")}
                     | {"log": [{k: v for k, v in line.items() if k != "typed"} for line in page.now["log"]]})
     return seen
 
@@ -145,3 +146,80 @@ def test_page_offers_voice_only_when_it_can_work(ears, monkeypatch, tmp_path):
                           (Sarvam(tmp_path, "replay", 5, sdk), "off"), (Sarvam(tmp_path, "live", 0, sdk), "off")):
         monkeypatch.setattr(main, "sarvam", client)
         assert Page(ears.http).now["voice"] == voice
+
+
+def same_plan(page, before):
+    return {k: v for k, v in page.now.items() if k not in ("step", "credits_left")} == {k: v for k, v in before.items() if k not in ("step", "credits_left")}
+
+
+def test_not_what_they_said(ears):
+    """The words just heard are on the page, and taking them back leaves everything as it was."""
+    page = Page(ears.http, "judge")
+    before = page.now
+    assert before["heard"] is None
+    speak(page, clip("Yes, but the fee is ₹1,999."))
+    assert page.now["heard"] == {"who": "C", "text": "Yes, but the fee is ₹1,999."}
+    first = page.now
+    speak(page, clip("हाँ"))
+    assert page.now["heard"] == {"who": "C", "text": "हाँ"} and page.now["phase"] == "accept"
+    page.send("/undo")
+    assert same_plan(page, first)
+    page.send("/undo")
+    assert same_plan(page, before)
+
+
+def test_not_what_meena_said(ears):
+    page = Page(ears.http)
+    speak(page, clip("சரி"))
+    assert page.now["heard"] == {"who": "meena", "text": "சரி"} and page.now["phase"] == "lender"
+    assert page.now["log"][0]["typed"] is False
+    page.send("/answer", answer="no")
+    assert page.now["heard"] is None  # pressed, so there is nothing to have misheard
+
+
+def test_typed_words_are_not_shown_as_heard(ears):
+    page = Page(ears.http, "judge")
+    page.send("/text", text="Yes, but the fee is ₹1,999.")
+    assert page.now["heard"] is None
+
+
+@pytest.mark.parametrize("silence", ["", " ", " . ", "…"])
+def test_silence_asks_once_more_then_offers_typing(ears, silence):
+    page = Page(ears.http, "judge")
+    plan, say = page.now["plan"], page.now["say"]
+    speak(page, clip(silence))
+    assert (page.now["fallback"], page.now["heard"], page.now["say"]) == ("again", None, say)  # the question is asked again
+    speak(page, clip(silence + " "))
+    assert page.now["fallback"] == "type" and page.now["plan"] == plan and page.now["phase"] == "lender"
+    speak(page, clip("hello?"))
+    assert page.now["fallback"] == "buttons"  # words this time, but not an answer
+    speak(page, clip(silence + "  "))
+    assert page.now["fallback"] == "again"
+
+
+def test_silence_from_meena(ears):
+    page = Page(ears.http, "judge")
+    page.send("/answer", answer="yes", amount=499)
+    page.send("/text", text="Haan")
+    assert page.now["phase"] == "accept"
+    for n, fallback in enumerate(("again", "buttons", "buttons")):  # there is no text box here
+        speak(page, clip(" " * n))
+        assert page.now["fallback"] == fallback and page.now["phase"] == "accept"
+
+
+@pytest.mark.parametrize("slow", ["ears", "mind"])
+def test_a_long_wait_opens_the_buttons(ears, monkeypatch, slow):
+    monkeypatch.setattr(main, "WAIT", 0.3)
+    page = Page(ears.http, "judge")
+    plan, line = page.now["plan"], "Yes, but the fee is ₹1,999."
+    if slow == "mind":
+        monkeypatch.setattr(main, "understand", lambda *_: time.sleep(1.5))
+    else:
+        monkeypatch.setattr(main.sarvam, "hear", lambda *_, **__: time.sleep(1.5))
+    began = time.perf_counter()
+    speak(page, clip(line))
+    assert time.perf_counter() - began < 1.2
+    assert page.now["fallback"] == "buttons" and page.now["plan"] == plan and page.now["phase"] == "lender"
+    assert page.now["heard"] == ({"who": "C", "text": line} if slow == "mind" else None)
+    page.send("/answer", answer="yes", amount=499)
+    assert page.now["phase"] == "readback"

@@ -281,7 +281,7 @@ def test_random_moves_on_random_families(seed):
         call.household(household(rng.choice(["random", "stretched"]), rng), rng.randrange(0, 60_000, 500))
         for _ in range(25):
             before, known, said = call.view(), dict(call.rescue.loans), dict(call.rescue.said)
-            move = rng.choice(["talk", "talk", "yes", "yes", "undo", "stuck", "written"])
+            move = rng.choice(["talk", "talk", "yes", "yes", "undo", "stuck", "silent", "written"])
             try:
                 if move == "talk":
                     topics = rng.sample(["joins", "takes", "frees", "payoff", "release_fee", "join_fee", "release_days", "other"], 2)
@@ -297,6 +297,8 @@ def test_random_moves_on_random_families(seed):
                     call.undo()
                 elif move == "stuck":
                     call.stuck("?", typed=False)
+                elif move == "silent":
+                    call.silent()
                 else:
                     call.confirm_written(call.now[1], call.now[2])
             except NotNow:
@@ -305,7 +307,7 @@ def test_random_moves_on_random_families(seed):
             v = call.view()
             json.dumps(v)
             assert v["step"] == before["step"] + 1
-            if move in ("talk", "stuck", "written"):
+            if move in ("talk", "stuck", "silent", "written"):
                 assert call.rescue.loans == known  # no amount moves without Meena
                 assert all(call.rescue.said[k] == "no" for k, a in said.items() if a == "no")
             assert not any("{" in line["text"] for line in v["say"])

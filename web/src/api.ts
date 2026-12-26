@@ -42,10 +42,13 @@ export type View = {
   id: string;
   phase: "start" | "lender" | "readback" | "accept" | "pause" | "done";
   step: number;
-  fallback: "type" | "buttons" | null;
+  /** again: nothing was heard, so say it once more. */
+  fallback: "again" | "type" | "buttons" | null;
   can_undo: boolean;
   speaking_to: string;
   asking: Topic | null;
+  /** The spoken words the last move came from. Undo takes back exactly that move. */
+  heard: { who: string; text: string } | null;
   opening: { one_by_one: number; together: number };
   cash: number;
   loans: Record<string, Loan>;
@@ -98,22 +101,27 @@ export class Refused extends Error {
   }
 }
 
+const SPOKEN = 8_000; // milliseconds. Someone is waiting for an answer, and the buttons are quicker than a slow network
+
 async function request(method: string, url: string, body?: object): Promise<View> {
   const clip = body instanceof Blob;
+  const soon = clip ? AbortSignal.timeout(SPOKEN) : undefined; // both tries share it
   const go = () =>
     fetch(url, {
       method,
       headers: body ? { "Content-Type": clip ? body.type : "application/json" } : undefined,
       body: clip ? body : body && JSON.stringify(body),
-      signal: AbortSignal.timeout(40_000),
+      signal: soon ?? AbortSignal.timeout(40_000),
     });
   // One more try is harmless: the server answers a repeated turn_id with the result it already has.
   const r = await go().catch(go).catch(() => {
+    if (soon?.aborted) throw new Refused("That took too long. Press the answer below, or say it again.");
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
   const problem = await r.json().catch(() => ({}));
-  if (clip && [400, 413, 415].includes(r.status)) throw new Refused("Midas couldn't use that recording. Try again, or type the answer.");
+  if (clip && r.status === 400) throw new Refused("That recording was almost empty. Check that your microphone isn't muted, or press the answer below.");
+  if (clip && [413, 415].includes(r.status)) throw new Refused("Midas couldn't use that recording. Press the answer below, or type it.");
   if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
   if (r.status === 409) throw new Refused("The call had already moved on, so that click changed nothing.", false, problem.page);
   if (r.status === 429) throw new Refused("Too many calls have started from your network in the last hour. Try again later.");
