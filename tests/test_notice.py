@@ -1,6 +1,9 @@
 """Tests for reading lender notices (Ticket 10)."""
+import asyncio
+import threading
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
 from test_api import Page
 
@@ -159,3 +162,24 @@ def test_upload_notice_failure_returns_503_without_key_leak(monkeypatch, caplog)
     assert r.status_code == 503 and "987654321" not in caplog.text and "987654321" not in r.text
     assert http.get(page.url).json() == before | {"notices_left": 1}
 
+
+def test_a_slow_notice_does_not_hold_up_other_visitors(monkeypatch):
+    others_served = threading.Event()
+
+    def slow(*_):
+        assert others_served.wait(5), "the server did nothing else while it read the notice"
+        return {}
+
+    monkeypatch.setattr(main, "from_notice", slow)
+    monkeypatch.setattr(main, "sessions", store.Store())
+
+    async def visit():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://midas") as http:
+            sid = (await http.post("/api/sessions", json={})).json()["id"]
+            upload = asyncio.create_task(http.post(f"/api/sessions/{sid}/notice?made_up=true", content=PNG, headers={"Content-Type": "image/png"}))
+            await asyncio.sleep(0.1)
+            await http.get("/api/health")
+            others_served.set()
+            return (await upload).status_code
+
+    assert asyncio.run(visit()) == 200

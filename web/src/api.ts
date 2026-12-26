@@ -151,7 +151,7 @@ export async function fetchLetter(view: View, loan: string, language = "ta-IN"):
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
-  if (r.status === 404) throw new Refused("No letter is needed for that lender.");
+  if (r.status === 404) throw new Refused("This call ended because the demo restarted. Press Start over to begin again.");
   if (r.status === 409) throw new Refused("Finish the calls before drafting letters.");
   throw new Refused("Could not load that letter. Try again.");
 }

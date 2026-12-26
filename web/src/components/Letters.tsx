@@ -51,6 +51,8 @@ export default function Letters({ view, items, busy, send }: { view: View; items
     };
   }, [view.id, view.step, current.loan, language]);
 
+  const old = draft?.loan !== current.loan; // the last lender's letter stays on screen until the new one arrives
+
   async function copyLetter() {
     if (!draft) return;
     const text = draft.translated ? `${draft.translated}\n\n${draft.english}` : draft.english;
@@ -132,7 +134,7 @@ export default function Letters({ view, items, busy, send }: { view: View; items
             </div>
           </div>
           <div className="row">
-            <button type="button" className="icon-btn" onClick={copyLetter}>
+            <button type="button" className="icon-btn" disabled={old} onClick={copyLetter}>
               {copied ? <CheckIcon /> : <CopyIcon />}
               <span>{copied ? "Copied" : "Copy letter"}</span>
             </button>
@@ -140,7 +142,7 @@ export default function Letters({ view, items, busy, send }: { view: View; items
               <button
                 type="button"
                 className="main"
-                disabled={busy}
+                disabled={busy || old}
                 onClick={() => void send("/written", { loan: current.loan, what: current.next_topic })}
               >
                 Confirmed in writing (simulated)

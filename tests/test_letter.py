@@ -134,6 +134,17 @@ def test_cash_in_a_combining_letter_is_for_the_combined_loan():
     assert "₹1,50,000" not in draft["english"] + draft["translated"]  # ₹900 does not fix the loan as it is now
 
 
+def test_a_combined_loan_past_a_band_quotes_the_lower_limit():
+    """Over Rs 2.5 lakh the usual limit falls to 80%, and the plan already uses that."""
+    loans = {"A": loan(200_000, {"necklace": (342_000, False)}), "B": loan(90_000, {"bangle": (102_000, False)})}
+    r = Rescue(loans, 50_000)
+    r.hear("A", [fact("joins", "yes"), fact("join_fee", amount=500), fact("intake_days", amount=2)])
+    r.hear("B", [fact("joins", "no")])
+    assert (r.best_plan()["join"]["to"], r.best_plan()["join"]["new_loan"]) == ("A", 290_000)
+    english = draft_letter(None, r, "A")["english"]
+    assert "80%" in english and "85%" not in english
+
+
 def test_corrupted_or_missing_translation_falls_back_to_english(tmp_path):
     r = Rescue(demo(), 25_000)
     r.hear("A", [fact("joins", "no"), fact("takes", "yes_if")])

@@ -7,7 +7,7 @@ A letter falls back to English only if a translation is missing, drops or change
 import re
 from collections import Counter
 
-from engine.planner import needs
+from engine.planner import band, needs
 from engine.session import family_cover
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.wording import rupees
@@ -199,13 +199,15 @@ def _values_for(key: str, rescue, loan: str, topics: list[str], *, english: bool
     p = rescue.best_plan()
     info = rescue.loans[loan]
     joined = p.get("join")
+    whole = joined if joined and joined["to"] == loan else None
+    limit = f"{min(info['limit'], band(whole['new_loan'])) if whole else info['limit']}%"  # a bigger loan can have a lower limit
     if key == "head":
         return [loan, "[Loan number]"]
     if key == "sign":
         return ["[Borrower name]"]
     if key == "combine":
         fee = rupees(joined["fee"]) if (loan, "join_fee") in rescue.known else "[combining fee]"
-        return [rupees(joined["new_loan"]), f"{info['limit']}%", fee, str(info["intake_days"])]
+        return [rupees(joined["new_loan"]), limit, fee, str(info["intake_days"])]
     if key == "closing":
         return [rupees(info["payoff"]), str(info["release_days"])]
     if key == "part_release":
@@ -214,12 +216,11 @@ def _values_for(key: str, rescue, loan: str, topics: list[str], *, english: bool
         days = str(info["release_days"]) if (loan, "release_days") in rescue.known else "[working days]"
         return [_join_names(moved_out, english=english), rupees(info["owed"]), fee, days]
     if key == "amount_due":
-        owed = joined["new_loan"] if joined and "written refinance offer" in topics else info["owed"]
-        return [rupees(p["pay"][loan]), rupees(owed), f"{info['limit']}%"]
+        return [rupees(p["pay"][loan]), rupees(whole["new_loan"] if whole else info["owed"]), limit]
     if key == "take_jewel":
         moved_in = [n for n, _, to in p["moves"] if to == loan]
         names = moved_in or [t[7:] for t in topics if t.startswith("accept ")]
-        return [_join_names(names, english=english), rupees(info["owed"]), str(info["intake_days"]), f"{info['limit']}%"]
+        return [_join_names(names, english=english), rupees(info["owed"]), str(info["intake_days"]), limit]
     if key == "more_time":
         short = max(0, -family_cover({loan: info}))
         return [rupees(info["owed"]), rupees(short), str(info["deadline"])]

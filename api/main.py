@@ -286,14 +286,19 @@ def sample_notice(sid: str):
         raise HTTPException(503, "Midas could not read the sample notice. Type the figures instead.") from None
 
 
+async def whole_body(request: Request):
+    return await request.body()
+
+
 @app.post("/api/sessions/{sid}/notice")
-async def upload_notice(sid: str, request: Request, made_up: Annotated[bool, Query()] = False):
-    """Read one uploaded made-up notice image. Changes nothing until the visitor submits the form."""
+def upload_notice(sid: str, request: Request, data: Annotated[bytes, Depends(whole_body)], made_up: Annotated[bool, Query()] = False):
+    """Read one uploaded made-up notice image. Changes nothing until the visitor submits the form.
+
+    Not async: Document AI can take a minute, and everyone else would wait for it."""
     s = find(sid)
     if not made_up:
         raise HTTPException(400, "confirm first that this is a made-up notice")
     mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    data = await request.body()
     try:
         check_image(data, mime)
     except BadImage as e:
