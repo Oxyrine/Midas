@@ -1,18 +1,28 @@
 {
   "demo": [
-    {"language": "hi-IN", "say": "Nahi, doosre lenders ke loans hum nahi lete.", "facts": [
+    {"language": "hi-IN", "say": "Nahi, doosre lenders ke loans hum nahi lete.",
+     "meaning": "No, we don't take over other lenders' loans.",
+     "facts": [
       {"topic": "joins", "answer": "no", "amount": null, "quote": "doosre lenders ke loans hum nahi lete"}]},
-    {"language": "hi-IN", "say": "Haan, checking ke baad le sakte hain.", "facts": [
+    {"language": "hi-IN", "say": "Haan, checking ke baad le sakte hain.",
+     "meaning": "Yes, we can take it after checking.",
+     "facts": [
       {"topic": "takes", "answer": "yes_if", "amount": null, "quote": "checking ke baad le sakte hain"}]},
-    {"language": "hi-IN", "say": "Doosre loans hum nahi lete. Normally loan close karna padta hai, twenty thousand four hundred. Gold do din mein milega. Part-release ke liye manager se poochna hoga.", "facts": [
+    {"language": "hi-IN", "say": "Doosre loans hum nahi lete. Normally loan close karna padta hai, twenty thousand four hundred. Gold do din mein milega. Part-release ke liye manager se poochna hoga.",
+     "meaning": "We don't take over other loans. Normally the loan has to be closed, for ₹20,400. The gold comes back in two days. For part-release I must ask the manager.",
+     "facts": [
       {"topic": "joins", "answer": "no", "amount": null, "quote": "Doosre loans hum nahi lete"},
       {"topic": "frees", "answer": "needs_approval", "amount": null, "quote": "Part-release ke liye manager se poochna hoga"},
       {"topic": "payoff", "answer": "info", "amount": 20400, "quote": "twenty thousand four hundred"},
       {"topic": "release_days", "answer": "info", "amount": 2, "quote": "Gold do din mein milega"}]},
-    {"language": "hi-IN", "say": "Nahi, na extra gold lete hain, na doosre loans.", "facts": [
+    {"language": "hi-IN", "say": "Nahi, na extra gold lete hain, na doosre loans.",
+     "meaning": "No, we take neither extra gold nor other loans.",
+     "facts": [
       {"topic": "takes", "answer": "no", "amount": null, "quote": "na extra gold lete hain"},
       {"topic": "joins", "answer": "no", "amount": null, "quote": "na doosre loans"}]},
-    {"language": "hi-IN", "say": "Haan, is scheme mein ho sakta hai. Fee four ninety-nine rupees.", "facts": [
+    {"language": "hi-IN", "say": "Haan, is scheme mein ho sakta hai. Fee four ninety-nine rupees.",
+     "meaning": "Yes, it can be done in this scheme. The fee is ₹499.",
+     "facts": [
       {"topic": "frees", "answer": "yes", "amount": null, "quote": "is scheme mein ho sakta hai"},
       {"topic": "release_fee", "answer": "info", "amount": 499, "quote": "Fee four ninety-nine rupees"}]}
   ],

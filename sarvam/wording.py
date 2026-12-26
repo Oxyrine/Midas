@@ -73,6 +73,13 @@ def rupees(n):
     return ("−" if n < 0 else "") + "₹" + (head + "," if head else "") + tail
 
 
+def spoken(text, language):
+    """The same line, written so that Bulbul reads it aloud properly. Checked against real speech in docs/first-calls.md."""
+    word = {"ta-IN": "ரூபாய்"}.get(language, "rupees")  # it ends "₹20,400" in the English word, even in Tamil
+    text = re.sub(r"₹(\d+(?:,\d+)*)", rf"\1 {word}", text)
+    return re.sub(r"\bHaan\b", "हाँ", text) if language == "hi-IN" else text  # in Roman letters it is spelled out, H-A-N
+
+
 def amount_words(n):
     """English number words, the way Hindi and Tamil speakers say amounts: lakh, thousand, hundred."""
     if n < 21 or (n < 100 and n % 10 == 0):

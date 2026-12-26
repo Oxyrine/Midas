@@ -2,15 +2,16 @@ import { useEffect, useRef } from "react";
 import type { Send } from "../App";
 import type { Line, View } from "../api";
 import type { Mic } from "../useRecorder";
+import type { Speaker } from "../useSpeaker";
 import { langOf } from "../words";
 import Dock from "./Dock";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; playLender: () => void };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
 
 const person = (who: string) => (who === "meena" ? "Meena" : `Lender ${who}`);
 const speaker = (line: Line) => (line.who === "midas" ? `Midas to ${line.to === "meena" ? "Meena" : `lender ${line.to}`}` : person(line.who));
 
-export default function CallPane({ view, judge, busy, send, mic, playLender }: Props) {
+export default function CallPane({ view, judge, busy, send, mic, play, playLender }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const forMeena = view.speaking_to === "meena";
 
@@ -40,6 +41,7 @@ export default function CallPane({ view, judge, busy, send, mic, playLender }: P
         busy={busy}
         send={send}
         mic={mic}
+        play={play}
         playLender={playLender}
         forMeena={forMeena}
       />

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api import store
-from api.call import NotNow
+from api.call import LINES, NotNow
 from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
@@ -21,13 +21,14 @@ from sarvam.client import Sarvam
 from sarvam.intake import BadImage, check_image, from_notice
 from sarvam.letter import draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
-from sarvam.wording import rupees
+from sarvam.wording import rupees, spoken
 
 log = logging.getLogger("midas")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 sarvam, sessions = Sarvam(), Store()
 
-VOICES = {"hi-IN": "shubh_enhi_banking", "ta-IN": "gokul_ta_narration"}  # first choices; Aakash still has to pick by ear
+# The voice belongs to the speaker, not the language. First choices: Aakash still has to pick by ear.
+TO_LENDER, TO_MEENA, EXAMPLE = "shubh_enhi_banking", "gokul_ta_narration", "aparna_hi_customer"
 SAMPLE_NOTICE = Path(__file__).parent.parent / "data/sample_notice.png"
 MAX_BODY = 2_200_000
 CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  # what each kind of recording begins with
@@ -42,7 +43,9 @@ HEADERS = {
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff"}
 
-spoken, spoken_lock = OrderedDict(), threading.Lock()  # hash -> (text, language, lock): the only sentences /audio will say
+sounds, sounds_lock = OrderedDict(), threading.Lock()  # hash -> (text, language, voice, lock): with EXAMPLES, all /audio will say
+EXAMPLES = {f"{group}-{i}": (spoken(x["say"], x["language"]), x["language"], EXAMPLE, threading.Lock())  # "demo-0": Dock.tsx uses these names
+            for group, lines in LINES.items() for i, x in enumerate(lines)}
 
 
 @app.middleware("http")
@@ -62,15 +65,16 @@ async def guard(request: Request, call_next):
 
 # ---- the page state ---------------------------------------------------------
 def audio_url(s, line):
-    key = hashlib.sha256(f"{line['language']}|{line['text']}".encode()).hexdigest()[:24]
+    voice, text = TO_MEENA if line["to"] == "meena" else TO_LENDER, spoken(line["text"], line["language"])
+    key = hashlib.sha256(f"{voice}|{text}".encode()).hexdigest()[:24]
     if key not in s.sounds and len(s.sounds) >= SOUNDS:
         return None
     s.sounds.add(key)
-    with spoken_lock:
-        spoken.setdefault(key, (line["text"], line["language"], threading.Lock()))
-        spoken.move_to_end(key)
-        if len(spoken) > 5_000:
-            spoken.popitem(last=False)
+    with sounds_lock:
+        sounds.setdefault(key, (text, line["language"], voice, threading.Lock()))
+        sounds.move_to_end(key)
+        if len(sounds) > 5_000:
+            sounds.popitem(last=False)
     return f"/audio/{key}.mp3"
 
 
@@ -301,12 +305,12 @@ async def upload_notice(sid: str, request: Request, made_up: Annotated[bool, Que
 @app.get("/audio/{key}.mp3")
 def audio(key: str):
     """Speech is made when the browser first asks for it, so the plan never waits for a voice."""
-    if (known := spoken.get(key)) is None:
+    if (known := EXAMPLES.get(key) or sounds.get(key)) is None:
         raise HTTPException(404, "Midas has not said this")
-    line, language, lock = known
+    line, language, voice, lock = known
     try:
         with lock:  # the same sentence is bought once
-            sound = sarvam.say(line, language, VOICES[language])
+            sound = sarvam.say(line, language, voice)
     except Exception as e:  # noqa: BLE001 - the page shows the words and carries on
         log.warning("no sound: %s", type(e).__name__)
         raise HTTPException(503, "no sound; read the text") from None

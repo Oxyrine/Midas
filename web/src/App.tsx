@@ -5,6 +5,7 @@ import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
 import PlanPane from "./components/PlanPane";
 import { useRecorder } from "./useRecorder";
+import { useSpeaker } from "./useSpeaker";
 
 export type Send = (path: string, body?: object, method?: string) => Promise<boolean>;
 
@@ -26,15 +27,22 @@ export default function App() {
   const [note, setNote] = useState("");
   const [ended, setEnded] = useState(false);
   const working = useRef(false);
+  const speaker = useSpeaker();
+  const play = useRef(speaker.play);
+  play.current = speaker.play; // the visitor may mute while a request is on its way
 
-  /** One request at a time. Whatever comes back is the whole page. */
-  async function run(get: () => Promise<View>) {
+  /** One request at a time. Whatever comes back is the whole page, and Midas says its new lines aloud. */
+  async function run(get: () => Promise<View>, aloud = true) {
     if (working.current) return false;
     working.current = true;
+    speaker.stop(); // the visitor has moved on
     setBusy(true);
     setNote("");
     try {
-      setView(await get());
+      const now = await get();
+      // after the calls end, only the letters change, so what Meena heard is not said again
+      if (aloud && !(view?.phase === "done" && now.phase === "done")) play.current(now.say.map((line) => line.audio));
+      setView(now);
       return true;
     } catch (e) {
       const problem = e instanceof Refused ? e : new Refused("Something went wrong on this page. Reload it to carry on.");
@@ -59,12 +67,19 @@ export default function App() {
 
   useEffect(() => {
     const old = saved();
-    if (old) void run(() => readCall(old.id));
+    if (old) void run(() => readCall(old.id), false);
     else void begin("meena");
   }, []);
 
   const send: Send = (path, body, method) => run(() => change(view!, path, body, method));
-  const mic = useRecorder((clip) => void run(() => speak(view!, clip)));
+  const recorder = useRecorder((clip) => void run(() => speak(view!, clip)));
+  const mic = {
+    ...recorder,
+    start: () => {
+      speaker.stop(); // or Midas would hear itself
+      recorder.start();
+    },
+  };
 
   if (ended)
     return (
@@ -104,17 +119,20 @@ export default function App() {
       <header className="top">
         <strong>Midas</strong>
         <span className="simulated">Simulated lenders. Made-up family.</span>
-        {!opening && (
-          <div className="tools">
-            {(mic.state === "on" || mic.state === "recording") && <button onClick={mic.turnOff}>Turn off the microphone</button>}
-            <button disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
-              Undo
-            </button>
-            <button disabled={busy} onClick={() => begin("meena")}>
-              Start over
-            </button>
-          </div>
-        )}
+        <div className="tools">
+          <button onClick={speaker.toggle}>{speaker.muted ? "Unmute" : "Mute"}</button>
+          {!opening && (
+            <>
+              {(mic.state === "on" || mic.state === "recording") && <button onClick={mic.turnOff}>Turn off the microphone</button>}
+              <button disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+                Undo
+              </button>
+              <button disabled={busy} onClick={() => begin("meena")}>
+                Start over
+              </button>
+            </>
+          )}
+        </div>
       </header>
       {note && (
         <p className="note" role="alert">
@@ -125,7 +143,7 @@ export default function App() {
         <Opening view={view} busy={busy} send={send} playLender={() => begin("judge")} />
       ) : (
         <main id="main" className="desk">
-          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} playLender={() => begin("judge")} />
+          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
           <LoanBoard view={view} />
           <PlanPane view={view} busy={busy} send={send} />
         </main>

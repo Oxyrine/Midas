@@ -3,13 +3,14 @@ import lines from "../../../data/lines.json";
 import type { Send } from "../App";
 import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
+import type { Speaker } from "../useSpeaker";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
 import Talk from "./Talk";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; playLender: () => void; forMeena: boolean };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; forMeena: boolean };
 
 /** Everything a person can do right now. White when a lender is speaking, indigo when Meena decides. */
-export default function Dock({ view, judge, busy, send, mic, playLender, forMeena }: Props) {
+export default function Dock({ view, judge, busy, send, mic, play, playLender, forMeena }: Props) {
   const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
   const dock = useRef<HTMLDivElement>(null);
@@ -19,7 +20,7 @@ export default function Dock({ view, judge, busy, send, mic, playLender, forMeen
   }, []);
   const inner = {
     start: null,
-    lender: <LenderTurn {...{ view, judge, busy, send, say }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
+    lender: <LenderTurn {...{ view, judge, busy, send, say, play }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
     readback: <ReadBack {...{ view, busy, say }} talk={talk("say yes or no")} />,
     accept: <AmountCards {...{ view, busy, send }} talk={talk("say yes for Meena")} />,
     pause: <MeenaPause {...{ view, busy, send, say }} talk={talk("answer for Meena")} />,
@@ -57,19 +58,26 @@ function Typed({ label, busy, say, children }: { label: string; busy: boolean; s
   );
 }
 
+type Example = { say: string; language: string; meaning?: string; sound: string };
+const voiced = (group: "demo" | "judge"): Example[] => lines[group].map((x, i) => ({ ...x, sound: `/audio/${group}-${i}.mp3` }));
+const DEMO = voiced("demo");
+const JUDGE = voiced("judge");
+
 /** Lines to click, only for the family they were written for. */
 function examples(view: View) {
   const { loans, opening, cash } = view;
   if (opening.one_by_one !== 31_500 || opening.together !== -500 || cash !== 25_000 || loans.C?.owed !== 20_000) return [];
   const again = view.next.action === "follow_up";
-  if (view.speaking_to === "C" && view.asking === "frees") return again ? [lines.demo[4]!, ...lines.judge] : [lines.demo[2]!];
-  if (view.speaking_to === "A" && view.asking === "joins") return [lines.demo[0]!];
-  if (view.speaking_to === "A" && view.asking === "takes") return [lines.demo[1]!];
-  if (view.speaking_to === "B" && view.asking === "takes") return [lines.demo[3]!];
+  if (view.speaking_to === "C" && view.asking === "frees") return again ? [DEMO[4]!, ...JUDGE] : [DEMO[2]!];
+  if (view.speaking_to === "A" && view.asking === "joins") return [DEMO[0]!];
+  if (view.speaking_to === "A" && view.asking === "takes") return [DEMO[1]!];
+  if (view.speaking_to === "B" && view.asking === "takes") return [DEMO[3]!];
   return [];
 }
 
-function LenderTurn({ view, judge, busy, send, say, talk }: { view: View; judge: boolean; busy: boolean; send: Send; say: Say; talk: ReactNode }) {
+type Turn = { view: View; judge: boolean; busy: boolean; send: Send; say: Say; play: Speaker["play"]; talk: ReactNode };
+
+function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
   const id = view.speaking_to;
   const lost = view.fallback === "buttons";
   const end = view.log.at(-1);
@@ -90,8 +98,15 @@ function LenderTurn({ view, judge, busy, send, say, talk }: { view: View; judge:
         <ul className="examples" aria-label="Example answers">
           {ready.map((x) => (
             <li key={x.say}>
-              <button disabled={busy} lang={langOf({ text: x.say, language: x.language })} onClick={() => say(x.say)}>
-                {x.say}
+              <button
+                disabled={busy}
+                onClick={() => {
+                  void say(x.say); // this silences Midas first
+                  play([x.sound]);
+                }}
+              >
+                <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
+                {x.meaning && <span className="meaning">{x.meaning}</span>}
               </button>
             </li>
           ))}

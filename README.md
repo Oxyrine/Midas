@@ -5,7 +5,7 @@ keep the family's gold after every answer. The AI hears and speaks; plain Python
 
 **Lenders are simulated and the family is made up. This is a demo, not financial advice.**
 
-**Try it: https://midas-gold.onrender.com** (type or click for now; the first visit can take a minute while the free server wakes)
+**Try it: https://midas-gold.onrender.com** (turn your sound on; the first visit can take a minute while the free server wakes)
 
 Being built for the Sarvam Year-End Hackathon, 25 to 29 December 2026.
 

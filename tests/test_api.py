@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from api import main, store
 from sarvam.client import Sarvam
+from sarvam.wording import spoken
 
 LINES = json.loads(Path("data/lines.json").read_text(encoding="utf-8"))
 MEENA_FORM = {"cash": 25_000, "loans": [
@@ -209,20 +210,49 @@ def test_household_rejects(http, change):
     Page(http).send("/household", "PUT", ok=422, **broken(change))
 
 
-def test_audio_only_for_registered_sentences(http, monkeypatch):
+@pytest.fixture
+def said(http, monkeypatch):
+    """What Bulbul was asked to say, and in whose voice."""
     said = []
 
     class Voice(Sarvam):
         def say(self, text, language, speaker, pace=1.0):
-            said.append((text, language))
+            said.append((text, language, speaker))
             return b"mp3"
     monkeypatch.setattr(main, "sarvam", Voice(mode="replay"))
+    return said
+
+
+def test_audio_only_for_registered_sentences(http, said):
     page = Page(http)
     page.send("/go")
     line = page.now["say"][1]
     r = http.get(line["audio"])
-    assert r.content == b"mp3" and r.headers["content-type"] == "audio/mpeg" and said == [(line["text"], "hi-IN")]
+    assert r.content == b"mp3" and r.headers["content-type"] == "audio/mpeg" and said == [(line["text"], "hi-IN", main.TO_LENDER)]
     assert http.get("/audio/" + "0" * 24 + ".mp3").status_code == 404 and len(said) == 1
+
+
+def test_each_speaker_has_a_voice(http, said):
+    """Midas to a lender, Midas to Meena, and the example lender. Tamil amounts are shown in figures and spoken in Tamil."""
+    page = Page(http, "judge")
+    http.get(page.now["say"][0]["audio"])
+    page.send("/text", text=LINES["demo"][4]["say"])
+    play(page, [])
+    line = page.now["say"][0]
+    http.get(line["audio"])
+    assert "₹9,499" in line["text"]
+    assert [(language, voice) for _, language, voice in said] == [("hi-IN", main.TO_LENDER), ("ta-IN", main.TO_MEENA)]
+    assert "9,499 ரூபாய்" in said[1][0] and "₹" not in said[1][0]
+    assert len({main.TO_LENDER, main.TO_MEENA, main.EXAMPLE}) == 3
+
+
+def test_every_example_answer_can_be_heard(http, said):
+    for group, lines in LINES.items():
+        for i, line in enumerate(lines):
+            assert http.get(f"/audio/{group}-{i}.mp3").content == b"mp3"
+            assert said[-1] == (spoken(line["say"], line["language"]), line["language"], main.EXAMPLE)
+            assert bool(line.get("meaning")) == (line["language"] != "en-IN"), line["say"]
+    assert http.get("/audio/demo-9.mp3").status_code == 404 and len(said) == 8
 
 
 def test_one_session_cannot_buy_endless_speech(http):
