@@ -7,7 +7,7 @@ from collections import OrderedDict, deque
 from api.call import Call
 
 QUIET = 60 * 60
-PER_HOUR = 30     # new sessions from one address; a judging team may share one
+PER_HOUR = 100    # new sessions from one address; a judging team may share one
 MOST = 1_000      # sessions held at once; the longest unused one goes first
 AI_TURNS = 25     # replies sent to Sarvam in one session. After that people press buttons
 CLIPS = 60        # recordings heard in one session. A spoken "haan" is not an AI turn, but it still costs money
