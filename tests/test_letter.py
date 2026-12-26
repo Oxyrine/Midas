@@ -293,3 +293,31 @@ def test_two_jewels_use_comma_outside_english_and_made_up_family(tmp_path):
             assert token in draft["english"]
             assert token in draft["translated"]
 
+
+def test_saved_hindi_letters_replay():
+    client = Sarvam(mode="replay")
+    langs = available_languages(client)
+    assert langs[0] == {"code": "ta-IN", "name": "Tamil"}
+    assert langs[1] == {"code": "hi-IN", "name": "Hindi"}
+
+    for rescue, loan_id, expected in _all_five_plan_cases():
+        draft = draft_letter(client, rescue, loan_id, "hi-IN")
+        assert not draft["english_only"] and draft["lang"] == "hi" and draft["translated"]
+        assert re.search(r"[\u0900-\u097F]", draft["translated"])
+        assert not BANNED.search(draft["english"])
+        for token in expected:
+            assert token in draft["english"], (loan_id, token, draft["english"])
+            assert token in draft["translated"], (loan_id, token, draft["translated"])
+
+    r_short = Rescue(demo(), 25_000)
+    r_short.hear("A", [fact("joins", "no"), fact("takes", "yes_if"), fact("intake_days", amount=2)])
+    r_short.hear("B", [fact("takes", "no"), fact("joins", "no")])
+    r_short.hear("C", [fact("joins", "no"), fact("frees", "no"), fact("payoff", amount=20_400), fact("release_days", amount=2)])
+    draft = draft_letter(client, r_short, "B", "hi-IN")
+    assert draft["kind"] == "more_time" and not draft["english_only"] and draft["lang"] == "hi"
+    assert re.search(r"[\u0900-\u097F]", draft["translated"])
+    assert not BANNED.search(draft["english"])
+    for token in ("₹60,000", "₹9,000", "14", "[Loan number]", "[Borrower name]"):
+        assert token in draft["english"]
+        assert token in draft["translated"]
+
