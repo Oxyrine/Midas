@@ -294,6 +294,7 @@ function ReadBack({ view, busy, say, talk, ways }: { view: View; busy: boolean; 
 function AmountCards({ view, busy, send, talk }: { view: View; busy: boolean; send: Send; talk: ReactNode }) {
   return (
     <>
+      {view.say.length > 0 && <ToMeena view={view} />}
       <ul className="amounts">
         {view.waiting.map((w) => (
           <AmountCard key={w.id} item={w} busy={busy} send={send} />

@@ -41,6 +41,25 @@ and never reach Sarvam. "Ok", "haan, poochiye" and "haan?" may only mean "I'm li
 When a yes is blocked, or Prism cannot be reached to check it, nothing is applied and Midas shows the answer buttons. Every
 amount is still read back and accepted.
 
+## Replies that are not an answer
+
+Added on 27 December 2026. Until then "Who is this?" was written down as an unclear answer, and Meena's own words were matched
+against a list of yes and no words only. Now, when the facts settle nothing, one more Prism question asks what the person is doing:
+asking who is calling, asking for a repeat, asking about the gold, asking why, asking to wait, asking for money, not knowing, or
+something else. Midas's reply is a fixed line with the family's own figures, never written by AI, and then the question comes again.
+
+| Test lines (`data/casual_lines.json`) | As wanted | Wrong yes let through |
+| --- | --- | --- |
+| 39 lines that guided the work | 38 | 0 |
+| 28 blind lines, first run | 24 | 0 |
+| The same 28 after the fixes they led to, so no longer blind | 24 | 0 |
+
+Most misses end in "Please tell me yes or no", which costs a turn and writes nothing down. The authors wrote all of these lines too.
+
+**A yes from Prism alone never settles anything.** In a live try it took "three days max" for Meena accepting a fee of ₹750. So a
+lender's yes, a read-back and Meena's accept each need plain words ("yes", "fine, use that"). Prism's yes counts only when Meena is asked
+whether to carry on with the calls. Its no counts for the read-back, for accepting and for carrying on.
+
 ## Tried and dropped
 
 | Idea | Why it was dropped |

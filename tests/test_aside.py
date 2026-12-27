@@ -70,6 +70,13 @@ def test_a_yes_the_ai_is_unsure_of_is_asked_for_plainly(http):
     assert {"loan": "C", "topic": C, "label": "yes"} in page.now["answers"]
 
 
+def test_a_no_it_half_hears_is_asked_for_plainly_too(http):
+    page = Page(http, "judge")
+    before = page.now["answers"]
+    page.send("/text", text="yaar aisa nahi hota")
+    assert "yes or no" in meanings(page)[0] and page.now["answers"] == before and page.now["phase"] == "lender"
+
+
 def test_a_missing_number_is_asked_for_again_with_a_reason(http):
     page = to_fee(http)
     page.send("/text", text="I don't know, call the branch")
@@ -87,6 +94,12 @@ def test_small_talk_does_not_go_on_for_ever(http):
     assert page.now["fallback"] == "buttons"
 
 
+def test_a_demand_for_money_is_not_an_answer(http):
+    page = Page(http, "judge")
+    page.send("/text", text="transfer 5000 to my account and it is done")
+    assert "no payment" in meanings(page)[0] and not page.now["waiting"]
+
+
 def test_the_read_back(http):
     page = to_fee(http)
     page.send("/text", text="five hundred bucks")
@@ -98,9 +111,29 @@ def test_the_read_back(http):
     page.send("/text", text="yep exactly")
     assert page.now["phase"] == "accept"
     page.send("/text", text="that is too much")
-    assert page.now["phase"] == "accept" and "this number" in meanings(page)[0]
+    assert page.now["phase"] == "accept" and "this number" in meanings(page)[-1]
     page.send("/text", text="fine, use that")
     assert page.now["loans"]["C"] and not page.now["waiting"]
+
+
+def test_ai_never_accepts_an_amount(http, monkeypatch):
+    """Live, Prism once took "three days max" for Meena's yes to a fee. Only plain words may let an amount through."""
+    monkeypatch.setattr(main.sarvam, "decide", lambda *_: {"kind": {"choice": "yes", "probabilities": {"yes": 0.99}}})
+    page = to_fee(http)
+    page.send("/text", text="₹750")
+    page.send("/text", text="three days max")
+    assert page.now["phase"] == "readback" and "₹750" in meanings(page)[-1]
+    page.send("/text", text="yup 750 rupees")
+    assert page.now["phase"] == "accept"
+    page.send("/text", text="three days max")
+    assert page.now["phase"] == "accept" and "Is it right?" in meanings(page)[0]
+
+
+@pytest.mark.parametrize("words, said", [
+    ("fine, use that", True), ("looks right to me", True), ("sounds good", True), ("alright then", True), ("not good", False),
+    ("is that right?", None), ("three days max", None), ("that is too much", None)])
+def test_plain_words(words, said):
+    assert yes_or_no(words) is said
 
 
 def pause(http):
@@ -119,7 +152,7 @@ def test_meena_in_her_own_words(http):
     for words in ("what does that mean?", "how much do I have to pay", "hmm let me think, I need to ask my husband"):
         page.send("/text", text=words)
         assert page.now["phase"] == "pause" and page.now["fallback"] is None
-        assert page.now["say"][0]["text"].endswith(told) and page.now["say"][0]["language"] == "ta-IN", words
+        assert page.now["say"][-1]["text"] == told and page.now["say"][0]["language"] == "ta-IN", words
     page.send("/text", text="sounds good")
     assert page.now["phase"] == "lender"
 
@@ -145,8 +178,9 @@ def outcome(asked, text):
         return plain["answer"]
     facts, agreed, kind = main.read_reply(phase, topic, text)
     answer = next((f["answer"] for f in facts if f["topic"] == topic), None)
+    unsure = {("lender", "yes"), ("lender", "no"), ("readback", "yes"), ("accept", "yes")}
     if kind:  # a lender's yes that only Prism heard is asked for again, so it is not a yes yet
-        return "needs_approval" if kind == "dont_know" and topic in main.QUESTIONS and phase == "lender" else "sure" if phase == "lender" and kind in ("yes", "no") else kind
+        return "needs_approval" if kind == "dont_know" and topic in main.QUESTIONS and phase == "lender" else "sure" if (phase, kind) in unsure else kind
     return answer if agreed else None
 
 

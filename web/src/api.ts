@@ -14,7 +14,7 @@ export type Loan = {
 
 export type Waiting = { id: string; loan: string; topic: Topic; amount: number | null; quote: string; doubts: string[] };
 
-export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean };
+export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean; /** Midas's reply to words that were no answer. The question comes again after it. */ aside?: boolean };
 
 export type LetterItem = {
   loan: string;

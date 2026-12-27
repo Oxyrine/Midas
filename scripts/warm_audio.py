@@ -5,6 +5,7 @@ Buy what is missing:                           SARVAM_MODE=record uv run --env-f
 A line already saved is never bought again, so after changing one line only that one is bought.
 Aakash reads every new Tamil line before it is bought.
 """
+import copy
 import re
 import sys
 
@@ -12,6 +13,7 @@ from api import main
 from api.call import LINES, Call, rehearse
 from engine.session import heard_numbers
 from sarvam.client import PRICE, NotRecorded, Sarvam
+from sarvam.understand import DOING
 from sarvam.wording import spoken
 
 LETTERS_A_SECOND = 8  # slower than anyone talks, so the cost of listening is never guessed too low
@@ -36,6 +38,27 @@ def every_line():
         for x in whole:
             voice = main.TO_MEENA if x["to"] == "meena" else main.TO_LENDER
             lines[spoken(x["text"], x["language"]), x["language"], voice] = x["meaning"]
+    replies = []
+    for n in range(len(LINES["demo"])):  # the demo family again: each question, and what Midas says when the reply is no answer
+        said = []
+        call = Listening("meena")
+        call.go()
+        rehearse(call, LINES["demo"][:n])
+        for kind in [*DOING["lender"][2], "sure"]:
+            if kind not in ("yes", "no", "dont_know"):
+                copy.deepcopy(call).aside(kind, "?", typed=True)
+        replies += said
+    said = replies
+    call = Listening("judge")
+    call.lender_says("Yes", [{"topic": "frees", "answer": "yes", "amount": None}], typed=True)
+    copy.deepcopy(call).aside("details", "?", typed=True)
+    call.aside("dont_know", "?", typed=True)  # "I need the exact number"
+    call.lender_says("499", [{"topic": "release_fee", "answer": "info", "amount": 499}], typed=True)
+    call.tries.clear()
+    call.readback(False)  # "sorry, please tell me again"
+    for x in said:
+        if x["to"] != "meena":
+            lines[spoken(x["text"], x["language"]), x["language"], main.TO_LENDER] = x["meaning"]
     for x in LINES["demo"] + LINES["judge"]:
         lines[spoken(x["say"], x["language"]), x["language"], main.EXAMPLE] = x.get("meaning", x["say"])
     return lines

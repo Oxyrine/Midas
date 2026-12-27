@@ -137,10 +137,12 @@ def read_reply(phase, topic, text):
         except NotRecorded:
             pass
     facts, agreed = understand(sarvam, topic, text) if phase in ("lender", "readback") else ([], False)
-    if agreed and answers(facts):
+    settled = agreed and answers(facts)
+    if settled and (topic, "unclear") not in [(f["topic"], f["answer"]) for f in facts]:
         return facts, True, None
     try:
-        return facts, agreed, doing(sarvam, phase, topic, text)
+        kind = doing(sarvam, phase, topic, text)
+        return facts, agreed, kind if not settled or kind == "pay" else None  # "transfer 5000 and it is done" is not a fee
     except Exception as e:  # noqa: BLE001 - Midas then does what it can with the facts alone
         log.warning("reply not sorted: %s", type(e).__name__)
         return facts, agreed, None
@@ -160,7 +162,7 @@ def listen(s, text, typed, end=None):
     call = s.call
     if call.phase == "done":
         raise NotNow("the call is over")
-    said = None if call.phase == "lender" else yes_or_no(text)
+    said = None if call.phase == "lender" else yes_or_no(text, call._reading()["amount"] if call.phase == "readback" else None)
     if said is not None and not (call.phase == "accept" and call.waiting[0]["amount"] is None and said):
         return obey(call, said, text, typed)
     if call.phase in ("lender", "readback") and (plain := plain_fact(call.topic, text)):
@@ -172,12 +174,12 @@ def listen(s, text, typed, end=None):
         except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
             log.warning("reply not understood: %s", type(e).__name__)
             agreed = kind = None
-        if kind in ("yes", "no") and call.phase != "lender":
+        if kind == "no" and call.phase != "lender" or kind == "yes" and call.phase == "pause":
             return obey(call, kind == "yes", text, typed)
         if kind == "dont_know" and call.topic in QUESTIONS:
             return call.lender_says(text, [{"topic": call.topic, "answer": "needs_approval", "amount": None, "quote": text}], typed)
-        if kind:  # a lender's yes that only Prism heard is never used: Midas asks for a plain one
-            return call.aside(("sure" if call.topic in QUESTIONS else "number") if kind in ("yes", "no") else kind, text, typed)
+        if kind:  # a yes to a question or an amount that only Prism heard is never used: Midas asks for a plain one
+            return call.aside(("sure" if call.topic in QUESTIONS or call.phase != "lender" else "number") if kind in ("yes", "no") else kind, text, typed)
         if agreed:
             return call.lender_says(text, facts, typed)
     call.stuck(text, typed)

@@ -271,12 +271,7 @@ class Call:
     def _lead(self, kind):
         """One line to a lender before the question comes again."""
         loans, topic, values = self.rescue.loans, self.topic, {}
-        if kind == "who":
-            line, lines = "hello", (ASK, ASK_ENGLISH)
-        else:
-            line, lines = kind, (ASIDE, ASIDE_ENGLISH)
-        if kind == "why" and topic in ("frees", "release_fee"):
-            line = "why_frees"
+        line = "why_frees" if kind == "why" and topic in ("frees", "release_fee") else kind
         if kind == "details":
             name = self._jewel(self.loan, topic) if topic in ("takes", "frees", "release_fee") else None
             worth = next((l["items"][name][0] for l in loans.values() if name in l["items"]), None)
@@ -284,7 +279,7 @@ class Call:
             owed = [l["owed"] for l in loans.values()] if line == "details_joins" else [loans[self.loan]["owed"]]
             values = {"jewel": jewel(name) if worth else "", "value": worth or 0, "owed": owed}
         said = [text[line].format(jewel=values.get("jewel", ""), value=money(values.get("value", 0)), owed=_list(map(money, values.get("owed", [])), word))
-                for text, money, word in zip(lines, (amount_words, rupees), ("aur", "and"), strict=True)]
+                for text, money, word in zip((ASIDE, ASIDE_ENGLISH), (amount_words, rupees), ("aur", "and"), strict=True)]
         self._speak(self.loan, said[0][0].upper() + said[0][1:], said[1])
         self.log[-1]["aside"] = True
 
@@ -295,10 +290,9 @@ class Call:
             self._tell("so_far", cash=rupees(self.rescue.best_plan()["cash"]), lender=self.now[1])
         elif kind in ("explain", "wait", "worry", "other") and (kind, self.phase) != ("explain", "accept"):
             self._tell(kind)
-        if self.phase == "pause":
-            self._add(*self.told)
-        else:
-            self._tell("right_number", lender=self.waiting[0]["loan"])
+        lender = {"lender": self.waiting[0]["loan"]} if self.waiting else {}
+        asked = self.told if self.phase == "pause" else [lines["right_number"].format(**lender) for lines in (TAMIL, ENGLISH)]
+        self._speak("meena", *asked, "ta-IN")  # a line of its own, so its sound is already there
 
     def _failed(self, topic, lead="sorry"):
         """A number was wrong or missing. Ask once more, then let someone type it."""
@@ -379,9 +373,7 @@ class Call:
 
     def _tell(self, template, **values):
         text = TAMIL[template].format(**values, jewel_obj=JEWELS[values.get("jewel", "jewel")])
-        self._add(text, ENGLISH[template].format(**values))
-
-    def _add(self, text, meaning):
+        meaning = ENGLISH[template].format(**values)
         if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
             self.log.pop()
             before = self.say.pop()

@@ -33,6 +33,7 @@ ASK_ENGLISH = {  # what each of those lines means, shown under it and never spok
     "hello": "Hello. I am Midas, an AI assistant. Meena is on the line, and I will ask some questions about her gold loan."}
 
 ASIDE = {  # to a lender whose reply was not an answer. The question comes again right after
+    "who": "Main Midas hoon, ek AI assistant. Meena ji line par hain.",
     "repeat": "Ji, main phir se poochta hoon.",
     "details": "Is loan par {owed} baaki hai.",
     "details_jewel": "{jewel} {value} ka hai, aur is loan par {owed} baaki hai.",
@@ -47,6 +48,7 @@ ASIDE = {  # to a lender whose reply was not an answer. The question comes again
     "sorry": "Maaf kijiye, phir se bataiye."}
 
 ASIDE_ENGLISH = {
+    "who": "I am Midas, an AI assistant. Meena is on the line.",
     "repeat": "Of course, I will ask again.",
     "details": "{owed} is owed on this loan.",
     "details_jewel": "The {jewel} is worth {value}, and {owed} is owed on this loan.",

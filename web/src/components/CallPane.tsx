@@ -39,7 +39,9 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const newest = view.log.length - 1;
   const asking = view.phase === "lender" || view.phase === "readback";
   const question = asking ? view.log.map((line) => line.who).lastIndexOf("midas") : newest; // still the question after a reply Midas missed
-  const folded = (i: number) => !whole && !(asking && i >= question);
+  // Midas answered something else first: show what was said to him, his reply, then the question
+  const from = view.log[question - 1]?.aside ? question - (view.log[question - 2]?.who === "midas" ? 1 : 2) : question;
+  const folded = (i: number) => !whole && !(asking && i >= from);
   const [title, hint] = role(view, judge);
   return (
     <section className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
@@ -51,7 +53,7 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         {!whole && asking && <Bust mood={moodOf(view)} />}
         <ol className={whole ? "log whole" : "log"} ref={list} tabIndex={whole ? 0 : undefined}>
           {view.log.map((line, i) => (
-            <li key={i} className={folded(i) || (i > newest - below.length && below.includes(line.text)) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === question ? " newest" : ""}`}>
+            <li key={i} className={folded(i) || (i > newest - below.length && below.includes(line.text)) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === question ? " newest" : line.aside ? " aside" : ""}`}>
               <span className="who">{speaker(line)}</span>
               <p lang={langOf(line)}>{line.text}</p>
               {line.meaning && <p className="meaning">{line.meaning}</p>}

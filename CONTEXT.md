@@ -38,6 +38,10 @@ A lender's position on one question: yes, yes if, needs approval, no or unclear.
 Needs approval or unclear. It counts as no until settled, and gets one follow-up.
 _Avoid_: Maybe, soft yes
 
+**Aside**:
+A reply that is not an answer, such as "who is this?". Midas replies in one fixed line and asks the same question again.
+_Avoid_: Unclear (that is an answer, and it is written down)
+
 **Read-back**:
 Midas repeating a rupee amount to the lender, in words and digit by digit, to check that it heard correctly.
 _Avoid_: Confirmation

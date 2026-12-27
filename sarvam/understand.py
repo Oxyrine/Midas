@@ -192,13 +192,14 @@ def doing(client, phase, topic, text):
     who, asked, kinds = DOING[phase]
     said = client.decide({"question": asked or ASKED[topic], "reply": text}, {"kind": {
         "type": "choice", "instructions": f"Midas asked {who} the question. What is {who} doing in the reply?", "criteria": kinds}})["kind"]
-    unsure = said["choice"] in ("yes", "no") and said["probabilities"][said["choice"]] < CLEAR
+    # a lender's yes or no from here is never used, only asked for again, so it need not be clear
+    unsure = phase != "lender" and said["choice"] in ("yes", "no") and said["probabilities"][said["choice"]] < CLEAR
     return None if unsure else said["choice"]
 
 
 def answers(facts):
     """Whether the facts settle anything: an answer to the question, or anything else worth keeping."""
-    return any(f["amount"] is not None if f["topic"] not in QUESTIONS else f["answer"] != "unclear" for f in facts)
+    return any(f["answer"] != "unclear" if f["topic"] in QUESTIONS else f["topic"] in NUMBERS and f["amount"] is not None for f in facts)
 
 
 def _uncovered(best, transcript):
@@ -302,18 +303,21 @@ def _set(text):
     return set(words(text))
 
 
-YES_WORDS = _set("haan han ha haa ji yes yeah yep ok okay sure right correct sahi theek thik bilkul हाँ हां हा जी सही ठीक बिल्कुल ओके यस "
+YES_WORDS = _set("haan han ha haa ji yes yeah yep yup fine good alright absolutely exactly perfect ok okay sure right correct sahi theek thik bilkul हाँ हां हा जी सही ठीक बिल्कुल ओके यस "
            "ஆமா ஆமாம் ஆம் சரி ஓகே எஸ் aama aamaa sari seri")
 NO_WORDS = _set("no not nope nahi nahin nahi na mat galat wrong नहीं नही ना न मत गलत नो இல்ல இல்லை வேண்டாம் வேணாம் தப்பு illa illai vendam venam")
-FILLER = _set("hai h that s is it go ahead please now ask her him them है हैं कीजिए पूछिए kijiye poochiye "
+FILLER = _set("hai h that s is it this use looks sounds to me then go ahead please now ask her him them है हैं कीजिए पूछिए kijiye poochiye "
               "கேளுங்க கேளுங்கள் கேட்கலாம் கேட்க கேக்கலாம் சொல்லுங்க தான் kelunga")
 SMALL = YES_WORDS | NO_WORDS | FILLER | set(UNITS) | set(TENS)
 
 
-def yes_or_no(text):
-    """True, False, or None if the words are anything but a plain yes or no. Costs nothing: no AI is asked."""
+def yes_or_no(text, amount=None):
+    """True, False, or None if the words are anything but a plain yes or no. Costs nothing: no AI is asked.
+    Saying the amount that was just read back ("yup, 750 rupees") changes nothing."""
+    if amount is not None and heard_numbers(text) == [amount]:
+        text = " ".join(w for w in words(text) if not w.isdigit() and w not in SMALL - YES_WORDS - NO_WORDS - FILLER | {"rupees", "hundred", "thousand"})
     said = _set(text)
-    if said - YES_WORDS - NO_WORDS - FILLER:
+    if "?" in text or said - YES_WORDS - NO_WORDS - FILLER:
         return None
     return False if said & NO_WORDS else True if said & YES_WORDS else None
 
