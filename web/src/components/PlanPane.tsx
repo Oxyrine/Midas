@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { View } from "../api";
-import { isRupees, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 import { Rupees } from "./Midas";
 
 const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "tag good", partly_fixed: "tag bad" };
@@ -7,13 +8,9 @@ const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "tag goo
 export default function PlanPane({ view }: { view: View }) {
   const { plan, plus, loans } = view;
   const fees = plus.filter((p) => p.topic.endsWith("_fee"));
-  const closing = plus.filter((p) => p.topic === "payoff").map((p) => p.loan);
-  const days = plus.filter((p) => !isRupees(p.topic));
-  const toCheck = [
-    ...(closing.length > 0 ? [`${loansText(closing, "Lender")} must close for what is owed`] : []),
-    ...(view.watch ? [view.watch] : []),
-    ...days.map((p) => `Lender ${p.loan}'s ${NUMBER[p.topic]}`),
-  ];
+  // what the last answer did to the figure
+  const [seen, setSeen] = useState<{ now: number; was: number | null }>({ now: plan.cash_now, was: null });
+  if (seen.now !== plan.cash_now) setSeen({ now: plan.cash_now, was: seen.now });
   return (
     <section className="plan" aria-labelledby="plan-title">
       <div className="cash-now">
@@ -31,7 +28,9 @@ export default function PlanPane({ view }: { view: View }) {
               plus lender {p.loan}'s {NUMBER[p.topic]}
             </p>
           ))}
-          <p>The family has {rupees(view.cash)}.</p>
+          <p>
+            {seen.was !== null && `It was ${rupees(seen.was)}. `}The family has {rupees(view.cash)}.
+          </p>
           {plan.unfixed.length > 0 && (
             <p className="bad-text">
               {loansText(plan.unfixed)} {plan.unfixed.length === 1 ? "stays" : "stay"} short.
@@ -47,7 +46,7 @@ export default function PlanPane({ view }: { view: View }) {
       </div>
 
       <div className="route">
-        <h3>The plan</h3>
+        <h3>{view.status === "ready_to_start" ? "What the family does" : "What the family would do"}</h3>
         <ul>
           {plan.join && (
             <li>
@@ -74,17 +73,6 @@ export default function PlanPane({ view }: { view: View }) {
           {!plan.join && !plan.close.length && !plan.moves.length && !Object.keys(plan.pay).length && <li>Nothing to pay or move</li>}
         </ul>
       </div>
-
-      {toCheck.length > 0 && (
-        <div className="checks">
-          <h3>Still to check</h3>
-          <ul>
-            {toCheck.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

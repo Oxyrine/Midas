@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
-import { ANSWER, jewelName, loansText, QUESTION, rupees } from "../words";
+import { ANSWER, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
 import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
@@ -28,7 +28,14 @@ function useSlide(key: string) {
 const wide = (part: number, whole: number) => ({ "--wide": `${(100 * part) / whole}%` }) as CSSProperties;
 
 export default function LoanBoard({ view }: { view: View }) {
-  const { loans, plan, answers } = view;
+  const { loans, plan, answers, plus } = view;
+  const [details, setDetails] = useState(false); // values, dates and past answers, for whoever wants them
+  const closing = plus.filter((p) => p.topic === "payoff").map((p) => p.loan);
+  const toCheck = [
+    ...(closing.length > 0 ? [`${loansText(closing, "Lender")} must close for what is owed`] : []),
+    ...(view.watch ? [view.watch] : []),
+    ...plus.filter((p) => !isRupees(p.topic)).map((p) => `Lender ${p.loan}'s ${NUMBER[p.topic]}`),
+  ];
   const board = useSlide(JSON.stringify([plan.moves, plan.close, plan.join]));
   const goesTo = new Map(plan.moves.map(([name, , to]) => [name, to]));
   const everyJewel = Object.entries(loans).flatMap(([from, l]) => l.items.map((j) => ({ ...j, from, at: goesTo.get(j.name) ?? from })));
@@ -44,7 +51,12 @@ export default function LoanBoard({ view }: { view: View }) {
 
   return (
     <section className="board" aria-labelledby="board-title" ref={board}>
-      <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go, if they agree"}</h2>
+      <header>
+        <h2 id="board-title">{view.status === "ready_to_start" ? "Where the gold goes" : "Where the gold would go"}</h2>
+        <button type="button" className="plain" aria-expanded={details} onClick={() => setDetails(!details)}>
+          {details ? "Hide the details" : "Show the details"}
+        </button>
+      </header>
       {rows.map(({ id, loan, here, gone, cash, lacks }) => {
         const joined = plan.join?.takes.includes(id);
         const closed = plan.close.includes(id);
@@ -65,9 +77,11 @@ export default function LoanBoard({ view }: { view: View }) {
             <header>
               <h3>Loan {id}</h3>
               <p className={stays ? "tag bad" : covered || joined ? "tag good" : "tag"}>{state}</p>
-              <p className="owes">
-                Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
-              </p>
+              {details && (
+                <p className="owes">
+                  Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
+                </p>
+              )}
             </header>
             {!joined && <div className="tray">
               {here.map((j) => (
@@ -76,11 +90,12 @@ export default function LoanBoard({ view }: { view: View }) {
                     <JewelIcon name={j.name} />
                     {jewelName(j.name)}
                   </b>
-                  <span>
-                    {rupees(j.value)}
-                    {j.from !== id && ` from ${j.from}`}
-                    {j.must_keep && ", must keep"}
-                  </span>
+                  {(details || j.from !== id) && (
+                    <span>
+                      {[details && rupees(j.value), j.from !== id && `from ${j.from}`].filter(Boolean).join(" ")}
+                      {details && j.must_keep && ", must keep"}
+                    </span>
+                  )}
                   {closed && <span>back to Meena</span>}
                 </div>
               ))}
@@ -106,7 +121,7 @@ export default function LoanBoard({ view }: { view: View }) {
                 </>
               )}
             </div>}
-            {said.length > 0 && (
+            {details && said.length > 0 && (
               <ul className="said" aria-label={`What lender ${id} said`}>
                 {said.map((a) => (
                   <li key={a.topic} className={a.label}>
@@ -118,7 +133,17 @@ export default function LoanBoard({ view }: { view: View }) {
           </article>
         );
       })}
-      {plan.join && (
+      {details && toCheck.length > 0 && (
+        <div className="checks">
+          <h3>Still to check</h3>
+          <ul>
+            {toCheck.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {details && plan.join && (
         <p>
           Loan {plan.join.to} would take over {loansText(plan.join.takes, "loan")}, and owe {rupees(plan.join.new_loan)}.
         </p>

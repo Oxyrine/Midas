@@ -4,7 +4,7 @@ import type { Send } from "../App";
 import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
-import { Rupees } from "./Midas";
+import Midas, { moodOf, Rupees } from "./Midas";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
@@ -67,6 +67,7 @@ function Answer({ ways: { way, choose, canSpeak }, pick, speak, type }: { ways: 
   return (
     <>
       <div className="ways" role="group" aria-label="How to answer">
+        <h3>Your answer</h3>
         {all.map(([id, name]) => (
           <button key={id} type="button" className="icon-btn" aria-pressed={way === id} onClick={() => choose(id)}>
             {id === "speak" && <MicIcon />}
@@ -155,7 +156,6 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
   const plain = lost || ready.length === 0; // nothing else to press, so the buttons are not folded away
   return (
     <>
-      <h3 className="hidden">Answer as lender {id}</h3>
       {lost && (
         <p className="alert" role="alert">
           Press what the lender meant, or say it {last ? "another way" : "again"}.
@@ -173,7 +173,7 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
                   <li key={x.say}>
                     <button
                       type="button"
-                      className="example-btn"
+                      className={ready.length === 1 ? "example-btn main" : "example-btn"}
                       disabled={busy}
                       onClick={() => {
                         void say(x.say); // this silences Midas first
@@ -184,8 +184,10 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
                         <VolumeIcon />
                       </span>
                       <span className="example-copy">
-                        <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
-                        {x.meaning && <span className="meaning">{x.meaning}</span>}
+                        {x.meaning && <span>{x.meaning}</span>}
+                        <span className={x.meaning && "meaning"} lang={langOf({ text: x.say, language: x.language })}>
+                          {x.say}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -261,7 +263,6 @@ function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: 
 function ReadBack({ view, busy, say, talk, ways }: { view: View; busy: boolean; say: Say; talk: ReactNode; ways: Ways }) {
   return (
     <>
-      <h3 className="hidden">Answer as lender {view.speaking_to}</h3>
       <Silence view={view} />
       {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes, a no, or the right amount.</p>}
       <Answer
@@ -359,22 +360,26 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
   );
 }
 
-function ToMeena({ say }: { say: View["say"] }) {
-  return say.map((s) => (
-    <div key={s.text}>
-      <p className="tamil" lang="ta">
-        {s.text}
-      </p>
-      <p className="meaning">{s.meaning}</p>
-    </div>
-  ));
+/** Midas tells Meena, in Tamil. */
+function ToMeena({ view }: { view: View }) {
+  return (
+    <Midas mood={moodOf(view)}>
+      {view.say.map((s) => (
+        <div key={s.text}>
+          <p className="tamil" lang="ta">
+            {s.text}
+          </p>
+          <p className="meaning">{s.meaning}</p>
+        </div>
+      ))}
+    </Midas>
+  );
 }
 
 function MeenaPause({ view, busy, send, say, talk, ways }: { view: View; busy: boolean; send: Send; say: Say; talk: ReactNode; ways: Ways }) {
   return (
     <>
-      <h3>What Meena hears</h3>
-      <ToMeena say={view.say} />
+      <ToMeena view={view} />
       <Silence view={view} />
       {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena.</p>}
       <Answer
@@ -399,8 +404,7 @@ function MeenaPause({ view, busy, send, say, talk, ways }: { view: View; busy: b
 function Finished({ view, judge, busy, send, playLender }: { view: View; judge: boolean; busy: boolean; send: Send; playLender: () => void }) {
   return (
     <>
-      <h3>What Meena hears</h3>
-      <ToMeena say={view.say} />
+      <ToMeena view={view} />
       <div className="row">
         {judge ? (
           <button className="main" disabled={busy} onClick={() => send("/restart")}>

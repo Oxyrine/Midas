@@ -165,7 +165,7 @@ export default function App() {
         <main id="main" className="desk">
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
           <div className="work">
-            <PlanPane view={view} />
+            <PlanPane key={view.id} view={view} />
             <LoanBoard view={view} />
             {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} language={language} setLanguage={setLanguage} />}
           </div>

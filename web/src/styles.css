@@ -293,8 +293,7 @@ input[type="file"]::file-selector-button {
 @keyframes blink { 0%, 95%, 100% { clip-path: inset(-4px) fill-box; } 97.5% { clip-path: inset(44% 0) fill-box; } }
 
 .says { display: flex; align-items: center; gap: 0.875rem; min-width: 0; font-size: 1.0625rem; line-height: 1.4; }
-.says .midas { width: var(--king, 4.25rem); height: auto; flex-shrink: 0; }
-.says .card { font-family: var(--head); font-size: 1.375rem; }
+.says > svg { width: var(--king, 4.25rem); height: auto; flex-shrink: 0; }
 
 .pledges { padding: 3rem clamp(1rem, 3vw, 2.5rem); }
 .pledges header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding-bottom: 1.25rem; }
@@ -375,37 +374,47 @@ input[type="file"]::file-selector-button {
 
 .household header .says { --king: 5rem; }
 .letters .says { max-width: 34rem; }
-.call-head { position: relative; padding: 0.875rem 1.5rem; border-bottom: 1px solid var(--line); }
-.call-head h2 { padding-left: 5rem; } /* beside Midas, who stands as tall as both lines */
-.call-head .says { align-items: end; margin-top: -1.75rem; gap: 1rem; }
-.call-head .says svg { width: 4rem; }
-.call-head .says > div { align-self: start; padding-top: 2rem; }
+.call-head { display: grid; gap: 0.375rem; padding: 1.5rem 1.5rem 0; }
+.call-head h1 { font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 1; }
+.call-head p { max-width: 26rem; color: var(--soft); }
 
 /* ---- the rescue: the call beside the work ---- */
-.desk { display: grid; grid-template-columns: clamp(22rem, 31vw, 30rem) minmax(0, 1fr); min-height: 0; }
+.desk { display: grid; grid-template-columns: clamp(24rem, 37vw, 36rem) minmax(0, 1fr); min-height: 0; }
 
 .call { display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: background-color 250ms var(--ease); }
 .call > * { flex: none; }
-.earlier { position: relative; z-index: 1; align-self: end; margin: 0.4375rem 1rem -2.8125rem; font-size: 0.9375rem; font-weight: 500; color: var(--soft); }
-.log:is(.whole, :not(:has(> :not(.hidden)))) { margin-top: 2.5rem; }
-.why { padding: 0.25rem 1.5rem 1.25rem; color: var(--soft); }
+/* Midas asks in a white bubble. What it means is large, and the words he says are under it */
+.asks { align-items: end; gap: 1.125rem; padding: 1.5rem 1.5rem 0.5rem; --king: 5.5rem; }
+.asks:not(:has(li:not(.hidden))) { padding: 0; }
+.asks .log { flex: 1; min-width: 0; padding: 0; }
+.asks li { max-width: none; }
+.asks .log .newest { position: relative; display: grid; gap: 0.375rem; align-self: stretch; border-radius: var(--round); padding: 1.125rem 1.25rem; background: #fff; color: #0b241c; }
+.asks .newest::before, .dock .says > div::before { content: ""; position: absolute; right: calc(100% - 1px); bottom: 1.5rem; width: 1rem; height: 1.25rem; background: #fff; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.asks .newest .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.asks .newest .meaning { order: -1; color: inherit; font-size: 1.375rem; line-height: 1.3; font-weight: 700; }
+.asks .newest:has(.meaning) > p:not(.meaning) { color: #45594f; font-size: 1.0625rem; font-weight: 400; }
+.more { display: flex; flex-wrap: wrap; align-items: start; gap: 0 1.5rem; margin-top: auto; padding: 0.5rem 1.5rem 1rem; font-size: 0.9375rem; color: var(--soft); }
+.more .plain { padding-inline: 0; font-weight: 500; }
+.more summary { padding: 0.625rem 0; font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; }
+.more details[open] { flex: 1 0 100%; }
 .log { position: relative; display: flex; flex-direction: column; gap: 1rem; padding: 0.75rem 1.5rem 0.75rem; }
-.log.whole { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
-.log:not(.whole) .midas { padding: 0; background: none; }
-.log:not(:has(> :not(.hidden))) { padding: 0; }
+.log.whole { margin-top: 1rem; border-block: 1px solid var(--line); max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 .log li { max-width: 34rem; }
 .log .who { font-size: 0.9375rem; font-weight: 600; color: var(--soft); }
-.log .midas, .log .person { padding: 0.5rem 0.875rem 0.625rem; background: var(--fill); }
-.log .midas { align-self: flex-start; border-radius: 3px; }
+.log.whole .midas, .log .person { padding: 0.5rem 0.875rem 0.625rem; background: var(--fill); }
+.log.whole .midas { align-self: flex-start; border-radius: 3px; }
 .log .person { align-self: flex-end; border-radius: 3px; }
 .green .log .person { --soft: #45594f; background: #fff; color: #0b241c; }
 .log .newest > p:not(.meaning) { font-size: 1.375rem; line-height: 1.35; font-weight: 600; }
 
-.dock { display: grid; align-content: start; gap: 0.875rem; padding: 1rem 1.5rem 0.5rem; border-top: 1px solid var(--line); }
-.ways { display: flex; border: 1.5px solid var(--edge); border-radius: var(--round); }
-.ways button { flex: 1; border: 0; border-radius: 0; background: transparent; }
-.ways button + button { border-left: 1px solid var(--line); }
-.ways button[aria-pressed="true"] { background: var(--fg); }
+.dock { display: grid; align-content: start; gap: 0.875rem; padding: 1rem 1.5rem 0.5rem; }
+.dock .says { align-items: end; gap: 1.125rem; --king: 5rem; }
+.dock .says > div { position: relative; flex: 1; min-width: 0; padding: 1rem 1.125rem; border-radius: var(--round); background: #fff; color: #0b241c; }
+.dock .says .meaning { padding-top: 0.5rem; color: #45594f; line-height: 1.4; }
+.ways { display: flex; align-items: center; gap: 0.25rem; }
+.ways h3 { margin-right: auto; }
+.ways button { padding-inline: 0.625rem; border-color: transparent; background: transparent; font-size: 1rem; }
+.ways button[aria-pressed="true"] { border-radius: 0; border-bottom: 3px solid var(--fg); background: transparent; color: var(--fg); }
 .log, .call, .work { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .dock .thinking { color: var(--soft); }
 .mic { display: grid; gap: 0.375rem; }
@@ -425,6 +434,8 @@ input[type="file"]::file-selector-button {
 .example-icon { padding-top: 0.125rem; }
 .example-copy { display: grid; gap: 0.125rem; min-width: 0; }
 .example-copy .meaning { font-size: 0.9375rem; font-weight: 400; }
+.example-btn.main { padding: 0.875rem 1rem; font-size: 1.1875rem; font-weight: 700; }
+.example-btn.main .meaning { color: #45594f; }
 summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: pointer; }
 .answers { display: grid; gap: 0.75rem; padding: 0.375rem 0 0.5rem; }
 
@@ -438,23 +449,25 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 
 /* ---- the plan ---- */
 .work { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
-.work > section { padding: 0.875rem clamp(1.25rem, 2.5vw, 2.5rem); }
-.plan { display: grid; grid-template-columns: minmax(16rem, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 1.75rem; border-bottom: 1px solid var(--line); }
+.work > section { padding: 1.5rem clamp(1.25rem, 3vw, 3rem); }
+.plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 3rem; border-bottom: 1px solid var(--line); }
 .cash-now { display: grid; align-content: start; gap: 0.375rem; }
 .cash-now h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 1.125rem; }
 .cash-now .tag { font-family: Mukta, sans-serif; padding-inline: 0.5rem; font-size: 0.875rem; }
-.figure b { display: inline-block; font-size: 4.75rem; line-height: 0.95; animation: settle 500ms var(--ease); }
+.figure b { display: inline-block; font-size: 5.5rem; line-height: 0.95; animation: settle 500ms var(--ease); }
 @keyframes settle { from { transform: translateY(0.2em); opacity: 0.4; } }
 .terms { color: var(--soft); }
 .cash-now .button { margin-top: 0.375rem; }
 .route, .checks { display: grid; align-content: start; gap: 0.375rem; }
 .route li, .checks li { padding: 0.25rem 0; text-wrap: pretty; }
-.route li { font-weight: 600; }
+.route li { padding-block: 0.5rem; font-size: 1.25rem; line-height: 1.3; }
 .checks li { color: var(--soft); }
 :is(.route, .checks) li + li { border-top: 1px solid var(--line); }
 
 /* ---- the gold, every loan on one rupee scale ---- */
-.board > h2 { padding-bottom: 0.625rem; }
+.board > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.5rem; padding-bottom: 0.5rem; }
+.board > header .plain { color: var(--soft); font-weight: 500; }
+.board .checks { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .loan { display: grid; gap: 0.375rem; padding: 0.625rem 0; border-top: 1px solid var(--line); }
 .loan header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; }
 .loan h3 { font-size: 1.375rem; }
@@ -502,6 +515,14 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   :root { font-size: 1rem; } /* everything a little smaller, so the answers stay in view on a short laptop screen */
 }
 @media (min-width: 64rem) and (max-height: 50rem) {
+  .call-head { padding-top: 1rem; }
+  .asks { padding-top: 0.875rem; --king: 4rem; }
+  .asks .log .newest { padding: 0.75rem 1rem; }
+  .asks .newest .meaning { font-size: 1.1875rem; }
+  .dock .says { --king: 4rem; }
+  .dock { gap: 0.625rem; padding-top: 0.5rem; }
+  .example-btn { padding-block: 0.5rem; }
+  .work > section { padding-block: 1rem; }
   .hero { --k: min(31dvh, 21vw); --arm: calc(1rem + var(--k) * 0.9); --floor: 3rem; padding-top: calc(var(--arm) + var(--thick) + 1rem); }
   .hero h1 { font-size: min(7.4vw, 13.6dvh); line-height: 0.88; }
   .tell h1 { font-size: min(4.6vw, 8.5dvh); line-height: 1; }
@@ -515,8 +536,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .choice .rupees { font-size: 1.75rem; }
 }
 @media (min-width: 64rem) and (max-width: 80rem) {
-  .plan { grid-template-columns: minmax(13rem, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
-  .figure b { font-size: 3.5rem; }
+  .plan { grid-template-columns: minmax(0, 1fr); }
+  .figure b { font-size: 4.25rem; }
   .tray { flex-wrap: wrap; }
   .tray > .jewel, .tray > .hole { flex-grow: 1; }
 }
@@ -570,12 +591,15 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .figure b { font-size: 2.25rem; }
   .terms { grid-column: 1 / -1; font-size: 0.9375rem; line-height: 1.3; }
   .cash-now .button { grid-column: 1 / -1; min-height: 2.5rem; }
-  .call-head { padding-inline: 1rem; }
-  .log, .why { padding-inline: 1rem; }
-  .earlier { margin-inline: 0.5rem; }
+  .call-head { padding: 1.125rem 1rem 0; }
+  .asks { gap: 0.875rem; padding: 1rem 1rem 0.25rem; --king: 4.25rem; }
+  .dock .says { gap: 0.875rem; --king: 3.5rem; }
+  .tamil { font-size: 1.1875rem; line-height: 1.4; }
+  .more { padding-inline: 1rem; }
+  .log.whole { padding-inline: 1rem; }
   .tray { flex-wrap: wrap; }
   .dock { padding-inline: 1rem; }
-  .route, .checks { padding: 1rem 1rem 0; }
+  .route { padding: 1.25rem 1rem 0; }
   .desk .board, .desk .letters { padding: 1.25rem 1rem; }
   .letters h2 { scroll-margin-top: 9rem; }
 }
@@ -583,6 +607,10 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .wide .links { display: none; }
   .top { --bar: 3.5rem; column-gap: 0.5rem; }
   .top.wide .tools { margin-left: auto; }
+  .top:not(.wide) { padding-inline: 1rem 0.5rem; }
+  .top:not(.wide) .brand { font-size: clamp(1.5rem, 8vw, 2rem); }
+  .top:not(.wide) .tools { flex-wrap: nowrap; }
+  .top:not(.wide) .tools button { padding-inline: clamp(0.25rem, 2vw, 0.5rem); font-size: clamp(0.875rem, 4.1vw, 1rem); }
   .speaks p { max-width: 7rem; line-height: 1.2; }
   .tools button { padding-inline: 0.5rem; font-size: 1rem; }
   .top:not(.wide) .icon-btn:not(.sound) svg { display: none; } /* so the bar stays one line */
@@ -603,7 +631,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .site-foot nav { justify-content: flex-start; }
 }
 @media (max-width: 40rem) { /* the half of each picture that can be read on a phone */
-  .about img { object-fit: cover; object-position: left top; aspect-ratio: 446 / 860; }
+  .about img { object-fit: cover; object-position: left top; aspect-ratio: 533 / 860; }
 }
 
 /* only the letter goes on paper */

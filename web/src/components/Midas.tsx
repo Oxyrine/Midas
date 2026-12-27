@@ -3,49 +3,31 @@ import type { View } from "../api";
 import { rupees } from "../words";
 import { Bust, type Mood } from "./King";
 
-/** Midas beside what he is saying. `needs` is the figure he ends on. */
-export default function Midas({ mood, needs, children }: { mood: Mood; needs?: number; children: ReactNode }) {
+/** Midas beside what he is saying. */
+export default function Midas({ mood, children }: { mood: Mood; children: ReactNode }) {
   return (
     <div className="says">
       <Bust mood={mood} />
-      <div>
-        <p>{children}</p>
-        {needs !== undefined && (
-          <p className="card">
-            <Rupees n={needs} /> needed now
-          </p>
-        )}
-      </div>
+      <div>{children}</div>
     </div>
   );
 }
 
-/** What Midas has to say during the calls: who the visitor is now, and what to do next. He only repeats figures the server sent. */
-export function Guide({ view, judge }: { view: View; judge: boolean }) {
-  if (view.fallback) return <Midas mood="worried">Sorry, I missed that.</Midas>;
+export const moodOf = (view: View): Mood => (view.fallback ? "worried" : view.phase === "done" ? "cheer" : view.phase === "lender" ? "listen" : "explain");
+
+/** Who the visitor is now, and what to do. He only repeats figures the server sent. */
+export function role(view: View, judge: boolean): [title: string, hint: string] {
   switch (view.phase) {
-    case "lender":
-      return (
-        <Midas mood="listen">
-          You are lender {view.speaking_to} now. {judge ? "Try to break the plan." : "Give an answer and watch the cash needed change."}
-        </Midas>
-      );
-    case "readback":
-      return <Midas mood="explain">I say every number back, in case I heard it wrong. Did I get it right?</Midas>;
     case "accept":
-      return <Midas mood="explain">Now you are Meena, from the family. If this number looks right, press Accept. I won't use it until you do.</Midas>;
+      return ["Now you are Meena", "She is from the family. Midas uses a number only after she accepts it."];
     case "pause":
-      return <Midas mood="explain">The lender is waiting. Now you are Meena, from the family. Should I carry on?</Midas>;
+      return ["Now you are Meena", "She is from the family. The lender waits while she decides."];
     case "done":
-      return (
-        <Midas mood="cheer" needs={view.plan.cash_now}>
-          {view.plan.unfixed.length > 0
-            ? "The calls are done. The family's cash can't fix every loan, so it can ask for more time on the rest."
-            : "The calls are done. This is the least cash that keeps the gold, going by these answers."}
-        </Midas>
-      );
+      return ["The calls are finished", view.plan.unfixed.length > 0 ? "The family's cash can't fix every loan, so it can ask for more time on the rest." : "This is the least cash that keeps the gold, going by these answers."];
+    case "readback":
+      return [`You are lender ${view.speaking_to}`, "Midas says every number back, in case it heard wrong."];
     default:
-      return null;
+      return [`You are lender ${view.speaking_to}`, judge ? "Midas is calling you. Try to break the plan." : "Midas is calling you. Give an answer, then watch the cash needed change."];
   }
 }
 
