@@ -50,6 +50,8 @@ full scores, including the kind of reply it does worst on.
 
 - Lenders, their answers and the family. No phone call is made and no lender is contacted.
 - "Confirmed in writing" is a button. Midas sends nothing: the family would send the letters itself.
+- The example answers you can click use Sarvam's saved answers, so the demo goes the same way every time. Anything else you type or say
+  goes to Sarvam live.
 - With no API key, the demo runs on saved Sarvam answers and saved sound, and new wording opens the answer buttons.
 
 ## Known limits

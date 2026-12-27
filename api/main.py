@@ -20,7 +20,7 @@ from api.call import LINES, NotNow
 from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
-from sarvam.client import Sarvam
+from sarvam.client import NotRecorded, Sarvam
 from sarvam.intake import BadImage, NoLoan, check_image, from_notice, from_voice
 from sarvam.letter import available_languages, draft_letter, letters_for
 from sarvam.understand import FEE_OF, understand, yes_or_no
@@ -29,6 +29,7 @@ from sarvam.wording import rupees, spoken
 log = logging.getLogger("midas")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 sarvam, sessions = Sarvam(), Store()
+saved = Sarvam(mode="replay")  # never calls Sarvam
 
 # The voice belongs to the speaker, not the language. First choices: Aakash still has to pick by ear.
 TO_LENDER, TO_MEENA, EXAMPLE = "shubh_enhi_banking", "gokul_ta_narration", "aparna_hi_customer"
@@ -52,6 +53,8 @@ letter_languages = functools.cache(available_languages)  # 72 files to read, and
 sounds, sounds_lock = OrderedDict(), threading.Lock()  # hash -> (text, language, voice, lock): with EXAMPLES, all /audio will say
 EXAMPLES = {f"{group}-{i}": (spoken(x["say"], x["language"]), x["language"], EXAMPLE, threading.Lock())  # "demo-0": Dock.tsx uses these names
             for group, lines in LINES.items() for i, x in enumerate(lines)}
+
+EXAMPLE_WORDS = {x["say"] for lines in LINES.values() for x in lines}
 
 
 @app.middleware("http")
@@ -121,6 +124,17 @@ def change(sid, body, move):
         return now
 
 
+def read_reply(topic, text):
+    """An example answer, word for word, is read from Sarvam's saved answer, so the demo goes the same way every time. Live, Sarvam
+    once gave half of lender B's. Everything else, and an example given to a question it was not written for, goes to Sarvam."""
+    if text in EXAMPLE_WORDS:
+        try:
+            return understand(saved, topic, text)
+        except NotRecorded:
+            pass
+    return understand(sarvam, topic, text)
+
+
 def listen(s, text, typed, end=None):
     """One turn of words, from whoever the call is waiting for. Understanding them stops at `end`, if there is one."""
     call = s.call
@@ -136,7 +150,7 @@ def listen(s, text, typed, end=None):
     if call.phase in ("lender", "readback") and s.ai_turns < AI_TURNS:
         s.ai_turns += 1
         try:
-            facts, agreed = helpers.submit(understand, sarvam, call.topic, text).result(end and max(0, end - time.monotonic()))
+            facts, agreed = helpers.submit(read_reply, call.topic, text).result(end and max(0, end - time.monotonic()))
         except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
             log.warning("reply not understood: %s", type(e).__name__)
             agreed = False

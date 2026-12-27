@@ -3,8 +3,8 @@
     python scripts/walk.py http://127.0.0.1:8000
     python scripts/walk.py http://127.0.0.1:8000 --sound    (also every spoken line)
 
-On a site in live mode with a key, each lender line is a real Sarvam call: about 0.4 credits a run.
-There, --sound also buys each line that has no saved sound yet: scripts/warm_audio.py lists them with their price.
+The lines are the example answers, which are read from saved answers even in live mode, so a run costs nothing and does not show
+that Sarvam is up. In live mode --sound buys each line that has no saved sound yet: scripts/warm_audio.py lists them with their price.
 """
 import json
 import sys

@@ -119,6 +119,41 @@ def test_sarvam_down_never_stops_the_call(http, monkeypatch, caplog):
     assert http.get(page.now["say"][0]["audio"]).status_code == 503
 
 
+class Moody(Sarvam):
+    """Live Sarvam as it was on 27 December: to lender B's line it gave one refusal of the two."""
+    asked = 0
+
+    def chat(self, *_, **__):
+        self.asked += 1
+        return {"facts": [{"topic": "takes", "answer": "no", "amount": -1, "quote": "extra gold"}]}
+
+    def decide(self, *_):
+        raise TimeoutError
+
+
+@pytest.mark.parametrize("start, lines, cash", [("meena", LINES["demo"], 9_499)] + [
+    ("judge", [x], cash) for x, cash in zip(LINES["judge"], (10_999, 20_400, 20_400), strict=True)])
+def test_example_answers_go_the_same_way_every_time(http, monkeypatch, start, lines, cash):
+    moody = Moody(mode="live")
+    monkeypatch.setattr(main, "sarvam", moody)
+    page = Page(http, start)
+    if start == "meena":
+        page.send("/go")
+    play(page, lines)
+    assert page.now["plan"]["cash_now"] == cash and page.now["phase"] == "done" and not moody.asked
+
+
+def test_other_words_and_an_example_said_out_of_place_still_go_to_sarvam(http, monkeypatch):
+    moody = Moody(mode="live")
+    monkeypatch.setattr(main, "sarvam", moody)
+    page = Page(http)
+    page.send("/go")
+    page.send("/text", text=LINES["demo"][3]["say"])  # B's line, to A, about combining: nothing is saved for that
+    asked = moody.asked
+    page.send("/text", text="Nahi, extra gold nahi lenge")
+    assert 0 < asked < moody.asked
+
+
 def test_blocked_yes_changes_nothing(http):
     page = Page(http, "judge")
     before = page.now["plan"]
