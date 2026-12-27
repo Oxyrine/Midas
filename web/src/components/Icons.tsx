@@ -18,27 +18,6 @@ function base(props: IconProps): IconProps {
   };
 }
 
-/** Matches public/favicon.svg: the parrot's head on an indigo square. */
-export function MidasMark(props: IconProps) {
-  return (
-    <svg
-      width={28}
-      height={28}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      focusable="false"
-      {...props}
-    >
-      <rect fill="#0B1325" width="32" height="32" rx="7" />
-      <circle fill="#3FAE63" cx="14.5" cy="16" r="10" />
-      <path fill="none" stroke="#E58A9B" strokeWidth="2.25" d="M5.5 20.5C9 26 19 27 23 22" />
-      <path fill="#D8432F" d="M22 12C28.5 11.5 31 17 26.5 23C26 19.5 24.5 18 21 18Z" />
-      <circle fill="#fff" cx="17" cy="13" r="3" />
-      <circle fill="#0B1325" cx="17.6" cy="13.2" r="1.6" />
-    </svg>
-  );
-}
-
 /** Minimal outline silhouette for a pledged jewel. */
 export function JewelIcon({ name, ...props }: IconProps & { name: string }) {
   const lower = name.toLowerCase();

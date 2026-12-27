@@ -1,58 +1,60 @@
-/* The page takes the colour of whoever has the floor: celadon while Midas and a lender talk, indigo when Meena decides,
-   white for the working area. Gold is only ever gold. Red is only a refusal or a shortfall. */
+/* The page takes the colour of whoever has the floor: bottle green while Midas and a lender talk, a brighter green when
+   Meena decides, white for the working area. Gold is Midas and the family's gold. Vermilion is only a refusal or a shortfall. */
 :root, .white {
   --bg: #fff;
-  --fg: #0b1325;
-  --soft: #4a566b;
-  --line: rgb(11 19 37 / 0.16);
-  --edge: rgb(11 19 37 / 0.55);
+  --fg: #0b241c;
+  --soft: #45594f;
+  --line: rgb(15 55 43 / 0.24);
+  --edge: rgb(11 36 28 / 0.6);
   --fill: #fff;
-  --fill-hover: #e8edf0;
-  --main: #0b1325;
+  --fill-hover: #e6efea;
+  --main: #0f372b;
   --main-fg: #fff;
-  --main-hover: #2a3c63;
-  --focus: #1d5fd1;
+  --main-hover: #1d5a47;
+  --focus: #16765a;
+  --bad: #c0281b;
 }
-.celadon {
-  --bg: #a9cdbe;
-  --fg: #0b1325;
-  --soft: #243f3d;
-  --line: rgb(11 19 37 / 0.24);
-  --edge: rgb(11 19 37 / 0.6);
-  --fill: #d6e8df;
-  --fill-hover: #fff;
-  --main: #0b1325;
-  --main-fg: #fff;
-  --main-hover: #2a3c63;
-  --focus: #0b1325;
-}
-.indigo {
-  --bg: #0b1325;
+.green {
+  --bg: #0f372b;
   --fg: #fff;
-  --soft: #b7c6d3;
-  --line: rgb(255 255 255 / 0.2);
-  --edge: rgb(255 255 255 / 0.5);
-  --fill: #1b2946;
-  --fill-hover: #2a3c63;
-  --main: #a9cdbe;
-  --main-fg: #0b1325;
-  --main-hover: #cbe2d8;
-  --focus: #fff;
+  --soft: #cbdad2;
+  --line: rgb(255 255 255 / 0.26);
+  --edge: rgb(255 255 255 / 0.8);
+  --fill: #1b4a3b;
+  --fill-hover: #28604d;
+  --main: #efe7da;
+  --main-fg: #0b241c;
+  --main-hover: #fff;
+  --focus: #efe7da;
+  --bad: #ffb3a6;
 }
-.white, .celadon, .indigo { background: var(--bg); color: var(--fg); }
+.bright {
+  --bg: #14634b;
+  --fg: #fff;
+  --soft: #dbe9e2;
+  --line: rgb(255 255 255 / 0.32);
+  --edge: rgb(255 255 255 / 0.8);
+  --fill: #1f7359;
+  --fill-hover: #2a8468;
+  --main: #efe7da;
+  --main-fg: #0b241c;
+  --main-hover: #fff;
+  --focus: #efe7da;
+  --bad: #ffd0c7;
+}
+.white, .green, .bright { background: var(--bg); color: var(--fg); }
 
 :root {
   --gold: #f2b53a;
-  --red: #b3261e;
-  --red-deep: #8a1711; /* red words on celadon */
-  --tray: #e8edf0;
-  --tray-covered: #cfe4da;
-  --round: 0;
-  --head: "Anek Latin Variable", "Anek Tamil Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --red: #c0281b;
+  --tray: #edf3f0;
+  --tray-covered: #c6e0d3;
+  --round: 3px;
+  --head: "Eczar Variable", "Anek Tamil Variable", Georgia, serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--fg);
   background: var(--bg);
-  font: 400 1.0625rem/1.45 "Anek Latin Variable", "Anek Tamil Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  font: 400 1.125rem/1.45 Mukta, "Anek Tamil Variable", system-ui, sans-serif;
   font-variant-numeric: lining-nums;
 }
 
@@ -60,7 +62,7 @@
 html, body { margin: 0; overflow-x: clip; }
 h1, h2, h3, h4, p, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3, h4, .brand strong, .figure b, .amount { font-family: var(--head); font-stretch: 75%; }
+h1, h2, h3, h4, legend, .figure b, .amount { font-family: var(--head); letter-spacing: -0.01em; }
 h1, h2, h3, h4 { line-height: 1.15; font-weight: 650; overflow-wrap: break-word; text-wrap: balance; }
 h2 { font-size: 1.375rem; }
 h3 { font-size: 1.125rem; }
@@ -72,7 +74,7 @@ svg { flex-shrink: 0; }
 .small { font-size: 0.9375rem; color: var(--soft); }
 .small:empty { display: none; }
 .meaning { color: var(--soft); }
-.bad-text { color: var(--red); font-weight: 600; }
+.bad-text { color: var(--bad); font-weight: 600; }
 
 /* ---- controls ---- */
 button, input, select { font: inherit; color: inherit; }
@@ -113,16 +115,16 @@ input:not([type="checkbox"]), select {
   background: var(--fill);
   font-size: 1.0625rem;
 }
-.celadon input:not([type="checkbox"]), .celadon select { background: #fff; }
+.green input:not([type="checkbox"]), .green select { background: #fff; color: #0b241c; }
 input:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--fg); }
-input[type="checkbox"] { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: #0b1325; }
+input[type="checkbox"] { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: #0b241c; }
 input[type="file"] { padding: 0.5rem; font-size: 0.9375rem; }
 input[type="file"]:disabled { opacity: 0.5; cursor: not-allowed; }
 input[type="file"]::file-selector-button {
   margin-right: 0.75rem;
   padding: 0.25rem 0.75rem;
   border: 1.5px solid var(--edge);
-  border-radius: 10px;
+  border-radius: 3px;
   background: var(--fill);
   color: var(--fg);
   font: inherit;
@@ -131,52 +133,104 @@ input[type="file"]::file-selector-button {
 .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 1.0625rem; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
-.skip { position: absolute; left: 1rem; top: -5rem; z-index: 2; padding: 0.75rem 1rem; border-radius: var(--round); background: #0b1325; color: #fff; }
+.skip { position: absolute; left: 1rem; top: -5rem; z-index: 2; padding: 0.75rem 1rem; border-radius: var(--round); background: #0b241c; color: #fff; }
 .skip:focus { top: 0.5rem; }
 
 /* a message that needs reading before anything else */
 .alert { padding: 0.625rem 0.875rem; border-radius: var(--round); background: var(--fg); color: var(--bg); font-weight: 600; }
-.tag { padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
-.tag.good { background: #a9cdbe; }
+.tag { padding: 0.125rem 0.625rem; border-radius: 3px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.tag.good { background: #c6e0d3; }
 .tag.bad { background: var(--red); color: #fff; }
-.gold { background: var(--gold); color: #0b1325; border-radius: 10px; }
+.gold { background: var(--gold); color: #0b241c; border-radius: 3px; }
 
 /* ---- frame ---- */
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
 .app > main { flex: 1 1 auto; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.5rem clamp(1rem, 3vw, 2.5rem); }
-.app:not(.celadon) .top { border-bottom: 1px solid var(--line); }
-.brand { display: inline-flex; align-items: center; gap: 0.5rem; }
-.brand strong { font-size: 1.625rem; line-height: 1; font-weight: 750; }
+.app:not(.green) .top { border-bottom: 1px solid var(--line); }
 .simulated { color: var(--soft); }
 .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .tools button { min-height: 2.5rem; padding: 0.25rem 0.75rem; font-size: 1rem; }
-.note { position: sticky; top: 0; z-index: 2; padding: 0.75rem clamp(1rem, 3vw, 2.5rem); background: #0b1325; color: #fff; font-weight: 600; }
+.note { position: sticky; top: 0; z-index: 2; padding: 0.75rem clamp(1rem, 3vw, 2.5rem); background: #0b241c; color: #fff; font-weight: 600; }
 .foot { display: flex; flex-wrap: wrap; gap: 0.125rem 1.5rem; padding: 0.375rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--soft); }
+.foot { align-items: center; }
+.foot button { margin-left: auto; min-height: 2.5rem; color: var(--fg); }
 .message { min-height: 100dvh; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: clamp(1.25rem, 6vw, 6rem); }
 .message h1 { max-width: 16ch; font-size: clamp(2.75rem, 7vw, 5.5rem); line-height: 1; font-weight: 750; }
 .message p { max-width: 38rem; font-size: 1.25rem; }
 
-/* ---- opening: the scale has the room, the words stand in front of it ---- */
-.stage { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: calc(100dvh - 4rem); padding: 0 clamp(1rem, 3vw, 2.5rem) 2rem; }
-.stage > h1, .pitch { position: relative; z-index: 1; pointer-events: none; }
-.pitch > * { pointer-events: auto; }
-.opening h1 { font-size: clamp(3.25rem, min(9.2vw, 16.5dvh), 11rem); line-height: 0.84; font-weight: 800; letter-spacing: -0.025em; }
-.opening h1 span { display: block; }
-.scale { position: absolute; inset: 0 0 0 32%; }
-.scale canvas, .scale img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.scale canvas { opacity: 0; transition: opacity 300ms var(--ease); }
-.scale.on canvas { opacity: 1; }
-.pinned { position: absolute; left: 0; top: 0; width: max-content; font-size: 1.1875rem; line-height: 1.25; text-align: center; visibility: hidden; }
-.on .pinned { visibility: visible; }
-.pinned b { font-weight: 800; }
-/* no 3D here: the still picture, with the amounts in a row under it */
-.scale.off img { height: calc(100% - 4rem); }
-.off .pinned { visibility: visible; top: auto; bottom: 0; left: 14%; }
-.off .pinned + .pinned { left: auto; right: 6%; }
-.pitch { display: grid; gap: 1rem; max-width: 25rem; }
-.lead { font-size: 1.1875rem; }
-.opening .big { min-height: 3.75rem; font-size: 1.375rem; font-stretch: 85%; font-weight: 700; }
+.rupees { white-space: nowrap; }
+.rupees span { margin-right: 0.07em; } /* Eczar sets its rupee sign too close to the figure */
+
+/* ---- opening: what is wrong on the left, Midas weighing it on the right ---- */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: clamp(1.5rem, 4vw, 4rem); min-height: 100dvh; align-content: center; padding: 1rem clamp(1rem, 3vw, 2.5rem) 2.5rem; }
+.opening h1 { font-size: clamp(3rem, min(6.2vw, 12.5dvh), 7.5rem); line-height: 1; font-weight: 800; letter-spacing: -0.01em; }
+.opening h1 > span { display: block; }
+.stage .scale { grid-area: 1 / 2 / 3; align-self: center; }
+.pitch { display: grid; align-content: start; gap: 1.5rem; max-width: 34rem; padding-top: 1.75rem; }
+.lead { font-size: 1.3125rem; line-height: 1.45; }
+.opening .big { min-height: 3.5rem; font-size: 1.1875rem; font-weight: 700; }
+.opening .row .big:not(.main) { background: transparent; }
+.opening .row .big:not(.main):hover:not(:disabled) { background: var(--fill-hover); }
+
+/* ---- King Midas, who is the scale. Flat shapes, one outline, dot eyes ---- */
+.scale { margin: 0; }
+.midas { display: block; --post: var(--gold); --out: #fff; --ink: #0b241c; }
+.white .midas, .work .midas { --out: #0b241c; }
+.midas * { stroke-linecap: round; stroke-linejoin: round; }
+.midas .edge { fill: none; stroke: var(--out); stroke-width: 9; }
+.midas .arm { stroke: var(--ink); stroke-width: 26; }
+.midas .arm-fill { fill: none; stroke: #fff; stroke-width: 17; }
+.midas .head, .midas .hand { fill: var(--post); stroke: var(--ink); stroke-width: 4.5; }
+.midas .robe { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
+.midas .hem { fill: none; stroke: var(--gold); stroke-width: 12; stroke-linecap: butt; }
+.midas .crown { fill: #efe7da; stroke: var(--ink); stroke-width: 4.5; }
+.midas .gold-fill { fill: var(--gold); stroke: var(--ink); stroke-width: 4.5; }
+.midas .white { fill: #fff; stroke: var(--ink); stroke-width: 3.5; }
+.midas .pupils circle, .midas .dot, .midas .open { fill: var(--ink); }
+.midas .brows, .midas .mouth:not(.open), .midas .rupee { fill: none; stroke: var(--ink); stroke-width: 5; }
+.midas .rupee { stroke-width: 7; }
+.midas .string { fill: none; stroke: var(--out); stroke-width: 4; }
+.midas .pan { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
+.midas .iron { fill: #e8392b; stroke: var(--ink); stroke-width: 4; }
+.midas .iron-face { fill: none; stroke: #fff; stroke-width: 4; }
+.midas .iron-eye { fill: #fff; }
+.midas .g-out { fill: none; stroke: var(--ink); stroke-width: 19; }
+.midas .g-in { fill: none; stroke: var(--gold); stroke-width: 11; }
+.midas .g-beads { fill: none; stroke: #fff3cf; stroke-width: 5; stroke-dasharray: 0.01 3; }
+.midas .thin.g-out { stroke-width: 14; }
+.midas .thin.g-in { stroke-width: 7; }
+.midas .ink-ring { fill: none; stroke: var(--ink); stroke-width: 3.5; }
+.midas .gem { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+
+.midas .brows, .midas .flat, .midas .open, .midas.explain .smile, .midas.cheer .smile, .midas.worried .smile { opacity: 0; }
+.midas.explain .open, .midas.cheer .open, .midas.worried .flat, .midas.worried .brows { opacity: 1; }
+.midas .eyes { clip-path: inset(-4px) fill-box; animation: blink 5.5s infinite; }
+@keyframes blink { 0%, 95%, 100% { clip-path: inset(-4px) fill-box; } 97.5% { clip-path: inset(44% 0) fill-box; } }
+
+.midas.big { width: 100%; height: auto; max-height: 70dvh; overflow: visible; }
+.beam { transform: rotate(var(--to)); animation: tip 1.5s linear var(--lands) backwards; }
+.hang { transform: rotate(calc(-1 * var(--to))); animation: hang 1.5s linear var(--lands) backwards; }
+/* one swing past the mark and back; the pans turn against the beam, so they always hang straight */
+@keyframes tip { from { transform: rotate(var(--from)); animation-timing-function: ease-in-out; } 45% { transform: rotate(calc(var(--to) + 4deg)); animation-timing-function: ease-in-out; } 72% { transform: rotate(calc(var(--to) - 2deg)); animation-timing-function: ease-in-out; } }
+@keyframes hang { from { transform: rotate(calc(-1 * var(--from))); animation-timing-function: ease-in-out; } 45% { transform: rotate(calc(-1 * var(--to) - 4deg)); animation-timing-function: ease-in-out; } 72% { transform: rotate(calc(-1 * var(--to) + 2deg)); animation-timing-function: ease-in-out; } }
+.falls { animation: fall 420ms cubic-bezier(0.55, 0, 0.9, 0.5) backwards; }
+@keyframes fall { from { transform: translateY(-460px); } }
+/* he frowns until the gold has landed */
+.relieved .smile { animation: hide 1ms calc(var(--lands) + 0.5s) backwards; }
+.relieved .flat, .relieved .brows { animation: show 1ms calc(var(--lands) + 0.5s) backwards; }
+.relieved .pupils { transform: translate(4px, 2px); animation: look 1ms calc(var(--lands) - 0.4s) backwards; }
+.worried.big .pupils { transform: translate(-4px, 2px); }
+@keyframes hide { from { opacity: 0; } }
+@keyframes show { from { opacity: 1; } }
+@keyframes look { from { transform: translate(-4px, 2px); } }
+
+.scale figcaption { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 4%; padding-top: 1rem; font-size: 1.125rem; line-height: 1.35; text-align: center; }
+.scale b { white-space: nowrap; font-weight: 700; }
+
+.says { display: flex; align-items: center; gap: 0.875rem; min-width: 0; font-size: 1.0625rem; line-height: 1.4; }
+.says .midas { width: var(--king, 4.25rem); height: auto; flex-shrink: 0; }
+.says .card { font-family: var(--head); font-size: 1.375rem; font-weight: 800; }
 
 .pledges { padding: 3rem clamp(1rem, 3vw, 2.5rem); }
 .pledges header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding-bottom: 1.25rem; }
@@ -190,12 +244,6 @@ input[type="file"]::file-selector-button {
 .pledges ul { display: flex; flex-wrap: wrap; gap: 0.25rem 2rem; }
 .pledges table + p { padding-top: 1rem; }
 
-/* ---- the family table: a top with a thick edge and two legs, holding one loan's gold ---- */
-.tray { position: relative; margin-bottom: 0.875rem; border-bottom: 6px solid #4f8a76; }
-.tray::before, .tray::after { content: ""; position: absolute; top: calc(100% + 6px); width: 7px; height: 0.625rem; border-radius: 0 0 4px 4px; background: #4f8a76; }
-.tray::before { left: 1.25rem; }
-.tray::after { right: 1.25rem; }
-
 /* ---- changing the loans ---- */
 .household { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: start; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
 .household > header { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
@@ -208,19 +256,11 @@ input[type="file"]::file-selector-button {
 .fill h3 { margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .sample { display: flex; align-items: end; gap: 0.75rem; }
 .sample img { display: block; border-radius: 4px; object-fit: cover; object-position: top; }
-.check-numbers { padding: 0.625rem 0.875rem; border-radius: var(--round); background: #a9cdbe; }
+.check-numbers { padding: 0.625rem 0.875rem; border-radius: var(--round); background: #efe7da; color: #0b241c; }
 
-/* ---- the parrot, who is Midas ---- */
-.parrot { display: flex; align-items: flex-start; gap: 0.75rem; min-width: 0; }
-.bird { width: var(--bird, 4.5rem); height: auto; flex-shrink: 0; overflow: visible; }
-.bubble { position: relative; min-width: 0; padding: 0.625rem 0.875rem; border-radius: 16px; background: var(--fill); border: 1.5px solid var(--line); font-weight: 500; line-height: 1.35; }
-.bubble::before { content: ""; position: absolute; left: -0.45rem; top: 1rem; width: 0.75rem; height: 0.75rem; background: inherit; border: inherit; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
-.celadon .bubble { background: #fff; }
-.fortune { display: inline-block; margin-top: 0.375rem; padding: 0.25rem 0.625rem; border-radius: 8px; background: #fff; color: #0b1325; border: 1.5px solid #0b1325; font-weight: 700; transform: rotate(-2deg); }
-.household header .parrot { --bird: 5.5rem; max-width: 34rem; }
-.letters .parrot { max-width: 34rem; }
+.household header .says { --king: 5rem; }
+.letters .says { max-width: 34rem; }
 .call-head { display: grid; gap: 0.5rem; padding: 0.75rem 1.5rem 0.625rem; border-bottom: 1px solid var(--line); }
-.call-head .parrot { --bird: 3.75rem; }
 
 /* ---- the rescue: the call beside the work ---- */
 .desk { display: grid; grid-template-columns: clamp(22rem, 31vw, 30rem) minmax(0, 1fr); min-height: 0; }
@@ -230,9 +270,9 @@ input[type="file"]::file-selector-button {
 .log li { max-width: 34rem; }
 .log .who { font-size: 0.9375rem; font-weight: 600; color: var(--soft); }
 .log .midas, .log .person { padding: 0.5rem 0.875rem 0.625rem; background: var(--fill); }
-.log .midas { align-self: flex-start; border-radius: 16px 16px 16px 4px; }
-.log .person { align-self: flex-end; border-radius: 16px 16px 4px 16px; }
-.celadon .log .person { background: #fff; }
+.log .midas { align-self: flex-start; border-radius: 3px; }
+.log .person { align-self: flex-end; border-radius: 3px; }
+.green .log .person { --soft: #45594f; background: #fff; color: #0b241c; }
 .log .newest > p:not(.meaning) { font-size: 1.25rem; line-height: 1.4; font-weight: 550; }
 
 .dock { display: grid; align-content: start; gap: 0.875rem; padding: 1rem 1.5rem 0.5rem; border-top: 1px solid var(--line); }
@@ -240,7 +280,7 @@ input[type="file"]::file-selector-button {
 .mic { display: grid; gap: 0.375rem; }
 .mic .main { min-height: 3.5rem; font-size: 1.1875rem; }
 .talk { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.talk.recording, .talk.recording:hover:not(:disabled) { background: #fff; border-color: var(--fg); color: #0b1325; box-shadow: inset 0 0 0 2px #0b1325; }
+.talk.recording, .talk.recording:hover:not(:disabled) { background: #fff; border-color: var(--fg); color: #0b241c; box-shadow: inset 0 0 0 2px #0b241c; }
 
 .heard { display: grid; justify-items: start; gap: 0.25rem; }
 .heard > p:first-child { color: var(--soft); }
@@ -293,7 +333,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .tray { display: flex; gap: 4px; align-items: stretch; min-height: 5rem; padding: 4px; border-radius: var(--round); background: var(--tray); transition: background-color 250ms var(--ease); }
 .covered .tray { background: var(--tray-covered); }
 .tray:has(> :nth-child(6)) { flex-wrap: wrap; }
-.tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 10px; }
+.tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 3px; }
 .tray > .jewel, .tray > .hole { min-width: 7.5rem; display: grid; align-content: center; padding: 0.375rem 0.625rem; line-height: 1.25; overflow-wrap: anywhere; }
 .jewel { position: relative; }
 .jewel b { display: flex; align-items: center; gap: 0.375rem; font-size: 1.125rem; white-space: nowrap; }
@@ -301,7 +341,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .jewel > span { font-size: 0.9375rem; }
 .jewel .keep { display: inline-flex; align-items: center; gap: 0.25rem; }
 .hole { border: 1.5px dashed var(--edge); font-size: 0.9375rem; color: var(--soft); }
-.cash { background: repeating-linear-gradient(to top, #0b1325 0 8px, transparent 8px 10px); } /* drawn as a stack of notes */
+.cash { background: repeating-linear-gradient(to top, #0b241c 0 8px, transparent 8px 10px); } /* drawn as a stack of notes */
 .lacks { background: var(--red); color: #fff; }
 .tray > .cash, .tray > .lacks { min-width: 6px; }
 .tray > p { align-self: center; padding: 0 0.5rem; line-height: 1.2; }
@@ -323,17 +363,15 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 
 /* ---- laptop: the call and the work scroll on their own, so neither leaves the screen ---- */
 @media (min-width: 64rem) and (min-height: 36rem) {
-  .app:not(.celadon) { height: 100dvh; }
+  .app:not(.green) { height: 100dvh; }
   .work { overflow-y: auto; }
   /* Meena's yes and no stay in view, however long the Tamil above them is */
   .dock .tamil { font-size: clamp(1.1875rem, 2.9dvh, 1.5rem); line-height: 1.4; }
-  .indigo .dock, .indigo .dock > .row { background: inherit; } /* so both follow the pane while it changes colour */
-  .indigo .dock > .row { position: sticky; bottom: 0; padding-block: 0.5rem; }
+  .bright .dock, .bright .dock > .row { background: inherit; } /* so both follow the pane while it changes colour */
+  .bright .dock > .row { position: sticky; bottom: 0; padding-block: 0.5rem; }
   .dock { max-height: calc(100dvh - 24rem); overflow-y: auto; }
 }
-@media (min-width: 64rem) { .opening h1 { max-width: 6.3em; } } /* clear of the parrot, whatever the family */
 @media (min-width: 64rem) and (max-width: 80rem) {
-  .pitch { max-width: 18rem; }
   .plan { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1fr); }
   .reason { grid-column: 1 / -1; }
 }
@@ -341,14 +379,13 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 /* ---- tablet and phone: one column, with the cash figure always in view ---- */
 @media (max-width: 63.99rem) {
   .household { grid-template-columns: minmax(0, 1fr); }
-  .stage { min-height: calc(100dvh - 5rem); padding-bottom: 1rem; }
-  .opening h1 { font-size: min(14.6vw, 8rem, 24dvh); }
-  .scale { position: relative; inset: auto; flex: 1 1 17rem; margin-inline: -1rem; }
-  .pinned { font-size: clamp(0.8125rem, 4.1vw, 1.1875rem); line-height: 1.15; }
-  .pinned b { display: block; }
-  .off .pinned { left: 1rem; }
-  .off .pinned + .pinned { right: 1rem; }
-  .pitch { gap: 0.625rem; max-width: none; }
+  .stage { display: flex; flex-direction: column; min-height: 100dvh; padding: 1.25rem 1rem 1rem; }
+  .opening h1 { font-size: clamp(2.75rem, 13vw, 6.5rem); }
+  .stage .scale { flex: 1 1 auto; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-block: 0.75rem; }
+  .midas.big { max-height: 28dvh; }
+  .scale figcaption { padding-top: 0.5rem; font-size: 0.9375rem; line-height: 1.25; }
+  .pitch { gap: 0.75rem; max-width: none; padding-top: 0; }
+  .lead { font-size: 1.0625rem; line-height: 1.4; }
   .opening .big { min-height: 3.25rem; }
   .fill { order: 1; }
   .desk { display: flex; flex-direction: column; }
@@ -367,8 +404,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .letters h2 { scroll-margin-top: 9rem; }
 }
 @media (max-width: 40rem) {
-  .celadon .simulated { order: 1; width: 100%; line-height: 1.1; }
-  .app:not(.celadon) .tools { margin-left: 0; width: 100%; }
+  .green .simulated { order: 1; width: 100%; line-height: 1.1; }
+  .app:not(.green) .tools { margin-left: 0; width: 100%; }
   .top { column-gap: 0.75rem; }
   .opening .row button { flex: 1 1 100%; }
   .pledges header button { margin-left: 0; }

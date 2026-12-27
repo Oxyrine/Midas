@@ -5,7 +5,7 @@ import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
-import { MidasMark, RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
+import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
 import { useRecorder } from "./useRecorder";
 import { useSpeaker } from "./useSpeaker";
 
@@ -92,7 +92,7 @@ export default function App() {
 
   if (ended)
     return (
-      <main className="message celadon">
+      <main className="message green">
         <h1>This call ended because the demo restarted</h1>
         <p>Midas keeps calls in memory only, so nothing from it was saved.</p>
         <button className="main" disabled={busy} onClick={() => begin(start)}>
@@ -104,7 +104,7 @@ export default function App() {
 
   if (!view)
     return (
-      <main className="message celadon">
+      <main className="message green">
         <h1>Midas</h1>
         {note ? (
           <>
@@ -120,41 +120,43 @@ export default function App() {
     );
 
   const opening = view.phase === "start";
+  const micOn = mic.state === "on" || mic.state === "recording";
+  const mute = (
+    <button type="button" className="icon-btn" onClick={speaker.toggle}>
+      {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
+      <span>{speaker.muted ? "Unmute" : "Mute"}</span>
+    </button>
+  );
   return (
-    <div className={opening ? "app celadon" : "app"}>
+    <div className={opening ? "app green" : "app"}>
       <a className="skip" href="#main">
         Skip to the call
       </a>
-      <header className="top">
-        <div className="brand">
-          <MidasMark />
-          <strong>Midas</strong>
-        </div>
-        <span className="simulated">Simulated lenders. Made-up family.</span>
-        <div className="tools">
-          <button type="button" className="icon-btn" onClick={speaker.toggle}>
-            {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
-            <span>{speaker.muted ? "Unmute" : "Mute"}</span>
-          </button>
-          {(mic.state === "on" || mic.state === "recording") && (
-            <button type="button" onClick={mic.turnOff}>
-              Turn off mic
-            </button>
-          )}
-          {!opening && (
-            <>
-              <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
-                <UndoIcon />
-                <span>Undo</span>
+      {(!opening || micOn) && (
+        <header className="top">
+          {!opening && <span className="simulated">Simulated lenders. Made-up family.</span>}
+          <div className="tools">
+            {!opening && mute}
+            {micOn && (
+              <button type="button" onClick={mic.turnOff}>
+                Turn off mic
               </button>
-              <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
-                <RefreshIcon />
-                <span>Start over</span>
-              </button>
-            </>
-          )}
-        </div>
-      </header>
+            )}
+            {!opening && (
+              <>
+                <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+                  <UndoIcon />
+                  <span>Undo</span>
+                </button>
+                <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
+                  <RefreshIcon />
+                  <span>Start over</span>
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+      )}
       {note && (
         <p className="note" role="alert">
           {note}
@@ -176,6 +178,7 @@ export default function App() {
         <span>This is a demo, not financial advice.</span>
         {view.mode === "replay" && <span>Running on saved Sarvam answers, so new wording opens the answer buttons.</span>}
         {view.mode !== "replay" && view.credits_left <= 0 && <span>Today's Sarvam credits are used up. The answer buttons still work.</span>}
+        {opening && mute}
       </footer>
     </div>
   );

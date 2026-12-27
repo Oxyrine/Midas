@@ -4,6 +4,7 @@ import type { Send } from "../App";
 import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
+import { Rupees } from "./Midas";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
 import { VolumeIcon } from "./Icons";
 import Talk from "./Talk";
@@ -265,7 +266,7 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
         <p>Midas could not settle this number by voice. Type it if you have it in front of you.</p>
       ) : (
         <>
-          <p className="amount">{amountText(item.topic, item.amount!)}</p>
+          <p className="amount">{isRupees(item.topic) ? <Rupees n={item.amount!} /> : amountText(item.topic, item.amount!)}</p>
           <p className="quote">
             They said: <q lang={langOf({ text: item.quote })}>{item.quote}</q>
           </p>

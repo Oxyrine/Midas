@@ -5,7 +5,7 @@ import { shrinkNoticeImage } from "../noticeImage";
 import { useRecorder } from "../useRecorder";
 import { rupees } from "../words";
 import Talk from "./Talk";
-import Parrot from "./Parrot";
+import Midas from "./Midas";
 
 type Jewel = { name: string; value: string; must_keep: boolean };
 type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
@@ -151,7 +151,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             Change the loans
           </h1>
           <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
-          <Parrot pose="listen">Tell me what's pledged and what's owed. Made-up details only.</Parrot>
+          <Midas mood="listen">Tell me what's pledged and what's owed. Made-up details only.</Midas>
         </header>
 
         <div className="editor">

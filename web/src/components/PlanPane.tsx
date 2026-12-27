@@ -1,5 +1,6 @@
 import type { View } from "../api";
 import { isRupees, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { Rupees } from "./Midas";
 
 const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "tag good", partly_fixed: "tag bad" };
 
@@ -15,7 +16,9 @@ export default function PlanPane({ view }: { view: View }) {
           Cash needed now <span className={TONE[view.status] ?? "tag"}>{STATUS[view.status]}</span>
         </h2>
         <p className="figure" aria-live="polite">
-          <b key={plan.cash_now}>{rupees(plan.cash_now)}</b>
+          <b key={plan.cash_now}>
+            <Rupees n={plan.cash_now} />
+          </b>
         </p>
         <div className="terms">
           {fees.map((p) => (

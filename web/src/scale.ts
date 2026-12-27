@@ -5,16 +5,14 @@ export type Load = {
   weights: { loan: string; amount: number }[];
   gold: { loan: string; name: string; value: number }[];
   room: { loan: string; amount: number }[];
-  /** How far the beam hangs, for drawing only: 1 is hard towards the iron, 0 is level, below 0 is towards the gold. */
+  /** How far the beam hangs, for drawing only: 1 is hard towards the iron, 0 is level, -1 is hard towards the gold. */
   apart: number;
   together: number;
 };
 
 const LEAST = 0.14; // a gap that is not zero must be seen
 
-const MOST_SPARE = 0.5; // the empty pan rises on the headline's side, so it stops below the words
-
-const lean = (n: number) => (n === 0 ? 0 : Math.sign(n) * Math.min(n > 0 ? 1 : MOST_SPARE, Math.max(LEAST, Math.abs(n))));
+const lean = (n: number) => (n === 0 ? 0 : Math.sign(n) * Math.min(1, Math.max(LEAST, Math.abs(n))));
 
 /** The opening screen: every loan alone, then all the gold counted together. */
 export function openingLoad({ loans, opening }: Pick<View, "loans" | "opening">): Load {

@@ -4,7 +4,7 @@ import type { View } from "../api";
 import { openingLoad } from "../scale";
 import { jewelName, rupees } from "../words";
 import HouseholdForm from "./HouseholdForm";
-import Scale from "./Scale";
+import { Rupees, Scale } from "./Midas";
 
 type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void };
 
@@ -45,7 +45,7 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
               Play the lender yourself
             </button>
           </div>
-          <p className="small">What you type or say is sent to Sarvam to be understood. Use made-up details only.</p>
+          <p className="small">The lenders are simulated and the family is made up. What you type or say is sent to Sarvam, so use made-up details only.</p>
         </div>
       </section>
       <section className="pledges" aria-labelledby="pledges-title">
@@ -99,11 +99,11 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
 
 function Headline({ one_by_one, together, several }: { one_by_one: number; together: number; several: boolean }) {
   if (one_by_one <= 0) return <h1>{several ? "Every gold loan is within its limit" : "This gold loan is within its limit"}</h1>;
-  if (!several) return <h1>This gold loan is {rupees(one_by_one)} over its limit</h1>;
+  if (!several) return <h1>This gold loan is <Rupees n={one_by_one} /> over its limit</h1>;
   return (
     <h1>
-      <span>{rupees(one_by_one)} one by one, </span>
-      <span>{together < 0 ? rupees(-together) : "nothing"} together</span>
+      <span><Rupees n={one_by_one} /> one by one, </span>
+      <span>{together < 0 ? <Rupees n={-together} /> : "nothing"} together</span>
     </h1>
   );
 }
