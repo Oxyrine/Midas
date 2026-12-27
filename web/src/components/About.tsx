@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { fetchSampleLetter, type LetterDraft, type LetterLanguage } from "../api";
+import Languages from "./Languages";
+
 const REPO = "https://github.com/Oxyrine/Midas";
 
 const QUESTIONS = [
@@ -10,7 +14,7 @@ const QUESTIONS = [
 ] as const;
 
 /** Under the opening screen: how a rescue goes, what the family is left with, and where Midas stops. */
-export default function About() {
+export default function About({ languages, ...choice }: { languages: LetterLanguage[]; language: string; setLanguage: (code: string) => void }) {
   return (
     <div className="about white">
       <section className="how" id="how" aria-labelledby="how-title">
@@ -36,17 +40,7 @@ export default function About() {
         <img src="/call.webp" width="1440" height="860" loading="lazy" alt="A call in Midas. On the left, lender C is asked if it will give back one bangle, with four answers to choose from. On the right are the cash needed now, the plan and the gold on each loan." />
       </section>
 
-      <section className="by-post" id="letters" aria-labelledby="by-post-title">
-        <div>
-          <h2 id="by-post-title">Letters in ten languages</h2>
-          <p>
-            A spoken yes is easy to forget. Midas drafts a letter to each lender in the plan, in English beside Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi, Bengali,
-            Gujarati, Punjabi or Odia.
-          </p>
-          <p>You check it, print it and send it.</p>
-        </div>
-        <img src="/letter.webp" width="961" height="472" loading="lazy" alt="A letter to lender A in Tamil beside the same letter in English, asking it to confirm in writing that it will take one more bangle" />
-      </section>
+      <SampleLetter languages={languages} {...choice} />
 
       <section className="never" aria-labelledby="never-title">
         <h2 id="never-title">What Midas never does</h2>
@@ -70,6 +64,68 @@ export default function About() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** The demo family's letter, in whichever language the visitor picks. */
+function SampleLetter({ languages, language, setLanguage }: { languages: LetterLanguage[]; language: string; setLanguage: (code: string) => void }) {
+  const [letter, setLetter] = useState<LetterDraft | null>(null);
+  const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setError("");
+    fetchSampleLetter(language).then(
+      (l) => alive && setLetter(l),
+      (e: Error) => alive && setError(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [language, tries]);
+  return (
+    <section className="by-post" id="letters" aria-labelledby="by-post-title">
+      <div>
+        <h2 id="by-post-title">Letters in ten languages</h2>
+        <p>A spoken yes is easy to forget. After the calls, Midas drafts a letter to each lender in the plan. You check it, print it and send it.</p>
+        <p id="pick-language">Pick a language to read a sample.</p>
+        <Languages
+          all={languages}
+          chosen={language}
+          labelledBy="pick-language"
+          pick={(code) => {
+            setLanguage(code);
+            setTries((n) => n + 1); // the same language again tries a failed letter again
+          }}
+        />
+      </div>
+      <div className="sample-letter" aria-live="polite">
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+        {letter && !error && (
+          <div className="letter-grid">
+            {letter.translated && (
+              <div className="letter-sheet">
+                <h3>{letter.language_name}</h3>
+                <pre className="letter-body" lang={letter.lang}>
+                  {letter.translated}
+                </pre>
+              </div>
+            )}
+            <div className="letter-sheet">
+              <h3>English</h3>
+              <pre className="letter-body" lang="en">
+                {letter.english}
+              </pre>
+            </div>
+          </div>
+        )}
+        {letter && !error && letter.translated && letter.language !== "ta-IN" && <p className="small">Machine translated, then corrected. Check it before sending.</p>}
+      </div>
+    </section>
   );
 }
 

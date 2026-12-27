@@ -16,8 +16,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api import store
-from api.call import LINES, NotNow
-from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, Start, Text, Written
+from api.call import LINES, Call, NotNow
+from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, LetterLanguage, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import NotRecorded, Sarvam
@@ -286,6 +286,13 @@ def letter(sid: str, body: LetterAsk):
         if not any(item["loan"] == body.loan for item in letters_for(s.call)):
             raise HTTPException(404, "no letter is needed for that lender")
         return draft_letter(sarvam, s.call.rescue, body.loan, body.language)
+
+
+@app.get("/api/sample-letter")
+@functools.cache
+def sample_letter(language: LetterLanguage = "ta-IN"):
+    """The demo family's letter to lender A, for the opening page. Nobody's call is needed, and it reads saved words only."""
+    return draft_letter(saved, Call("judge").rescue, "A", language)
 
 
 @app.get("/api/sample-notice.png")

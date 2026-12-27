@@ -156,6 +156,13 @@ export async function fetchLetter(view: View, loan: string, language = "ta-IN"):
   throw new Refused("Could not load that letter. Try again.");
 }
 
+/** The demo family's letter to lender A, to read before any call. */
+export async function fetchSampleLetter(language: string): Promise<LetterDraft> {
+  const r = await fetch(`/api/sample-letter?${new URLSearchParams({ language })}`, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!r?.ok) throw new Refused("Could not load that letter. Check your internet, then pick the language again.");
+  return r.json();
+}
+
 /** Read the built-in made-up notice. Never changes the call. */
 export async function readSampleNotice(view: View): Promise<NoticeFields> {
   const r = await fetch(`/api/sessions/${view.id}/notice/sample`, {

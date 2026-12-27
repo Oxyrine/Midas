@@ -42,6 +42,23 @@ export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees
 
 export const loansText = (ids: string[], word = "Loan") => `${word}${ids.length === 1 ? "" : "s"} ${ids.join(" and ")}`;
 
+/** Each letter language as its own readers write it. */
+const OWN_NAMES: Record<string, string> = {
+  "ta-IN": "தமிழ்",
+  "hi-IN": "हिन्दी",
+  "te-IN": "తెలుగు",
+  "kn-IN": "ಕನ್ನಡ",
+  "ml-IN": "മലയാളം",
+  "mr-IN": "मराठी",
+  "bn-IN": "বাংলা",
+  "gu-IN": "ગુજરાતી",
+  "pa-IN": "ਪੰਜਾਬੀ",
+  "od-IN": "ଓଡ଼ିଆ",
+};
+export const ownName = (language: { code: string; name: string }) => OWN_NAMES[language.code] ?? language.name;
+/** The code a browser knows: everything before the dash, except that it calls Odia "or". */
+export const htmlLang = (code: string) => (code === "od-IN" ? "or" : code.split("-")[0]);
+
 /** So the right voice and letters are used. Midas speaks Hindi in Roman letters. */
 export function langOf(line: Pick<Line, "text" | "language">) {
   if (/[\u0B80-\u0BFF]/.test(line.text)) return "ta";

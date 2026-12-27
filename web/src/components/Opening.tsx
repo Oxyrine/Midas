@@ -4,12 +4,13 @@ import type { View } from "../api";
 import { openingLoad } from "../scale";
 import { jewelName, rupees } from "../words";
 import HouseholdForm from "./HouseholdForm";
+import Languages from "./Languages";
 import { Rupees, Scale } from "./Midas";
 import Story, { storyOf } from "./Story";
 
-type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void };
+type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void; setLanguage: (code: string) => void };
 
-export default function Opening({ view, busy, send, turnOffMic, playLender }: Props) {
+export default function Opening({ view, busy, send, turnOffMic, playLender, setLanguage }: Props) {
   const [editing, setEditing] = useState(false);
   const [story, setStory] = useState<"new" | "open" | "told">("new");
   const change = useRef<HTMLButtonElement>(null);
@@ -64,6 +65,17 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
             </button>
           </div>
           <p className="small">Lenders are simulated in this version. What you type or say is sent to Sarvam, so please don't enter anyone's real details.</p>
+        </div>
+        <div className="speaks">
+          <p id="speaks">Letters in ten languages</p>
+          <Languages
+            all={view.letter_languages}
+            labelledBy="speaks"
+            pick={(code) => {
+              setLanguage(code);
+              document.getElementById("letters")?.scrollIntoView();
+            }}
+          />
         </div>
       </section>
       <section className="pledges" aria-labelledby="pledges-title">

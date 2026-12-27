@@ -3,12 +3,14 @@ import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
 import Midas from "./Midas";
+import { ownName } from "../words";
 
-export default function Letters({ view, items, busy, send }: { view: View; items: LetterItem[]; busy: boolean; send: Send }) {
+type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
+
+export default function Letters({ view, items, busy, send, language, setLanguage }: Props) {
   const nextLoan = items.find((i) => i.next_topic !== null)?.loan ?? items[0]!.loan;
   const languages = view.letter_languages.length > 0 ? view.letter_languages : [{ code: "ta-IN", name: "Tamil" }];
   const [selectedLoan, setSelectedLoan] = useState(nextLoan);
-  const [language, setLanguage] = useState(languages[0]!.code);
   const [draft, setDraft] = useState<LetterDraft | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -90,7 +92,7 @@ export default function Letters({ view, items, busy, send }: { view: View; items
           <select value={language} onChange={(e) => setLanguage(e.target.value)}>
             {languages.map((lang) => (
               <option key={lang.code} value={lang.code}>
-                {lang.name}
+                {lang.name} {ownName(lang)}
               </option>
             ))}
           </select>

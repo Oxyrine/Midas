@@ -50,9 +50,12 @@ class Written(Change):
     what: Annotated[str, StringConstraints(max_length=80)]
 
 
+LetterLanguage = Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]
+
+
 class LetterAsk(Strict):
     loan: Literal["A", "B", "C"]
-    language: Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"] = "ta-IN"
+    language: LetterLanguage = "ta-IN"
 
 
 class Jewel(Strict):

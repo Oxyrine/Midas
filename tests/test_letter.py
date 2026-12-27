@@ -376,3 +376,19 @@ def test_one_day_is_not_plural(days, words):
     rescue.hear("B", [fact("takes", "no"), fact("joins", "no")])
     rescue.hear("C", [fact("joins", "no"), fact("frees", "no"), fact("payoff", amount=20_400), fact("release_days", amount=days)])
     assert words in draft_letter(None, rescue, "C")["english"]
+
+
+def test_a_visitor_can_read_a_sample_letter_before_any_call(monkeypatch):
+    monkeypatch.setattr(main, "sarvam", Sarvam(mode="live", limit=10, sdk=ExplodingSDK()))
+    http = TestClient(main.app, raise_server_exceptions=False)
+    english = set()
+    for code, (name, lang, _) in LANGUAGES.items():
+        r = http.get("/api/sample-letter", params={"language": code})
+        assert r.status_code == 200, r.text
+        letter = r.json()
+        assert (letter["language_name"], letter["lang"], letter["english_only"]) == (name, lang, False)
+        for figure in ("₹1,50,000", "85%"):
+            assert figure in letter["translated"] and figure in letter["english"]
+        english.add(letter["english"])
+    assert len(english) == 1  # the same letter in every language
+    assert http.get("/api/sample-letter", params={"language": "fr-FR"}).status_code == 422

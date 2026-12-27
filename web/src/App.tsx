@@ -30,6 +30,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [ended, setEnded] = useState(false);
+  const [language, setLanguage] = useState("ta-IN"); // for letters: what a visitor picks on the opening screen still holds after the calls
   const working = useRef(false);
   const speaker = useSpeaker();
   const play = useRef(speaker.play);
@@ -157,8 +158,8 @@ export default function App() {
       )}
       {opening ? (
         <>
-          <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} />
-          <About />
+          <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} setLanguage={setLanguage} />
+          <About languages={view.letter_languages} language={language} setLanguage={setLanguage} />
         </>
       ) : (
         <main id="main" className="desk">
@@ -166,7 +167,7 @@ export default function App() {
           <div className="work">
             <PlanPane view={view} />
             <LoanBoard view={view} />
-            {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} />}
+            {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} language={language} setLanguage={setLanguage} />}
           </div>
         </main>
       )}
