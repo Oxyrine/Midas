@@ -10,14 +10,14 @@
     "@fontsource-variable/anek-devanagari": "^6.0.0",
     "@fontsource-variable/anek-latin": "^6.0.0",
     "@fontsource-variable/anek-tamil": "^6.0.0",
-    "@fontsource-variable/baloo-2": "^6.0.0",
-    "@fontsource-variable/baloo-thambi-2": "^6.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
