@@ -34,7 +34,7 @@ export function storyOf(view: View): Step[] {
     },
     {
       title: "The lenders must agree, so I call them and ask",
-      text: "You pretend to be the lender. Press an answer, type one or say it, then watch the cash needed change. Nobody is on the other end, so you can't break anything.",
+      text: "You pretend to be the lender. Press an answer, type one or say it, then watch the cash needed change. The lenders here are simulated, so you can't break anything.",
     },
   ];
 }

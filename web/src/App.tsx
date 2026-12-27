@@ -3,6 +3,7 @@ import { change, readCall, Refused, speak, startCall, type View } from "./api";
 import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
+import About, { SiteFooter } from "./components/About";
 import Header from "./components/Header";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
@@ -94,7 +95,7 @@ export default function App() {
   if (ended)
     return (
       <main className="message green">
-        <h1>This call ended because the demo restarted</h1>
+        <h1>This call ended because Midas restarted</h1>
         <p>Midas keeps calls in memory only, so nothing from it was saved.</p>
         <button className="main" disabled={busy} onClick={() => begin(start)}>
           Start again
@@ -115,7 +116,7 @@ export default function App() {
             </button>
           </>
         ) : (
-          <p role="status">Opening the family's loans. If the demo was asleep, this takes about a minute.</p>
+          <p role="status">Opening the family's loans. The first visit can take about a minute.</p>
         )}
       </main>
     );
@@ -124,9 +125,9 @@ export default function App() {
   return (
     <div className={opening ? "app green" : "app"}>
       <a className="skip" href="#main">
-        Skip to the call
+        Skip to the main part
       </a>
-      <Header wide={opening} note={opening ? "The gold loan rescue desk" : undefined}>
+      <Header wide={opening}>
         <button type="button" className="icon-btn" onClick={speaker.toggle}>
           {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
           <span>{speaker.muted ? "Unmute" : "Mute"}</span>
@@ -155,7 +156,10 @@ export default function App() {
         </p>
       )}
       {opening ? (
-        <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} />
+        <>
+          <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} />
+          <About />
+        </>
       ) : (
         <main id="main" className="desk">
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
@@ -166,11 +170,18 @@ export default function App() {
           </div>
         </main>
       )}
-      <footer className="foot">
-        <span>This is a demo with simulated lenders and a made-up family, not financial advice.</span>
-        {view.mode === "replay" && <span>Running on saved Sarvam answers, so new wording opens the answer buttons.</span>}
-        {view.mode !== "replay" && view.credits_left <= 0 && <span>Today's Sarvam credits are used up. The answer buttons still work.</span>}
-      </footer>
+      {opening ? (
+        <SiteFooter />
+      ) : (
+        <footer className="foot">
+          <span>Lenders are simulated in this version. This is not financial advice.</span>
+          {view.mode === "replay" && <span>Offline copy: if Midas misses an answer, press a button instead.</span>}
+          {view.mode !== "replay" && view.credits_left <= 0 && <span>Midas can't take new wording right now. The answer buttons still work.</span>}
+          <a href="/privacy/" target="_blank" rel="noreferrer">
+            Privacy and use
+          </a>
+        </footer>
+      )}
     </div>
   );
 }

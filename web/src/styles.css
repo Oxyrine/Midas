@@ -151,12 +151,15 @@ input[type="file"]::file-selector-button {
 .top > * { position: relative; }
 .necklace { grid-column: 2; }
 .tools { grid-column: 3; }
-.note-left { color: var(--soft); line-height: 1.25; }
+.links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.links a, .site-foot a, .foot a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+.links a { padding-block: 0.5rem; text-decoration: none; font-weight: 500; }
+.links a:hover { text-decoration: underline; }
 .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .tools button { min-height: 2.5rem; padding: 0.25rem 0.75rem; font-size: 1rem; }
 .necklace { display: block; width: 13.5rem; height: auto; overflow: visible; }
 .wide .necklace { width: 24rem; }
-.wide .note-left, .wide .tools { padding-top: 2.75rem; }
+.wide .links, .wide .tools { padding-top: 2.75rem; }
 .top .garland { position: absolute; inset: 0; width: 100%; height: 3rem; overflow: hidden; }
 .beads { fill: none; stroke: var(--gold); stroke-width: 5.5; stroke-linecap: round; stroke-dasharray: 0.01 8; }
 .drop, .pendant text { fill: var(--gold); }
@@ -178,7 +181,8 @@ input[type="file"]::file-selector-button {
 /* ---- opening: what is wrong on the left, Midas weighing it on the right ---- */
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: clamp(1.5rem, 4vw, 4rem); min-height: calc(100dvh - 6.75rem); align-content: center; padding: 1rem clamp(1rem, 3vw, 2.5rem) 2.5rem; }
 .opening h1 { font-size: clamp(3rem, min(6.2vw, 12.5dvh), 7.5rem); line-height: 1; font-weight: 800; letter-spacing: -0.01em; }
-.opening h1 > span { display: block; }
+.sum { padding-top: 1.25rem; font: 800 clamp(1.375rem, 2.3vw, 2.125rem)/1.15 var(--head); text-align: center; }
+.stage > h1 { align-self: end; }
 .weighing, .story .scale { grid-area: 1 / 2 / 3; align-self: center; }
 .weighing { display: grid; }
 
@@ -275,6 +279,40 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 .pledges :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .pledges ul { display: flex; flex-wrap: wrap; gap: 0.25rem 2rem; }
 .pledges table + p { padding-top: 1rem; }
+
+/* ---- what Midas is, under the opening screen ---- */
+.about > section { padding: clamp(3rem, 7vw, 6rem) clamp(1rem, 3vw, 2.5rem); }
+.about h2 { font-size: clamp(2.25rem, 4.6vw, 4rem); line-height: 1.02; font-weight: 800; }
+.about h3 { font-size: 1.5rem; }
+.about p, .about li { font-size: 1.1875rem; line-height: 1.5; }
+.about img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--round); }
+.how, .by-post, .never, .questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 2.5rem clamp(2rem, 5vw, 5rem); }
+.how { grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.2fr); align-items: center; }
+.how h2 { grid-column: 1 / -1; }
+.how ol { display: grid; gap: 1.5rem; }
+.by-post { align-items: center; background: #c6e0d3; }
+.by-post p { max-width: 34rem; padding-top: 1.25rem; }
+.never li { padding: 1rem 0; border-top: 1px solid var(--line); font-size: clamp(1.25rem, 1.9vw, 1.625rem); line-height: 1.3; font-weight: 500; }
+.never li:last-child, .questions details:last-child { border-bottom: 1px solid var(--line); }
+.about > .questions { padding-top: 0; scroll-margin-top: 3rem; }
+.questions details { border-top: 1px solid var(--line); }
+.questions summary { padding: 1rem 0; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+.questions details p { max-width: 40rem; padding: 0 0 1.25rem 1.25rem; }
+.site-foot { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem clamp(2rem, 5vw, 5rem); align-items: baseline; padding: 3rem clamp(1rem, 3vw, 2.5rem); }
+.site-foot nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; justify-content: flex-end; }
+.site-foot a { padding-block: 0.375rem; }
+.site-foot .small { grid-column: 1 / -1; }
+.site-name { color: var(--gold); font: 800 2.5rem/1 var(--head); }
+
+/* ---- pages with only words on them ---- */
+.page-top { padding: 1rem clamp(1rem, 3vw, 2.5rem); }
+.page-top a { display: inline-flex; align-items: center; gap: 0.75rem; color: var(--gold); font: 800 2rem/1 var(--head); text-decoration: none; }
+.page { max-width: 46rem; padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 3vw, 2.5rem) 5rem; }
+.page h1 { font-size: clamp(2.75rem, 6vw, 5rem); line-height: 1; font-weight: 800; }
+.page h1 + p { padding-top: 0.75rem; }
+.page h2 { padding: 2.25rem 0 0.5rem; font-size: 1.625rem; }
+.page p + p { padding-top: 0.75rem; }
+.page a { color: inherit; }
 
 /* ---- changing the loans ---- */
 .household { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: start; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
@@ -442,7 +480,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .letters h2 { scroll-margin-top: 9rem; }
 }
 @media (max-width: 40rem) {
-  .wide .note-left, .wide .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .wide .links { display: none; }
+  .wide .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wide .garland { display: none; }
   .wide .necklace { width: min(15rem, calc(100vw - 9.5rem)); } /* leaves room for the mute button */
   .wide .tools { padding-top: 0; }
@@ -460,6 +499,26 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .loan > *, .loan > header { grid-column: 1; grid-row: auto; }
   .loan header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
   .tray { flex-wrap: wrap; }
+}
+
+@media (max-width: 63.99rem) {
+  .how, .by-post, .never, .questions { grid-template-columns: minmax(0, 1fr); }
+  .site-foot { grid-template-columns: minmax(0, 1fr); }
+  .site-foot nav { justify-content: flex-start; }
+}
+@media (max-width: 40rem) { /* the half of each picture that can be read on a phone */
+  .about img { object-fit: cover; object-position: left top; aspect-ratio: 446 / 860; }
+  .about .by-post img { aspect-ratio: 473 / 472; }
+  .sum { padding-top: 0.75rem; font-size: 1.1875rem; }
+}
+
+/* only the letter goes on paper */
+@media print {
+  .app, .desk, .work, .letters { display: block !important; height: auto !important; padding: 0 !important; overflow: visible !important; }
+  .top, .call, .plan, .board, .foot, .letters > :not(.letter-grid) { display: none !important; }
+  .letter-grid { display: block; }
+  .letter-sheet { border: 0; break-after: page; }
+  .letter-sheet:last-child { break-after: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

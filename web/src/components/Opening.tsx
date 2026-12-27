@@ -39,7 +39,7 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
   return (
     <main id="main" className="opening">
       <section className="stage">
-        <Headline {...{ one_by_one, together, several }} />
+        <h1>Keep the family gold for less cash</h1>
         <div className="weighing">
           {steps.length > 0 && (
             <button type="button" className="bubble" autoFocus={story === "told"} onClick={() => setStory("open")}>
@@ -47,12 +47,13 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
             </button>
           )}
           <Scale load={openingLoad(view)} />
+          <Sum {...{ one_by_one, together, several }} />
         </div>
         <div className="pitch">
           <p className="lead">
             {one_by_one > 0
-              ? `${several ? "How far the family's gold loans are over their limits. " : ""}Midas calls each lender to find the least cash that keeps the gold.`
-              : "There is enough gold behind what is owed, so there is nothing to fix. Change the loans to try another family."}
+              ? "Midas calls each gold loan lender, asks what it will allow, and finds the least the family needs to pay."
+              : "There is enough gold behind what is owed, so there is nothing to fix. Change the loans to try others."}
           </p>
           <div className="row">
             <button type="button" className="main big" disabled={busy} onClick={() => send("/go")}>
@@ -62,12 +63,12 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
               Play the lender yourself
             </button>
           </div>
-          <p className="small">The lenders are simulated and the family is made up. What you type or say is sent to Sarvam, so use made-up details only.</p>
+          <p className="small">Lenders are simulated in this version. What you type or say is sent to Sarvam, so please don't enter anyone's real details.</p>
         </div>
       </section>
       <section className="pledges" aria-labelledby="pledges-title">
         <header>
-          <h2 id="pledges-title">What is pledged</h2>
+          <h2 id="pledges-title">The loans</h2>
           <p>The family has {rupees(view.cash)} in cash.</p>
           <button
             type="button"
@@ -114,13 +115,13 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
   );
 }
 
-function Headline({ one_by_one, together, several }: { one_by_one: number; together: number; several: boolean }) {
-  if (one_by_one <= 0) return <h1>{several ? "Every gold loan is within its limit" : "This gold loan is within its limit"}</h1>;
-  if (!several) return <h1>This gold loan is <Rupees n={one_by_one} /> over its limit</h1>;
+/** What the scale is showing, in figures. */
+function Sum({ one_by_one, together, several }: { one_by_one: number; together: number; several: boolean }) {
+  if (one_by_one <= 0) return <p className="sum">{several ? "Every gold loan is within its limit" : "This gold loan is within its limit"}</p>;
+  if (!several) return <p className="sum">This gold loan is <Rupees n={one_by_one} /> over its limit</p>;
   return (
-    <h1>
-      <span><Rupees n={one_by_one} /> one by one, </span>
-      <span>{together < 0 ? <Rupees n={-together} /> : "nothing"} together</span>
-    </h1>
+    <p className="sum">
+      <Rupees n={one_by_one} /> one by one, {together < 0 ? <Rupees n={-together} /> : "nothing"} together
+    </p>
   );
 }

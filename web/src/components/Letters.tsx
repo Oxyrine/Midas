@@ -140,6 +140,9 @@ export default function Letters({ view, items, busy, send }: { view: View; items
               {copied ? <CheckIcon /> : <CopyIcon />}
               <span>{copied ? "Copied" : "Copy letter"}</span>
             </button>
+            <button type="button" disabled={old} onClick={() => print()}>
+              Print
+            </button>
             {current.next_topic && (
               <button
                 type="button"
@@ -147,7 +150,7 @@ export default function Letters({ view, items, busy, send }: { view: View; items
                 disabled={busy || old}
                 onClick={() => void send("/written", { loan: current.loan, what: current.next_topic })}
               >
-                Confirmed in writing (simulated)
+                Mark as confirmed in writing
               </button>
             )}
           </div>

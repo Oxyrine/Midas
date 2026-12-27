@@ -90,7 +90,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     e.target.value = "";
     if (!file) return;
     if (!madeUp) {
-      setNoticeError("Tick the box to confirm this is a made-up notice.");
+      setNoticeError("Tick the box to confirm the notice shows no real details.");
       return;
     }
     setReading(true);
@@ -151,7 +151,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             Change the loans
           </h1>
           <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
-          <Midas mood="listen">Tell me what's pledged and what's owed. Made-up details only.</Midas>
+          <Midas mood="listen">Tell me what's pledged and what's owed. Please leave out anyone's real details.</Midas>
         </header>
 
         <div className="editor">
@@ -242,18 +242,18 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
           <h3>From a lender's notice</h3>
           <div className="sample">
             <a href="/api/sample-notice.png" target="_blank" rel="noreferrer">
-              <img src="/api/sample-notice.png" alt="The made-up sample notice, opened full size in a new tab" width="96" height="128" />
+              <img src="/api/sample-notice.png" alt="The sample notice, opened full size in a new tab" width="96" height="128" />
             </a>
             <button type="button" disabled={busy || reading} onClick={trySample}>
-              {reading ? "Reading" : "Try the sample notice"}
+              {reading ? "Reading" : "Use the sample notice"}
             </button>
           </div>
           <label className="check">
             <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
-            This is a made-up notice
+            This notice shows no real person's details
           </label>
           <label>
-            Upload your own made-up notice (PNG, JPEG or WebP)
+            Upload a notice (PNG, JPEG or WebP)
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"

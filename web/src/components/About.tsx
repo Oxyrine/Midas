@@ -1,0 +1,91 @@
+const REPO = "https://github.com/Oxyrine/Midas";
+
+const QUESTIONS = [
+  ["Does Midas call my own lender?", "Not yet. In this version every lender is simulated and you answer for them. Nobody is contacted."],
+  ["What if a lender says no?", "Midas drops that option and works out the next cheapest plan. If the cash can't cover every loan, it drafts a letter asking for more time."],
+  ["Does AI do the sums?", "No, ordinary code does every sum. AI turns what a lender says into facts, and Midas reads each amount back before using it."],
+  ["Which languages does it speak?", "Midas speaks Hindi to lenders and Tamil to the family. It understands Hindi, Tamil and English."],
+  ["What does it cost?", "Nothing. Midas is free to use and never takes a payment."],
+  ["Is this financial advice?", "No. It is a sum based on what the lenders said. Only a lender's written reply settles it."],
+] as const;
+
+/** Under the opening screen: how a rescue goes, what the family is left with, and where Midas stops. */
+export default function About() {
+  return (
+    <div className="about white">
+      <section className="how" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How a rescue goes</h2>
+        <ol>
+          <li>
+            <h3>Midas asks each lender</h3>
+            <p>It greets them in Hindi and asks one question at a time.</p>
+          </li>
+          <li>
+            <h3>It checks what it heard</h3>
+            <p>Every amount is read back. “I must ask my manager” never counts as a yes.</p>
+          </li>
+          <li>
+            <h3>The family decides</h3>
+            <p>Midas explains each change in Tamil and waits for a yes before it carries on.</p>
+          </li>
+          <li>
+            <h3>The plan updates</h3>
+            <p>After every answer you see the cash needed now and where each jewel would go.</p>
+          </li>
+        </ol>
+        <img src="/call.webp" width="1440" height="860" loading="lazy" alt="A call in Midas. On the left, lender C is asked if it will give back one bangle, with four answers to choose from. On the right are the cash needed now, the plan and the gold on each loan." />
+      </section>
+
+      <section className="by-post" id="letters" aria-labelledby="by-post-title">
+        <div>
+          <h2 id="by-post-title">Letters in ten languages</h2>
+          <p>
+            A spoken yes is easy to forget. Midas drafts a letter to each lender in the plan, in English beside Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi, Bengali,
+            Gujarati, Punjabi or Odia.
+          </p>
+          <p>You check it, print it and send it.</p>
+        </div>
+        <img src="/letter.webp" width="961" height="472" loading="lazy" alt="A letter to lender A in Tamil beside the same letter in English, asking it to confirm in writing that it will take one more bangle" />
+      </section>
+
+      <section className="never" aria-labelledby="never-title">
+        <h2 id="never-title">What Midas never does</h2>
+        <ul>
+          <li>Asks for an OTP, PIN, card or payment</li>
+          <li>Sends a letter or moves any gold for you</li>
+          <li>Counts “maybe” as a yes</li>
+          <li>Uses an amount the family hasn't accepted</li>
+        </ul>
+      </section>
+
+      <section className="questions" id="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions</h2>
+        <div>
+          {QUESTIONS.map(([question, answer]) => (
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="site-foot green">
+      <p className="site-name">Midas</p>
+      <nav aria-label="Footer">
+        <a href="#how">How it works</a>
+        <a href="#letters">Letters</a>
+        <a href="#questions">Questions</a>
+        <a href="/privacy/">Privacy and use</a>
+        <a href={REPO}>Source code</a>
+        <a href={`${REPO}/issues`}>Report a problem</a>
+      </nav>
+      <p className="small">Lenders are simulated in this version. Midas gives sums, not financial advice.</p>
+    </footer>
+  );
+}

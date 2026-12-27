@@ -122,7 +122,7 @@ async function request(method: string, url: string, body?: object): Promise<View
   const problem = await r.json().catch(() => ({}));
   if (clip && r.status === 400) throw new Refused("That recording was almost empty. Check that your microphone isn't muted, or press the answer below.");
   if (clip && [413, 415].includes(r.status)) throw new Refused("Midas couldn't use that recording. Press the answer below, or type it.");
-  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 404) throw new Refused("This call ended because Midas restarted.", true);
   if (r.status === 409) throw new Refused("The call had already moved on, so that click changed nothing.", false, problem.page);
   if (r.status === 429) throw new Refused("Too many calls have started from your network in the last hour. Try again later.");
   if (r.status === 422) throw new Refused("Midas can't use those details. Check each amount, and give every jewel in a loan its own name.");
@@ -151,7 +151,7 @@ export async function fetchLetter(view: View, loan: string, language = "ta-IN"):
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
-  if (r.status === 404) throw new Refused("This call ended because the demo restarted. Press Start over to begin again.");
+  if (r.status === 404) throw new Refused("This call ended because Midas restarted. Press Start over to begin again.");
   if (r.status === 409) throw new Refused("Finish the calls before drafting letters.");
   throw new Refused("Could not load that letter. Try again.");
 }
@@ -165,7 +165,7 @@ export async function readSampleNotice(view: View): Promise<NoticeFields> {
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
-  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 404) throw new Refused("This call ended because Midas restarted.", true);
   throw new Refused("Midas could not read the sample notice. Type the figures instead.");
 }
 
@@ -181,7 +181,7 @@ export async function describeLoan(view: View, clip: Blob): Promise<NoticeFields
   });
   if (r.ok) return r.json();
   if (r.status === 400) throw new Refused("That recording was almost empty. Check that your microphone isn't muted.");
-  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 404) throw new Refused("This call ended because Midas restarted.", true);
   if (r.status === 422) throw new Refused("Midas did not hear a loan in that. Say what is pledged and what is owed, or type the figures.");
   if (r.status === 429) throw new Refused("This rescue has used all its recordings. Type the figures instead.");
   throw new Refused("Midas could not use that recording. Type the figures instead.");
@@ -199,8 +199,8 @@ export async function uploadNotice(view: View, image: Blob, madeUp: boolean): Pr
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
-  if (r.status === 400) throw new Refused("Tick the box to confirm this is a made-up notice.");
-  if (r.status === 404) throw new Refused("This call ended because the demo restarted.", true);
+  if (r.status === 400) throw new Refused("Tick the box to confirm the notice shows no real details.");
+  if (r.status === 404) throw new Refused("This call ended because Midas restarted.", true);
   if (r.status === 413) throw new Refused("That image is too large to upload.");
   if (r.status === 415) throw new Refused("Only PNG, JPEG or WebP images can be read.");
   if (r.status === 429) throw new Refused("Only two notices can be read in one rescue.");
