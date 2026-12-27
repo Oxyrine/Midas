@@ -72,9 +72,11 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         setUsual={setWay}
       />
       <div className="more">
-        <button type="button" className="plain" aria-expanded={whole} onClick={() => setWhole(!whole)}>
-          {whole ? "Hide conversation" : "Show conversation"}
-        </button>
+        {(whole || view.log.some((line) => line.who !== "midas")) && (
+          <button type="button" className="plain" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+            {whole ? "Hide conversation" : "Show conversation"}
+          </button>
+        )}
         {view.phase === "lender" && view.why && (
           <details>
             <summary>Why this question?</summary>

@@ -27,7 +27,7 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
     case "readback":
       return [`You are lender ${view.speaking_to}`, "Midas says every number back, in case it heard wrong."];
     default:
-      return [`You are lender ${view.speaking_to}`, judge ? "Midas is calling you. Try to break the plan." : "Midas is calling you. Give an answer, then watch the cash needed change."];
+      return [`You are lender ${view.speaking_to}`, judge ? "Midas is calling about a family's gold loans. Try to break their plan." : "Midas is calling about a family's gold loans. Your answer changes their plan."];
   }
 }
 

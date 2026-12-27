@@ -76,7 +76,7 @@ export default function LoanBoard({ view }: { view: View }) {
           <article key={id} className={covered || joined ? "loan covered" : "loan"}>
             <header>
               <h3>Loan {id}</h3>
-              <p className={stays ? "tag bad" : covered || joined ? "tag good" : "tag"}>{state}</p>
+              <p className={stays ? "state bad" : covered || joined ? "state good" : "state"}>{state}</p>
               {details && (
                 <p className="owes">
                   Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left

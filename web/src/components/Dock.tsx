@@ -21,19 +21,20 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, u
   const turn = `${view.step}-${view.fallback}`;
   const [picked, setPicked] = useState<{ turn: string; way: Way } | null>(null);
   const canSpeak = view.voice !== "off";
+  const dock = useRef<HTMLDivElement>(null);
   const wanted = picked?.turn === turn ? picked.way : view.fallback === "buttons" ? "pick" : view.fallback === "type" ? "type" : usual;
   const ways: Ways = {
     way: wanted === "speak" && !canSpeak ? "pick" : wanted,
     canSpeak,
     choose: (way) => {
       if (way !== "speak") mic.cancel(); // its button is going
+      dock.current?.focus({ preventScroll: true }); // and so is the link just pressed
       setPicked({ turn, way });
       setUsual(way);
     },
   };
   const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
-  const dock = useRef<HTMLDivElement>(null);
   // The controls just used are gone, so carry on from the new ones instead of the top of the page.
   useEffect(() => {
     if (document.activeElement === document.body) dock.current?.focus({ preventScroll: true });
@@ -61,21 +62,25 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, u
   );
 }
 
-/** Pick, speak or type: the same three places to look on every turn. */
-function Answer({ ways: { way, choose, canSpeak }, pick, speak, type }: { ways: Ways; pick: ReactNode; speak: ReactNode; type: ReactNode }) {
-  const all: [Way, string][] = [["pick", "Pick"], ...(canSpeak ? [["speak", "Speak"] as [Way, string]] : []), ["type", "Type"]];
+/** One way to answer, and under it a small line with the others. */
+function Answer({ ways: { way, choose, canSpeak }, pick, speak, type, more, title = "Press to answer" }: { ways: Ways; pick: ReactNode; speak: ReactNode; type: ReactNode; more?: ReactNode; title?: string }) {
+  const all: [Way, string][] = [["pick", "Press a button"], ...(canSpeak ? [["speak", "Speak"] as [Way, string]] : []), ["type", "Type"]];
   return (
     <>
-      <div className="ways" role="group" aria-label="How to answer">
-        <h3>Your answer</h3>
-        {all.map(([id, name]) => (
-          <button key={id} type="button" className="icon-btn" aria-pressed={way === id} onClick={() => choose(id)}>
-            {id === "speak" && <MicIcon />}
-            <span>{name}</span>
-          </button>
-        ))}
-      </div>
+      <h2 className="answer-title">{way === "pick" ? title : "Your answer"}</h2>
       {{ pick, speak, type }[way]}
+      <div className="ways" role="group" aria-label="Other ways to answer">
+        <span>Or</span>
+        {way === "pick" && more}
+        {all
+          .filter(([id]) => id !== way)
+          .map(([id, name]) => (
+            <button key={id} type="button" className="plain icon-btn" onClick={() => choose(id)}>
+              {id === "speak" && <MicIcon />}
+              <span>{name}</span>
+            </button>
+          ))}
+      </div>
     </>
   );
 }
@@ -154,6 +159,7 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
   const last = end?.who === id ? end.text : null; // null: nothing was heard, so there are no words to try again
   const ready = examples(view);
   const plain = lost || ready.length === 0; // nothing else to press, so the buttons are not folded away
+  const [others, setOthers] = useState(false);
   return (
     <>
       {lost && (
@@ -165,6 +171,14 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
       <Answer
         ways={ways}
         speak={talk}
+        title={QUESTION[view.asking!] ? undefined : "Your answer"} // a number is typed, even there
+        more={
+          !plain && (
+            <button type="button" className="plain" aria-expanded={others} onClick={() => setOthers(!others)}>
+              {others ? "Fewer answers" : "Other answers"}
+            </button>
+          )
+        }
         pick={
           <>
             {ready.length > 0 && !lost && (
@@ -194,14 +208,7 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
                 ))}
               </ul>
             )}
-            {plain ? (
-              <AnswerButtons {...{ view, busy, send }} />
-            ) : (
-              <details>
-                <summary>Give a different answer</summary>
-                <AnswerButtons {...{ view, busy, send }} />
-              </details>
-            )}
+            {(plain || others) && <AnswerButtons {...{ view, busy, send }} />}
           </>
         }
         type={

@@ -3,7 +3,7 @@ import type { View } from "../api";
 import { jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 import { Rupees } from "./Midas";
 
-const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "tag good", partly_fixed: "tag bad" };
+const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "state good", partly_fixed: "state bad" };
 
 export default function PlanPane({ view }: { view: View }) {
   const { plan, plus, loans } = view;
@@ -15,7 +15,7 @@ export default function PlanPane({ view }: { view: View }) {
     <section className="plan" aria-labelledby="plan-title">
       <div className="cash-now">
         <h2 id="plan-title">
-          Cash needed now <span className={TONE[view.status] ?? "tag"}>{STATUS[view.status]}</span>
+          Cash needed now <span className={TONE[view.status] ?? "state"}>{STATUS[view.status]}</span>
         </h2>
         <p className="figure" aria-live="polite">
           <b key={plan.cash_now}>
