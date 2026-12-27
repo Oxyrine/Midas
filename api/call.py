@@ -9,7 +9,7 @@ from functools import wraps
 from pathlib import Path
 
 from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
-from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
+from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
 from sarvam.wording import (
     ASIDE,
     ASIDE_ENGLISH,
@@ -174,7 +174,7 @@ class Call:
         asked = next(line for line in reversed(self.log) if line["who"] == "midas")
         self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
         if self.own:  # nobody to talk back to: the visitor is telling Midas what a lender said
-            if kind == "dont_know" and self.phase == "lender":
+            if kind == "dont_know" and self.phase == "lender" and not any(c.isdigit() for c in text):  # "around 20000" is worth another go
                 return self._leave(self.topic)
             self.fallback = "buttons"
             return None
@@ -269,27 +269,31 @@ class Call:
     def _next(self):
         """rescue.next(), but a number given up on is not asked for again."""
         action, loan, topic, why = self.rescue.next()
-        if self.own and self.loan and loan != self.loan and action in ("ask", "get_detail") and (here := self._while_here(action)):
-            return here
+        if self.own and action in ("ask", "get_detail") and (better := self._fewer_calls(action)):
+            return better
         if action == "get_detail" and (loan, topic) in self.gave_up:
             left = [row for row in self.rescue.not_heard() if row[:2] not in self.gave_up]
             return ("get_detail", *left[0]) if left else ("unknown", loan, topic, why)
         return action, loan, topic, why
 
-    def _while_here(self, action):
-        """What else this lender could be asked, so that a person rings each one once. None: move on."""
+    def _fewer_calls(self, action):
+        """The visitor rings every lender, so: only questions that can matter, and all of one lender's in one go. None: the planner's own choice."""
         r, here = self.rescue, self.loan
         for loan, topic, what in r.not_heard():
-            if loan == here and (loan, topic) not in self.gave_up:
+            agreed = topic not in COST_OF or r.said.get((loan, COST_OF[topic])) in YES  # a fee needs its yes first
+            if loan == here and agreed and (loan, topic) not in self.gave_up:
                 return "get_detail", loan, topic, what
         if action != "ask":
             return None
         short = {i for i, l in r.loans.items() if family_cover({i: l}) < 0}
-        may_leave = any(not must for _, must in r.loans[here]["items"].values())
-        useful = {"joins": len(r.loans) > 1, "takes": here in short, "frees": bool(short - {here}) and may_leave}
+        kept = {i: [must for _, must in l["items"].values()] for i, l in r.loans.items()}  # must-keep gold never travels
+        useful = {"joins": lambda i: any(not any(kept[k]) for k in kept if k != i),
+                  "takes": lambda i: i in short and any(not all(kept[k]) for k in kept if k != i),
+                  "frees": lambda i: bool(short - {i}) and not all(kept[i])}
         _, hope, table = next_question(r.loans, r.cash, r.answers())
-        return next((("ask", here, topic, (hope["cash"], no["cash"], no["unfixed"]))
-                     for (loan, topic), no in table if loan == here and useful[topic]), None)
+        table = [(key, no) for key, no in table if useful[key[1]](key[0])]
+        table.sort(key=lambda row: row[0][0] != here)  # the worst "no" still comes first among one lender's questions
+        return next((("ask", *key, (hope["cash"], no["cash"], no["unfixed"])) for key, no in table), None)
 
     def _onward(self):
         self.say = []
@@ -509,7 +513,7 @@ class Call:
         number = (topic or "").replace("_", " ").replace("payoff", "closing amount")
         lender = f"the {self.names[loan][0]} lender" if loan else ""
         if action == "ask" and why[0] == why[1] and why[2] == self.rescue.best_plan()["unfixed"]:
-            return f"Asking {lender} this now, so that you only call them once."
+            return "The plan may need this answer. Ask it now, and you only call them once."
         if action == "ask":
             if why[2]:
                 return f"Asking {lender} because a no would leave {self._loans(why[2])} short."

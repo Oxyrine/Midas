@@ -62,7 +62,7 @@ export default function Talk({ voice, mic, busy, to }: Props) {
           <MicIcon />
           <span>{mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}</span>
         </button>
-        <p className="small">Your voice is sent to Sarvam to be turned into text. Please don't say anyone's real details.</p>
+        <p className="small">Your voice is sent to Sarvam to be turned into text. Leave out names, phone numbers and loan numbers.</p>
       </div>
     );
 

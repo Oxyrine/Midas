@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { fetchSampleLetter, type LetterDraft, type LetterLanguage } from "../api";
 import { Bust } from "./King";
-import call from "../call.webp"; // a new picture gets a new name, so nobody sees an old copy
+import ask from "../ask.webp"; // a new picture gets a new name, so nobody sees an old copy
 import Languages from "./Languages";
 
 const REPO = "https://github.com/Oxyrine/Midas";
 
 const QUESTIONS = [
-  ["Does Midas call my own lender?", "Not yet. In this version every lender is simulated and you answer for them. Nobody is contacted."],
+  ["Does Midas call my own lender?", "No. It tells you what to ask, in Hindi or Tamil, and can read the question aloud. You tell it what the lender said. In the sample family, you play the lenders."],
+  ["Is my plan saved?", "Yes, in your own browser, because lenders can take days to answer. You can delete it at any time. Letters are filled in on your device."],
   ["What if a lender says no?", "Midas drops that option and works out the next cheapest plan. If the cash can't cover every loan, it drafts a letter asking for more time."],
   ["Does AI do the sums?", "No, ordinary code does every sum. AI turns what a lender says into facts, and Midas reads each amount back before using it."],
-  ["Which languages does it speak?", "Midas speaks Hindi to lenders and Tamil to the family. It understands Hindi, Tamil and English."],
+  ["Which languages does it speak?", "It asks lenders in Hindi or Tamil and understands Hindi, Tamil and English. Letters come in ten languages."],
   ["What does it cost?", "Nothing. Midas is free to use and never takes a payment."],
   ["Is this financial advice?", "No. It is a sum based on what the lenders said. Only a lender's written reply settles it."],
 ] as const;
@@ -20,26 +21,26 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
   return (
     <div className="about white">
       <section className="how" id="how" aria-labelledby="how-title">
-        <h2 id="how-title">How a rescue goes</h2>
+        <h2 id="how-title">How it works</h2>
         <ol>
           <li>
-            <h3>Midas asks each lender</h3>
-            <p>It greets them in Hindi and asks one question at a time.</p>
+            <h3>Enter your loans</h3>
+            <p>What you pledged, what you owe and the cash you have. Type it or say it.</p>
           </li>
           <li>
-            <h3>It checks what it heard</h3>
-            <p>Every amount is read back. “I must ask my manager” never counts as a yes.</p>
+            <h3>Ask each lender</h3>
+            <p>Midas gives you one question at a time, in Hindi or Tamil, to read out or play.</p>
           </li>
           <li>
-            <h3>The family decides</h3>
-            <p>Midas explains each change in Tamil and waits for a yes before it carries on.</p>
+            <h3>Tell Midas the answer</h3>
+            <p>It redoes the sums each time. “I must ask my manager” never counts as a yes.</p>
           </li>
           <li>
-            <h3>The plan updates</h3>
-            <p>After every answer you see the cash needed now and where each jewel would go.</p>
+            <h3>Get it in writing</h3>
+            <p>Midas writes a letter to each lender in the plan, for you to check and send.</p>
           </li>
         </ol>
-        <img src={call} width="1440" height="860" loading="lazy" alt="A call in Midas. On the left, lender C is asked if it will give back one bangle, with four answers to choose from. On the right are the cash needed now, the plan and the gold on each loan." />
+        <img src={ask} width="1440" height="820" loading="lazy" alt="A plan in Midas. On the left is the next question to ask, whether the bangle lender will release one bangle, with four answers to choose from. On the right are the cash needed now, what to do with it and the gold on each loan." />
       </section>
 
       <SampleLetter languages={languages} {...choice} />
@@ -50,7 +51,7 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
           <li>Asks for an OTP, PIN, card or payment</li>
           <li>Sends a letter or moves any gold for you</li>
           <li>Counts “maybe” as a yes</li>
-          <li>Uses an amount the family hasn't accepted</li>
+          <li>Uses an amount you haven't accepted</li>
         </ul>
       </section>
 
@@ -90,7 +91,7 @@ function SampleLetter({ languages, language, setLanguage }: { languages: LetterL
     <section className="by-post" id="letters" aria-labelledby="by-post-title">
       <div>
         <h2 id="by-post-title">Letters in ten languages</h2>
-        <p>A spoken yes is easy to forget. After the calls, Midas drafts a letter to each lender in the plan. You check it, print it and send it.</p>
+        <p>A spoken yes is easy to forget. When your lenders have answered, Midas drafts a letter to each lender in the plan. You check it, print it and send it.</p>
         <p id="pick-language">Pick a language to read a sample.</p>
         <Languages
           all={languages}

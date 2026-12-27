@@ -3,6 +3,8 @@ export type Topic = "joins" | "takes" | "frees" | "payoff" | "release_fee" | "jo
 export type Label = "yes" | "yes_if" | "needs_approval" | "no" | "unclear";
 
 export type Loan = {
+  /** What people call it: "bangle", or "second" when the gold would not tell it apart. */
+  name: string;
   owed: number;
   payoff: number;
   limit: number;
@@ -38,8 +40,20 @@ export type LetterDraft = {
   english_only: boolean;
 };
 
+export type AskIn = "hi-IN" | "ta-IN";
+
+/** A plan of the visitor's own, as the server wants it back. The page only keeps it. */
+export type Saved = Family & {
+  answers: { loan: string; topic: Topic; label: Label }[];
+  numbers: { loan: string; topic: Topic; amount: number }[];
+  written: { loan: string; what: string }[];
+};
+
 export type View = {
   id: string;
+  /** The visitor's own loans: they ask each lender, and tell Midas the answer. */
+  own: boolean;
+  saved: Saved | null;
   phase: "start" | "lender" | "readback" | "accept" | "pause" | "done";
   step: number;
   /** again: nothing was heard, so say it once more. */
@@ -79,9 +93,12 @@ export type View = {
   credits_left: number;
 };
 
-export type Household = {
+export type Family = {
   cash: number;
-  loans: { owed: number; deadline: number; limit: number | null; jewels: { name: string; value: number; must_keep: boolean }[] }[];
+  ask_in: AskIn;
+  /** Rupees for a gram of gold today, when the jewels come by weight. */
+  rate?: number;
+  loans: { owed: number; deadline: number; limit: number | null; jewels: { name: string; value?: number; grams?: number; must_keep: boolean }[] }[];
 };
 
 export type NoticeFields = {
@@ -129,7 +146,7 @@ async function request(method: string, url: string, body?: object): Promise<View
   throw new Refused("Something went wrong at Midas. Nothing was changed, so you can try again.");
 }
 
-export const startCall = (start: "meena" | "judge") => request("POST", "/api/sessions", { start });
+export const startCall = (start: "meena" | "judge", saved?: Saved) => request("POST", "/api/sessions", { start, saved });
 
 export const readCall = (id: string) => request("GET", `/api/sessions/${encodeURIComponent(id)}`);
 
@@ -206,7 +223,7 @@ export async function uploadNotice(view: View, image: Blob, madeUp: boolean): Pr
     throw new Refused("No connection to Midas. Check your internet, then try again.");
   });
   if (r.ok) return r.json();
-  if (r.status === 400) throw new Refused("Tick the box to confirm the notice shows no real details.");
+  if (r.status === 400) throw new Refused("Tick the box first: no personal details may be seen in the photo.");
   if (r.status === 404) throw new Refused("This call ended because Midas restarted.", true);
   if (r.status === 413) throw new Refused("That image is too large to upload.");
   if (r.status === 415) throw new Refused("Only PNG, JPEG or WebP images can be read.");

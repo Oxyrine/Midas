@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { change, readCall, Refused, speak, startCall, type View } from "./api";
+import { change, readCall, Refused, speak, startCall, type Saved, type View } from "./api";
 import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
 import About, { SiteFooter } from "./components/About";
 import Header from "./components/Header";
+import HouseholdForm from "./components/HouseholdForm";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
 import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
+import { keepPlan, keptPlan } from "./plan";
 import { useRecorder } from "./useRecorder";
 import { useSpeaker } from "./useSpeaker";
 
@@ -16,7 +18,7 @@ export type Send = (path: string, body?: object, method?: string) => Promise<boo
 const SAVED = "midas-call";
 type Start = "meena" | "judge";
 
-function saved(): { id: string; start: Start } | null {
+function saved(): { id: string; start: Start; own?: boolean } | null {
   try {
     return JSON.parse(sessionStorage.getItem(SAVED) ?? "null");
   } catch {
@@ -30,6 +32,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [ended, setEnded] = useState(false);
+  const [editing, setEditing] = useState(false); // the form for the visitor's own loans is open
   const [language, setLanguage] = useState("ta-IN"); // for letters: what a visitor picks on the opening screen still holds after the calls
   const working = useRef(false);
   const speaker = useSpeaker();
@@ -46,14 +49,23 @@ export default function App() {
     setNote("");
     try {
       const now = await get();
-      // after the calls end, only the letters change, so what Meena heard is not said again
-      if (aloud && !(view?.phase === "done" && now.phase === "done")) play.current(now.say.map((line) => line.audio));
-      setView(now);
+      // after the calls end, only the letters change, so what Meena heard is not said again. With the visitor's own loans Midas
+      // speaks only when asked to: they may not have rung the lender yet
+      if (aloud && !now.own && !(view?.phase === "done" && now.phase === "done")) play.current(now.say.map((line) => line.audio));
+      show(now);
       return true;
     } catch (e) {
       const problem = e instanceof Refused ? e : new Refused("Something went wrong on this page. Reload it to carry on.");
-      if (problem.page) setView(problem.page);
-      if (problem.gone) setEnded(true);
+      if (problem.page) show(problem.page);
+      const plan = keptPlan();
+      if (problem.gone && plan && (view?.own ?? saved()?.own)) {
+        try {
+          show(await startCall("meena", plan)); // the server forgot, the browser did not
+          if (view) setNote("Midas had restarted, so it opened your saved plan again. Please do that last step once more.");
+        } catch {
+          setEnded(true);
+        }
+      } else if (problem.gone) setEnded(true);
       else setNote(problem.message);
       return false;
     } finally {
@@ -62,12 +74,20 @@ export default function App() {
     }
   }
 
-  const begin = (who: Start) =>
+  function show(now: View, who = start) {
+    sessionStorage.setItem(SAVED, JSON.stringify({ id: now.id, start: who, own: now.own }));
+    if (now.own) keepPlan(now.saved);
+    setView(now);
+  }
+
+  const begin = (who: Start, plan?: Saved) =>
     run(async () => {
-      const v = await startCall(who);
-      sessionStorage.setItem(SAVED, JSON.stringify({ id: v.id, start: who }));
+      const v = await startCall(who, plan);
       setStart(who);
+      show(v, who);
       setEnded(false);
+      setEditing(false);
+      scrollTo(0, 0);
       return v;
     });
 
@@ -97,7 +117,7 @@ export default function App() {
     return (
       <main className="message green">
         <h1>This call ended because Midas restarted</h1>
-        <p>Midas keeps calls in memory only, so nothing from it was saved.</p>
+        <p>Midas keeps the sample family's calls in memory only, so nothing from it was saved.</p>
         <button className="main" disabled={busy} onClick={() => begin(start)}>
           Start again
         </button>
@@ -123,12 +143,34 @@ export default function App() {
     );
 
   const opening = view.phase === "start";
+  const home = opening && !view.own;
+  const edit = () => {
+    mic.turnOff(); // the form has a microphone of its own
+    setEditing(true);
+  };
+  const forget = () => {
+    if (!confirm("Delete your plan from this browser? This can't be undone.")) return;
+    keepPlan(null);
+    void begin("meena");
+  };
+  if (editing)
+    return (
+      <div className="app green">
+        <Header wide={false}>{null}</Header>
+        {note && (
+          <p className="note" role="alert">
+            {note}
+          </p>
+        )}
+        <HouseholdForm view={view} busy={busy} send={send} done={() => setEditing(false)} />
+      </div>
+    );
   return (
     <div className={opening ? "app green" : "app"}>
       <a className="skip" href="#main">
         Skip to the main part
       </a>
-      <Header wide={opening}>
+      <Header wide={home}>
         <button type="button" className="icon-btn sound" title={speaker.muted ? "Unmute" : "Mute"} onClick={speaker.toggle}>
           {speaker.muted ? <VolumeOffIcon width={20} height={20} /> : <VolumeIcon width={20} height={20} />}
           <span className="hidden">{speaker.muted ? "Unmute" : "Mute"}</span>
@@ -138,15 +180,22 @@ export default function App() {
             Turn off mic
           </button>
         )}
-        {!opening && (
+        {!home && (
           <>
-            <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
-              <UndoIcon />
-              <span>Undo</span>
-            </button>
+            {!opening && (
+              <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+                <UndoIcon />
+                <span>Undo</span>
+              </button>
+            )}
+            {view.own && !opening && (
+              <button type="button" disabled={busy} onClick={edit}>
+                My loans
+              </button>
+            )}
             <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
-              <RefreshIcon />
-              <span>Start over</span>
+              {!view.own && <RefreshIcon />}
+              <span>{view.own ? "Close plan" : "Start over"}</span>
             </button>
           </>
         )}
@@ -158,8 +207,19 @@ export default function App() {
       )}
       {opening ? (
         <>
-          <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} setLanguage={setLanguage} />
-          <About languages={view.letter_languages} language={language} setLanguage={setLanguage} />
+          <Opening
+            key={view.id}
+            view={view}
+            busy={busy}
+            send={send}
+            edit={edit}
+            kept={view.own ? null : keptPlan()}
+            open={(plan) => begin("meena", plan)}
+            forget={forget}
+            playLender={() => begin("judge")}
+            setLanguage={setLanguage}
+          />
+          {home && <About languages={view.letter_languages} language={language} setLanguage={setLanguage} />}
         </>
       ) : (
         <main id="main" className="desk">
@@ -171,11 +231,15 @@ export default function App() {
           </div>
         </main>
       )}
-      {opening ? (
+      {home ? (
         <SiteFooter />
       ) : (
         <footer className="foot">
-          <span>Lenders are simulated in this version. This is not financial advice.</span>
+          {view.own ? (
+            <span>Midas rings nobody and sends nothing. This is a sum, not financial advice.</span>
+          ) : (
+            <span>Lenders are simulated in this version. This is not financial advice.</span>
+          )}
           {view.mode === "replay" && <span>Offline copy: if Midas misses an answer, press a button instead.</span>}
           {view.mode !== "replay" && view.credits_left <= 0 && <span>Midas can't take new wording right now. The answer buttons still work.</span>}
           <a href="/privacy/" target="_blank" rel="noreferrer">

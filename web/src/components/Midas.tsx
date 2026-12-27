@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { View } from "../api";
-import { rupees } from "../words";
+import { loansText, NUMBER, rupees } from "../words";
 import { Bust, type Mood } from "./King";
 
 /** Midas beside what he is saying. */
@@ -17,6 +17,18 @@ export const moodOf = (view: View): Mood => (view.fallback ? "worried" : view.ph
 
 /** Who the visitor is now, and what to do. He only repeats figures the server sent. */
 export function role(view: View, judge: boolean): [title: string, hint: string] {
+  const lender = view.speaking_to === "meena" ? "" : loansText(view, [view.speaking_to], "lender");
+  if (view.own)
+    switch (view.phase) {
+      case "accept":
+        return ["Check this number", `It is the ${NUMBER[view.waiting[0]!.topic]}. Midas uses it only after you accept it.`];
+      case "done":
+        return view.next.action === "ask" || view.next.action === "get_detail"
+          ? ["Your plan so far", "Some lenders still have to answer. Your plan is kept in this browser, so you can close the page and come back."]
+          : ["Your plan", view.plan.unfixed.length > 0 ? "Going by what your lenders have said so far. The letters to send are ready." : "This is the least cash that keeps your gold, going by what your lenders said."];
+      default:
+        return [`Ask ${lender}`, "Call them or go in. Read this out, or play it with your phone beside you."];
+    }
   switch (view.phase) {
     case "accept":
       return ["Now you are Meena", "She is from the family. Midas uses a number only after she accepts it."];
@@ -25,9 +37,9 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
     case "done":
       return ["The calls are finished", view.plan.unfixed.length > 0 ? "The family's cash can't fix every loan, so it can ask for more time on the rest." : "This is the least cash that keeps the gold, going by these answers."];
     case "readback":
-      return [`You are lender ${view.speaking_to}`, "Midas says every number back, in case it heard wrong."];
+      return [`You are ${lender}`, "Midas says every number back, in case it heard wrong."];
     default:
-      return [`You are lender ${view.speaking_to}`, judge ? "Midas is calling about a family's gold loans. Try to break their plan." : "Midas is calling about a family's gold loans. Your answer changes their plan."];
+      return [`You are ${lender}`, judge ? "Midas is calling about a family's gold loans. Try to break their plan." : "Midas is calling about a family's gold loans. Your answer changes their plan."];
   }
 }
 

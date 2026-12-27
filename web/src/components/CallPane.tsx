@@ -3,15 +3,16 @@ import type { Send } from "../App";
 import type { Line, View } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
-import { langOf } from "../words";
+import { capital, langOf, loansText } from "../words";
+import { VolumeIcon } from "./Icons";
 import Dock, { type Way } from "./Dock";
 import { Bust } from "./King";
 import { moodOf, role } from "./Midas";
 
 type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
 
-const person = (who: string) => (who === "meena" ? "Meena" : `Lender ${who}`);
-const speaker = (line: Line) => (line.who === "midas" ? `Midas to ${line.to === "meena" ? "Meena" : `lender ${line.to}`}` : person(line.who));
+const person = (view: View, who: string) => (who !== "meena" ? loansText(view, [who], "lender") : view.own ? "you" : "Meena");
+const speaker = (view: View, line: Line) => (line.who === "midas" ? `Midas to ${person(view, line.to!)}` : capital(person(view, line.who)));
 
 export default function CallPane({ view, judge, busy, send, mic, play, playLender }: Props) {
   const list = useRef<HTMLOListElement>(null);
@@ -30,6 +31,13 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
     return () => sizes.disconnect();
   }, [view.log.length, view.phase, whole]);
 
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // on a phone this is one long page: each new step starts at its title, just under the cash that stays at the top
+    const cash = document.querySelector(".cash-now");
+    if (cash && getComputedStyle(cash).position === "sticky") scrollTo(0, pane.current!.getBoundingClientRect().top + scrollY - cash.clientHeight);
+  }, [view.phase, view.speaking_to, view.asking]);
+
   useEffect(() => {
     if (whole) list.current!.scrollIntoView({ block: "center" }); // it opens above the button
   }, [whole]);
@@ -44,23 +52,32 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const folded = (i: number) => !whole && !(asking && i >= from);
   const [title, hint] = role(view, judge);
   return (
-    <section className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
+    <section ref={pane} className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
       <header className="call-head">
         <h1 id="call-title">{title}</h1>
         <p>{hint}</p>
       </header>
-      <div className={whole ? "heard-so-far" : "says asks"} role="log" aria-label="What was said">
+      <div className={whole ? "heard-so-far" : view.own ? "says asks mine" : "says asks"} role="log" aria-label="What was said">
         {!whole && asking && <Bust mood={moodOf(view)} />}
         <ol className={whole ? "log whole" : "log"} ref={list} tabIndex={whole ? 0 : undefined}>
           {view.log.map((line, i) => (
             <li key={i} className={folded(i) || (i > newest - below.length && below.includes(line.text)) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === question ? " newest" : line.aside ? " aside" : ""}`}>
-              <span className="who">{speaker(line)}</span>
+              <span className="who">{speaker(view, line)}</span>
               <p lang={langOf(line)}>{line.text}</p>
               {line.meaning && <p className="meaning">{line.meaning}</p>}
             </li>
           ))}
         </ol>
       </div>
+      {view.own && asking && !whole && view.say.every((line) => line.audio) && (
+        <div className="row aloud">
+          <button type="button" className="icon-btn" onClick={() => play(view.say.map((line) => line.audio), true)}>
+            <VolumeIcon />
+            <span>Play it aloud</span>
+          </button>
+          {view.say.length > 1 && <span className="small">Midas first says that it is an AI assistant.</span>}
+        </div>
+      )}
       <Dock
         key={`${view.phase}-${view.speaking_to}-${view.asking}-${view.waiting[0]?.id}`}
         view={view}
@@ -77,6 +94,11 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         {(whole || view.log.some((line) => line.who !== "midas")) && (
           <button type="button" className="plain" aria-expanded={whole} onClick={() => setWhole(!whole)}>
             {whole ? "Hide conversation" : "Show conversation"}
+          </button>
+        )}
+        {view.own && asking && (
+          <button type="button" className="plain" disabled={busy} onClick={() => send("/go", { yes: false })}>
+            Ask them later
           </button>
         )}
         {view.phase === "lender" && view.why && (

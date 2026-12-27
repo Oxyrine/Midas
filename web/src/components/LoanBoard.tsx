@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
-import { ANSWER, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
+import { ANSWER, capital, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
 import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
@@ -32,9 +32,9 @@ export default function LoanBoard({ view }: { view: View }) {
   const [details, setDetails] = useState(false); // values, dates and past answers, for whoever wants them
   const closing = plus.filter((p) => p.topic === "payoff").map((p) => p.loan);
   const toCheck = [
-    ...(closing.length > 0 ? [`${loansText(closing, "Lender")} must close for what is owed`] : []),
+    ...(closing.length > 0 ? [`${capital(loansText(view, closing, "lender"))} must close for what is owed`] : []),
     ...(view.watch ? [view.watch] : []),
-    ...plus.filter((p) => !isRupees(p.topic)).map((p) => `Lender ${p.loan}'s ${NUMBER[p.topic]}`),
+    ...plus.filter((p) => !isRupees(p.topic)).map((p) => `${capital(loansText(view, [p.loan], "lender"))}'s ${NUMBER[p.topic]}`),
   ];
   const board = useSlide(JSON.stringify([plan.moves, plan.close, plan.join]));
   const goesTo = new Map(plan.moves.map(([name, , to]) => [name, to]));
@@ -63,7 +63,7 @@ export default function LoanBoard({ view }: { view: View }) {
         const stays = plan.unfixed.includes(id);
         const covered = loan.short > 0 && !stays;
         const state = joined
-          ? `Moves into loan ${plan.join!.to}`
+          ? `Moves into ${loansText(view, [plan.join!.to])}`
           : closed
             ? "Paid off and closed"
             : stays
@@ -75,7 +75,7 @@ export default function LoanBoard({ view }: { view: View }) {
         return (
           <article key={id} className={covered || joined ? "loan covered" : "loan"}>
             <header>
-              <h3>Loan {id}</h3>
+              <h3>{capital(loan.name)} loan</h3>
               <p className={stays ? "state bad" : covered || joined ? "state good" : "state"}>{state}</p>
               {details && (
                 <p className="owes">
@@ -92,11 +92,11 @@ export default function LoanBoard({ view }: { view: View }) {
                   </b>
                   {(details || j.from !== id) && (
                     <span>
-                      {[details && rupees(j.value), j.from !== id && `from ${j.from}`].filter(Boolean).join(" ")}
+                      {[details && rupees(j.value), j.from !== id && `from ${loansText(view, [j.from])}`].filter(Boolean).join(" ")}
                       {details && j.must_keep && ", must keep"}
                     </span>
                   )}
-                  {closed && <span>back to Meena</span>}
+                  {closed && <span>{view.own ? "back to you" : "back to Meena"}</span>}
                 </div>
               ))}
               {gone.map((j) => (
@@ -122,7 +122,7 @@ export default function LoanBoard({ view }: { view: View }) {
               )}
             </div>}
             {details && said.length > 0 && (
-              <ul className="said" aria-label={`What lender ${id} said`}>
+              <ul className="said" aria-label={`What ${loansText(view, [id], "lender")} said`}>
                 {said.map((a) => (
                   <li key={a.topic} className={a.label}>
                     <span className="asked">{QUESTION[a.topic]}</span> <b>{ANSWER[a.label]}</b>
@@ -145,7 +145,7 @@ export default function LoanBoard({ view }: { view: View }) {
       )}
       {details && plan.join && (
         <p>
-          Loan {plan.join.to} would take over {loansText(plan.join.takes, "loan")}, and owe {rupees(plan.join.new_loan)}.
+          {capital(loansText(view, [plan.join.to]))} would take over {loansText(view, plan.join.takes)}, and owe {rupees(plan.join.new_loan)}.
         </p>
       )}
     </section>

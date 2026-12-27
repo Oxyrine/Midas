@@ -70,6 +70,19 @@ def test_each_lender_is_rung_once(http):
     assert page.now["plan"]["cash_now"] == 9_499
 
 
+def test_no_pointless_question(http):
+    """A person has to make every call, so a question whose answer can't matter is never asked."""
+    page = mine(http)
+    page.send("/go")
+    while page.now["phase"] == "lender":
+        _, loan, topic = asked(page)
+        assert (loan, topic) != ("A", "frees")   # its necklace may never travel
+        assert (loan, topic) != ("C", "takes")   # it has gold to spare
+        assert not topic.endswith("_fee")        # nobody has said yes to anything, so there is no fee to ask about
+        page.send("/answer", **({"answer": "no"} if topic in ("joins", "takes", "frees") else {}))
+    assert page.now["phase"] == "done"
+
+
 def test_the_first_question_is_ready_to_read_out(http):
     page = mine(http)
     assert page.now["own"] is True and page.now["simulated"] is False and page.now["opening"] == {"one_by_one": 31_500, "together": -500}
@@ -154,6 +167,20 @@ def test_words_that_are_no_answer_open_the_buttons(http):
     page.send("/go")
     page.send("/text", text="are you a robot")
     assert asked(page) == ("lender", "A", "joins") and page.now["fallback"] == "buttons" and not page.now["answers"]
+
+
+def test_a_rough_amount_is_asked_for_again_not_skipped():
+    """"Around 20000" is no answer Midas may use, but the family has an amount in hand, so it gets the box to type it in."""
+    call = Call()
+    call.household(household("random", random.Random(1)), 25_000, True)
+    call.go()
+    while call.topic in QUESTIONS:
+        call.lender_says("no", [{"topic": call.topic, "answer": "no", "amount": None}], typed=True)
+    here = call.loan, call.topic
+    call.aside("dont_know", "around 20000", typed=True)
+    assert (call.loan, call.topic) == here and call.fallback == "buttons" and not call.waiting
+    call.aside("dont_know", "they don't know", typed=True)
+    assert (call.loan, call.topic) != here or call.phase == "done"
 
 
 def test_a_doubtful_number_stays_on_the_page(http):

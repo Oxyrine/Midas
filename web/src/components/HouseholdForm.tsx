@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Send } from "../App";
-import { describeLoan, readSampleNotice, uploadNotice, type Household, type NoticeFields, type View } from "../api";
+import { describeLoan, readSampleNotice, uploadNotice, type AskIn, type Family, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
+import { keptPlan } from "../plan";
 import { useRecorder } from "../useRecorder";
-import { rupees } from "../words";
+import { jewelName, rupees } from "../words";
 import Talk from "./Talk";
 import Midas from "./Midas";
 
-type Jewel = { name: string; value: string; must_keep: boolean };
+type Jewel = { name: string; value: string; grams: string; must_keep: boolean };
 type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[] };
 
 const MOST = 10_000_000;
-const noJewel: Jewel = { name: "", value: "", must_keep: false };
+const PLACE = ["First", "Second", "Third"];
+const noJewel: Jewel = { name: "", value: "", grams: "", must_keep: false };
 const noLoan: Loan = { owed: "", deadline: "14", limit: "", jewels: [noJewel] };
 const numStr = (n: number | null) => (n === null ? "" : String(n));
 
 export default function HouseholdForm({ view, busy, send, done }: { view: View; busy: boolean; send: Send; done: () => void }) {
-  const [cash, setCash] = useState(String(view.cash));
+  // the sample family's figures are nobody's business here: a new plan starts empty
+  const [cash, setCash] = useState(view.own ? String(view.cash) : "");
+  const [know, setKnow] = useState<"value" | "weight">("value");
+  const [rate, setRate] = useState("");
+  const [askIn, setAskIn] = useState<AskIn>(view.saved?.ask_in ?? "hi-IN");
   const [loans, setLoans] = useState<Loan[]>(() =>
-    Object.values(view.loans).map((l) => ({
+    !view.own ? [noLoan] : Object.values(view.loans).map((l) => ({
       owed: String(l.owed),
       deadline: String(l.deadline),
       limit: String(l.limit),
-      jewels: l.items.map((j) => ({ name: j.name, value: String(j.value), must_keep: j.must_keep })),
+      jewels: l.items.map((j) => ({ name: jewelName(j.name), value: String(j.value), grams: "", must_keep: j.must_keep })),
     })),
   );
   const [target, setTarget] = useState(0);
@@ -43,9 +49,9 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const setJewel = (i: number, n: number, part: Partial<Jewel>) =>
     setLoan(i, { jewels: loans[i]!.jewels.map((j, k) => (k === n ? { ...j, ...part } : j)) });
 
-  /** The loans after it move up a letter, and so do the note to check one and the choice of which to fill. */
+  /** The loans after it move up a place, and so do the note to check one and the choice of which to fill. */
   function removeLoan(i: number) {
-    mic.cancel(); // it was describing a loan by its old letter
+    mic.cancel(); // it was describing a loan by its old place
     setLoans(loans.filter((_, k) => k !== i));
     setTarget(target > i ? target - 1 : target);
     setChecked(!checked || checked.index === i ? null : checked.index > i ? { ...checked, index: checked.index - 1 } : checked);
@@ -59,6 +65,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
         const nextFirst: Jewel = {
           name: data.jewel ?? "",
           value: numStr(data.gold_value),
+          grams: "",
           must_keep: first.must_keep,
         };
         return {
@@ -69,6 +76,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
         };
       }),
     );
+    if (data.gold_value !== null) setKnow("value");
     setChecked({ index, lender: data.lender, demand: data.demand, heard: data.heard });
   }
 
@@ -90,7 +98,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     e.target.value = "";
     if (!file) return;
     if (!madeUp) {
-      setNoticeError("Tick the box to confirm the notice shows no real details.");
+      setNoticeError("Tick the box first: no personal details may be seen in the photo.");
       return;
     }
     setReading(true);
@@ -122,15 +130,19 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   }
   const mic = useRecorder((clip) => void onDescribed(clip));
 
+  const byWeight = know === "weight";
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const body: Household = {
+    const body: Family & { own: true } = {
+      own: true,
       cash: Number(cash),
+      ask_in: askIn,
+      rate: byWeight ? Number(rate) : undefined,
       loans: loans.map((l) => ({
         owed: Number(l.owed),
         deadline: Number(l.deadline),
         limit: l.limit ? Number(l.limit) : null,
-        jewels: l.jewels.map((j) => ({ name: j.name.trim(), value: Number(j.value), must_keep: j.must_keep })),
+        jewels: l.jewels.map((j) => ({ name: j.name.trim(), must_keep: j.must_keep, ...(byWeight ? { grams: Number(j.grams) } : { value: Number(j.value) }) })),
       })),
     };
     if (await send("/household", body, "PUT")) done();
@@ -148,41 +160,61 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       <form className="household" onSubmit={submit}>
         <header>
           <h1 ref={title} tabIndex={-1}>
-            Change the loans
+            Your gold loans
           </h1>
-          <p>Amounts are in whole rupees. Leave the limit empty to use the usual one for the family's total.</p>
-          <Midas mood="listen">Tell me what's pledged and what's owed. Please leave out anyone's real details.</Midas>
+          <Midas mood="listen">Rough figures are fine, and you can change them later. I need amounts only, so leave out names, phone numbers and loan numbers.</Midas>
+          {view.own && view.answers.length > 0 && <p className="small">Changing your loans clears what your lenders have said so far.</p>}
+          {!view.own && keptPlan() && <p className="small">These loans will take the place of your saved plan.</p>}
         </header>
 
         <div className="editor">
-          {number("Cash the family has", cash, setCash, 0, MOST)}
+          <fieldset className="choices">
+            <legend>What do you know about the gold?</legend>
+            <div className="row">
+              {(["value", "weight"] as const).map((x) => (
+                <label className="check" key={x}>
+                  <input type="radio" name="know" checked={know === x} onChange={() => setKnow(x)} />
+                  {x === "value" ? "Its value in rupees" : "Its weight in grams"}
+                </label>
+              ))}
+            </div>
+            {byWeight && (
+              <div className="rate">
+                {number("Gold rate today, for 1 gram", rate, setRate, 1, 100_000)}
+                <p className="small">Use the 22 carat rate. A jeweller can tell you, or search for “gold rate today”.</p>
+              </div>
+            )}
+          </fieldset>
+
           {loans.map((loan, i) => (
             <fieldset key={i} className="white">
-              <legend>Loan {"ABC"[i]}</legend>
+              <legend>{PLACE[i]} loan</legend>
               {checked && checked.index === i && (
                 <p className="check-numbers" role="status">
                   <strong>Check every number.</strong>
                   {checked.heard ? ` Midas heard: “${checked.heard}”` : ""}
                   {checked.lender ? ` Read from ${checked.lender}.` : ""}
-                  {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""} Nothing changes until you press Use these loans.
+                  {checked.demand !== null ? ` Demand on notice: ${rupees(checked.demand)}.` : ""} Fill in what is missing.
                 </p>
               )}
-              <div className="fields">
-                {number("Owed", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
-                {number("Working days left", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365)}
-                {number("Limit, % of gold value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false)}
-              </div>
               {loan.jewels.map((j, n) => (
-                <div className="fields" key={n}>
+                <div className="fields jewels" key={n}>
                   <label>
-                    Jewel
-                    <input required maxLength={30} value={j.name} onChange={(e) => setJewel(i, n, { name: e.target.value })} />
+                    Gold you pledged
+                    <input required maxLength={30} list="jewels" placeholder="Bangle, chain, ring" value={j.name} onChange={(e) => setJewel(i, n, { name: e.target.value })} />
                   </label>
-                  {number("Gold value", j.value, (value) => setJewel(i, n, { value }), 1, MOST)}
+                  {byWeight ? (
+                    <label>
+                      Weight in grams
+                      <input type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} required value={j.grams} onChange={(e) => setJewel(i, n, { grams: e.target.value })} />
+                    </label>
+                  ) : (
+                    number("Its value today, ₹", j.value, (value) => setJewel(i, n, { value }), 1, MOST)
+                  )}
                   <div className="row">
                     <label className="check">
                       <input type="checkbox" checked={j.must_keep} onChange={(e) => setJewel(i, n, { must_keep: e.target.checked })} />
-                      Must keep
+                      Don't risk this one
                     </label>
                     {loan.jewels.length > 1 && (
                       <button type="button" className="plain" onClick={() => setLoan(i, { jewels: loan.jewels.filter((_, k) => k !== n) })}>
@@ -192,85 +224,88 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                   </div>
                 </div>
               ))}
-              <div className="row">
-                {loan.jewels.length < 3 && (
-                  <button type="button" onClick={() => setLoan(i, { jewels: [...loan.jewels, noJewel] })}>
-                    Add a jewel
-                  </button>
-                )}
+              {loan.jewels.length < 3 && (
+                <button type="button" className="plain add" onClick={() => setLoan(i, { jewels: [...loan.jewels, noJewel] })}>
+                  Add more gold to this loan
+                </button>
+              )}
+              <div className="fields">
+                {number("What you still owe, ₹", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
+                {number("Working days left to pay", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365)}
+              </div>
+              <div className="row between">
+                <details>
+                  <summary>My lender's limit is different</summary>
+                  {number("Limit, % of the gold's value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false)}
+                  <p className="small">A loan may be up to 85% of the gold's value if you owe ₹2,50,000 or less in total, 80% up to ₹5,00,000, and 75% above that. Midas uses this unless you change it.</p>
+                </details>
                 {loans.length > 1 && (
                   <button type="button" className="plain" disabled={reading} onClick={() => removeLoan(i)}>
-                    Remove loan {"ABC"[i]}
+                    Remove this loan
                   </button>
                 )}
               </div>
             </fieldset>
           ))}
+          <datalist id="jewels">
+            {["Bangle", "Chain", "Necklace", "Ring", "Earring"].map((x) => (
+              <option key={x} value={x} />
+            ))}
+          </datalist>
+          {loans.length < 3 && (
+            <button type="button" className="big" onClick={() => setLoans([...loans, noLoan])}>
+              Add another loan
+            </button>
+          )}
+          <div className="fields last">
+            {number("Cash you can pay now, ₹", cash, setCash, 0, MOST)}
+            <fieldset className="choices">
+              <legend>Ask my lenders in</legend>
+              <div className="row">
+                {(["hi-IN", "ta-IN"] as const).map((x) => (
+                  <label className="check" key={x}>
+                    <input type="radio" name="ask" checked={askIn === x} onChange={() => setAskIn(x)} />
+                    {x === "hi-IN" ? "Hindi" : "Tamil"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
           <div className="row">
             <button className="main big" disabled={busy || reading}>
-              Use these loans
+              See what I need to pay
             </button>
-            {loans.length < 3 && (
-              <button type="button" className="big" onClick={() => setLoans([...loans, noLoan])}>
-                Add a loan
-              </button>
-            )}
             <button type="button" className="plain big" onClick={done}>
-              Go back without changing
+              Go back
             </button>
           </div>
         </div>
 
         <section className="fill" aria-labelledby="fill-title">
           <h2 id="fill-title">Let Midas fill a loan in</h2>
-          <label>
-            Loan to fill
-            <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
-              {loans.map((_, i) => (
-                <option key={i} value={i}>
-                  Loan {"ABC"[i]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {loans.length > 1 && (
+            <label>
+              Loan to fill
+              <select value={safeTarget} onChange={(e) => setTarget(Number(e.target.value))}>
+                {loans.map((_, i) => (
+                  <option key={i} value={i}>
+                    {PLACE[i]} loan
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {noticeError && (
             <p className="alert" role="alert">
               {noticeError}
             </p>
           )}
 
-          <h3>From a lender's notice</h3>
-          <div className="sample">
-            <a href="/api/sample-notice.png" target="_blank" rel="noreferrer">
-              <img src="/api/sample-notice.png" alt="The sample notice, opened full size in a new tab" width="96" height="128" />
-            </a>
-            <button type="button" disabled={busy || reading} onClick={trySample}>
-              {reading ? "Reading" : "Use the sample notice"}
-            </button>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
-            This notice shows no real person's details
-          </label>
-          <label>
-            Upload a notice (PNG, JPEG or WebP)
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={busy || reading || !madeUp || noticesLeft <= 0}
-              onChange={(e) => void onUpload(e)}
-            />
-          </label>
-          <p className="small">
-            Photos are shrunk in your browser to remove location data. Document AI keeps uploaded files for 45 days.{" "}
-            {noticesLeft === 1 ? "1 upload left" : `${noticesLeft} uploads left`} in this rescue.
-          </p>
-
           {voice !== "off" && (
             <>
-              <h3>Or describe the loan aloud</h3>
-              <p className="small">Say what is pledged, what the gold is worth, what is owed and the working days left, in Tamil, Hindi or English.</p>
-              <Talk voice={voice} mic={mic} busy={busy || reading} to={`describe loan ${"ABC"[safeTarget]}`} />
+              <h3>Describe the loan aloud</h3>
+              <p className="small">Say what is pledged, what the gold is worth, what you owe and the working days left, in Tamil, Hindi or English. Your words go to Sarvam to be read.</p>
+              <Talk voice={voice} mic={mic} busy={busy || reading} to="describe the loan" />
               {(mic.state === "on" || mic.state === "recording") && (
                 <button type="button" onClick={mic.turnOff}>
                   Turn off mic
@@ -278,6 +313,33 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
               )}
             </>
           )}
+
+          <h3>Take it from the lender's notice</h3>
+          <p className="small">
+            The photo goes to Sarvam to be read, and Sarvam keeps it for 45 days. Cover every name, address, phone number and loan number first.
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={madeUp} onChange={(e) => setMadeUp(e.target.checked)} />
+            No personal details can be seen in my photo
+          </label>
+          <label>
+            Photo of the notice (PNG, JPEG or WebP)
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={busy || reading || !madeUp || noticesLeft <= 0}
+              onChange={(e) => void onUpload(e)}
+            />
+          </label>
+          <p className="small">{noticesLeft === 1 ? "1 photo left" : `${noticesLeft} photos left`}.</p>
+          <div className="sample">
+            <a href="/api/sample-notice.png" target="_blank" rel="noreferrer">
+              <img src="/api/sample-notice.png" alt="The sample notice, opened full size in a new tab" width="96" height="128" />
+            </a>
+            <button type="button" disabled={busy || reading} onClick={trySample}>
+              {reading ? "Reading" : "Try it with a sample notice"}
+            </button>
+          </div>
         </section>
       </form>
     </main>

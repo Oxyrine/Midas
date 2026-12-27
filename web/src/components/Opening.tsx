@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import type { Send } from "../App";
-import type { View } from "../api";
+import type { Saved, View } from "../api";
 import { openingLoad } from "../scale";
-import { jewelName, rupees } from "../words";
-import HouseholdForm from "./HouseholdForm";
+import { capital, jewelName, rupees } from "../words";
 import Languages from "./Languages";
 import { Rupees } from "./Midas";
 import Stage from "./Stage";
 import Story, { storyOf } from "./Story";
 
-type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void; setLanguage: (code: string) => void };
+type Props = {
+  view: View;
+  busy: boolean;
+  send: Send;
+  /** Opens the form for the visitor's own loans. */
+  edit: () => void;
+  /** A plan of theirs that this browser still has. */
+  kept: Saved | null;
+  open: (plan: Saved) => void;
+  forget: () => void;
+  playLender: () => void;
+  setLanguage: (code: string) => void;
+};
 
-export default function Opening({ view, busy, send, turnOffMic, playLender, setLanguage }: Props) {
-  const [editing, setEditing] = useState(false);
+/** The first screen, about a sample family, and the same scale once the visitor's own loans are on it. */
+export default function Opening({ view, busy, send, edit, kept, open, forget, playLender, setLanguage }: Props) {
+  const { own } = view;
   const [story, setStory] = useState<"new" | "open" | "told">("new");
   // The scale opens with every loan on its own. Then the spare gold lands, unless the visitor got there first.
   const [off, setOff] = useState(true);
@@ -25,25 +37,11 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
     clearTimeout(lands.current);
     setOff(alone);
   };
-  const change = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(false);
-  // The form takes the place of this screen, so leaving it puts the visitor back on the button they pressed,
-  // but shows the top, where the scale weighs the new loans.
-  useEffect(() => {
-    if (wasEditing.current && !editing) {
-      change.current?.focus({ preventScroll: true });
-      scrollTo(0, 0);
-    }
-    wasEditing.current = editing;
-  }, [editing]);
-
-  if (editing) return <HouseholdForm view={view} busy={busy} send={send} done={() => setEditing(false)} />;
-
   const steps = storyOf(view);
   if (story === "open" && steps.length)
     return (
       <main id="main" className="opening">
-        <Story steps={steps} busy={busy} start={() => send("/go")} close={() => setStory("told")} />
+        <Story steps={steps} busy={busy} start={edit} sample={() => send("/go")} close={() => setStory("told")} />
       </main>
     );
 
@@ -56,10 +54,14 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
       <Stage
         load={load}
         off={off && swings}
-        title={["Keep the family gold", "for less cash"]}
-        left={<Pan of={load.weights} says="Short by" />}
-        right={<Pan of={load.room} says="To spare" />}
-        foot={
+        title={own ? ["What your loans", "need now"] : ["Keep the family gold", "for less cash"]}
+        left={<Pan view={view} of={load.weights} says="Short by" />}
+        right={<Pan view={view} of={load.room} says="To spare" />}
+        foot={own ? (
+          <div className="speaks white">
+            <p>Your plan is kept in this browser until you delete it.</p>
+          </div>
+        ) : (
           <div className="speaks white">
             <p id="speaks">Letters in ten languages</p>
             <Languages
@@ -71,7 +73,7 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
               }}
             />
           </div>
-        }
+        )}
       >
         {swings ? (
           <div className="choice" role="group" aria-label="What it takes to keep the gold">
@@ -83,43 +85,64 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
             </button>
           </div>
         ) : (
-          <p className="sum">{one_by_one > 0 ? <>This gold loan is <Rupees n={one_by_one} /> over its limit</> : several ? "Every gold loan is within its limit" : "This gold loan is within its limit"}</p>
+          <p className="sum">{one_by_one > 0 ? <>Your gold loan is <Rupees n={one_by_one} /> over its limit</> : several ? "Every gold loan is within its limit" : "Your gold loan is within its limit"}</p>
         )}
+        {!own && swings && <p className="small sample-note">What it would take a sample family with {Object.keys(view.loans).length} loans</p>}
         <p className="lead">
-          {one_by_one > 0
-            ? "Midas calls each gold loan lender, asks what it will allow, and finds the least the family needs to pay."
-            : "There is enough gold behind what is owed, so there is nothing to fix. Change the loans to try others."}
+          {!own
+            ? "Enter your gold loans. Midas finds the least you need to pay, tells you what to ask each lender, and writes the letters."
+            : one_by_one === 0
+              ? "There is enough gold behind what you owe, so you don't need to pay anything extra now."
+              : several
+                ? "Paying together works only if your lenders agree. Midas tells you what to ask each one, and redoes the sums after every answer."
+                : "Midas checks what your cash can cover and writes the letter to your lender."}
         </p>
-        <button type="button" className="main big" disabled={busy} onClick={() => send("/go")}>
-          Call the first lender
-        </button>
+        {own ? (
+          one_by_one > 0 && (
+            <button type="button" className="main big" disabled={busy} onClick={() => send("/go")}>
+              {view.next.action === "ask" ? "See what to ask first" : "See my plan"}
+            </button>
+          )
+        ) : (
+          <button type="button" className="main big" disabled={busy} onClick={kept ? () => open(kept) : edit}>
+            {kept ? "Open my saved plan" : "Enter my loans"}
+          </button>
+        )}
         <div className="row">
-          {steps.length > 0 && (
+          {(own || kept) && (
+            <button type="button" className="plain" disabled={busy} onClick={edit}>
+              {own ? "Change my loans" : "Enter new loans"}
+            </button>
+          )}
+          {(own || kept) && (
+            <button type="button" className="plain" disabled={busy} onClick={forget}>
+              Delete my plan
+            </button>
+          )}
+          {!own && (
+            <button type="button" className="plain" disabled={busy} onClick={() => send("/go")}>
+              Try a sample family
+            </button>
+          )}
+          {!own && !kept && steps.length > 0 && (
             <button type="button" className="plain" autoFocus={story === "told"} onClick={() => setStory("open")}>
               New here? Let me explain
             </button>
           )}
-          <button type="button" className="plain" disabled={busy} onClick={playLender}>
-            Play the lender yourself
-          </button>
         </div>
-        <p className="small">Lenders are simulated in this version. What you type or say is sent to Sarvam, so please don't enter anyone's real details.</p>
+        <p className="small">Midas needs amounts only. Leave out names, phone numbers and loan numbers. It never asks for an OTP or a payment.</p>
       </Stage>
       <section className="pledges white" aria-labelledby="pledges-title">
         <header>
-          <h2 id="pledges-title">The loans</h2>
-          <p>The family has {rupees(view.cash)} in cash.</p>
-          <button
-            type="button"
-            ref={change}
-            disabled={busy}
-            onClick={() => {
-              turnOffMic(); // the form has a microphone of its own
-              setEditing(true);
-            }}
-          >
-            Change the loans
-          </button>
+          <h2 id="pledges-title">{own ? "Your loans" : "The sample family"}</h2>
+          <p>
+            {own ? "You have" : "They have"} {rupees(view.cash)} in cash.
+          </p>
+          {!own && (
+            <button type="button" disabled={busy} onClick={playLender}>
+              Play their lender yourself
+            </button>
+          )}
         </header>
         <table>
           <thead>
@@ -132,7 +155,7 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
           <tbody>
             {Object.entries(view.loans).map(([id, loan]) => (
               <tr key={id}>
-                <th scope="row">Loan {id}</th>
+                <th scope="row">{capital(loan.name)} loan</th>
                 <td>
                   <ul>
                     {loan.items.map((j) => (
@@ -148,21 +171,25 @@ export default function Opening({ view, busy, send, turnOffMic, playLender, setL
             ))}
           </tbody>
         </table>
-        <p className="small">This is a sum, not an offer. The lenders still have to agree.</p>
+        <p className="small">
+          {own
+            ? "This is a sum, not an offer. The lenders still have to agree."
+            : "This family is made up, and so are the amounts on the scale. Lenders are simulated in this version."}
+        </p>
       </section>
     </main>
   );
 }
 
 /** What lies in a pan, in words. */
-const Pan = ({ of, says }: { of: { loan: string; amount: number }[]; says: string }) =>
+const Pan = ({ view, of, says }: { view: View; of: { loan: string; amount: number }[]; says: string }) =>
   of.length > 0 && (
     <>
       <p>{says}</p>
       <ul>
         {of.map(({ loan, amount }) => (
           <li key={loan}>
-            Loan {loan} <b>{rupees(amount)}</b>
+            {capital(view.loans[loan]!.name)} <b>{rupees(amount)}</b>
           </li>
         ))}
       </ul>

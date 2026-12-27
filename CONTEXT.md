@@ -18,15 +18,25 @@ _Avoid_: Rescue (for a single lender), conference
 The people whose gold is pledged. Meena speaks for them and makes every decision.
 _Avoid_: Customer, user, borrower
 
+**Own loans**:
+A visitor's loans, not the sample family's. The visitor asks each lender and tells Midas the answer, so nobody is simulated, there is no
+read-back or pause, and the plan is kept in their browser.
+_Avoid_: Real loans, live mode
+
+**Sample family**:
+Meena's made-up family with its three loans, for trying Midas out. The visitor answers for the lenders.
+_Avoid_: Demo (on screen)
+
 **Lender**:
-Whoever holds the gold for one loan. In Midas every lender is simulated.
+Whoever holds the gold for one loan. People know it by the jewel it holds ("the bangle lender"), or by its place when two hold the same kind.
+Never by a letter: A, B and C exist only in code. The sample family's lenders are simulated.
 _Avoid_: Bank, branch, agent
 
 **Pause**:
 The moment a lender is on hold while Midas explains to Meena in Tamil and waits for her yes.
 
 **Play the lender**:
-A visitor answers as lender C, starting just before Midas asks C for the second time.
+A visitor answers as the sample family's bangle lender, starting just before Midas asks it for the second time.
 _Avoid_: Judge mode (on screen)
 
 ### What a lender says

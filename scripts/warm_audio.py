@@ -21,12 +21,30 @@ LETTERS_A_SECOND = 8  # slower than anyone talks, so the cost of listening is ne
 
 def every_line():
     """{(what Bulbul reads, language, voice): what it means}, in the order they are heard."""
-    lines = {}
+    lines, soothing = {}, []
 
     class Listening(Call):
         def _speak(self, to, text, meaning, language="hi-IN"):
             super()._speak(to, text, meaning, language)
             said.append(self.say[-1])
+
+        def go(self, *args, **kw):
+            self.meena_first("pause")
+            super().go(*args, **kw)
+
+        def decide(self, *args, **kw):
+            self.meena_first("accept")
+            super().decide(*args, **kw)
+
+        def meena_first(self, phase):
+            """Before Meena decides, what Midas says if she asks or worries instead."""
+            so_far = len(said)
+            for kind in DOING[phase][2] if self.phase == phase else []:
+                if kind not in ("yes", "no"):
+                    unsure = copy.deepcopy(self)
+                    unsure.aside(kind, "?", typed=True)
+                    soothing.extend(unsure.say)
+            del said[so_far:]
     for start, answers in [("meena", LINES["demo"])] + [("judge", [x]) for x in LINES["judge"]]:
         said = []
         call = Listening(start)
@@ -56,9 +74,8 @@ def every_line():
     call.lender_says("499", [{"topic": "release_fee", "answer": "info", "amount": 499}], typed=True)
     call.tries.clear()
     call.readback(False)  # "sorry, please tell me again"
-    for x in said:
-        if x["to"] != "meena":
-            lines[spoken(x["text"], x["language"]), x["language"], main.TO_LENDER] = x["meaning"]
+    for x in [x for x in said if x["to"] != "meena"] + soothing:
+        lines[spoken(x["text"], x["language"]), x["language"], main.TO_MEENA if x["to"] == "meena" else main.TO_LENDER] = x["meaning"]
     for x in LINES["demo"] + LINES["judge"]:
         lines[spoken(x["say"], x["language"]), x["language"], main.EXAMPLE] = x.get("meaning", x["say"])
     return lines

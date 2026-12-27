@@ -5,8 +5,9 @@ const SAVED = "midas-muted";
 export type Speaker = {
   muted: boolean;
   toggle: () => void;
-  /** Plays these after whatever is still being said. Nothing waits for sound: a line that fails is skipped. */
-  play: (urls: (string | null)[]) => void;
+  /** Plays these after whatever is still being said. Nothing waits for sound: a line that fails is skipped.
+   * asked: the visitor pressed play for exactly this, so it sounds even when Midas is muted. */
+  play: (urls: (string | null)[], asked?: boolean) => void;
   stop: () => void;
 };
 
@@ -102,8 +103,8 @@ export function useSpeaker(): Speaker {
   }, [muted, player]);
 
   const play = useCallback(
-    (urls: (string | null)[]) => {
-      if (!muted) player.add(urls.filter((u) => u !== null));
+    (urls: (string | null)[], asked = false) => {
+      if (!muted || asked) player.add(urls.filter((u) => u !== null));
     },
     [muted, player],
   );

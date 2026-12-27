@@ -40,7 +40,11 @@ export const STATUS: Record<View["status"], string> = {
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);
 
-export const loansText = (ids: string[], word = "Loan") => `${word}${ids.length === 1 ? "" : "s"} ${ids.join(" and ")}`;
+export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** "the bangle loan", "the chain and necklace lenders": people know a loan by the gold it holds. */
+export const loansText = ({ loans }: Pick<View, "loans">, ids: string[], word: "loan" | "lender" = "loan") =>
+  `the ${ids.map((id) => loans[id]!.name).join(" and ")} ${word}${ids.length === 1 ? "" : "s"}`;
 
 /** Each letter language as its own readers write it. */
 const OWN_NAMES: Record<string, string> = {

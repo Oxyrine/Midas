@@ -3,7 +3,7 @@ import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
 import Midas from "./Midas";
-import { ownName } from "../words";
+import { capital, ownName } from "../words";
 
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
@@ -15,6 +15,10 @@ export default function Letters({ view, items, busy, send, language, setLanguage
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  // What only the family knows. It goes into the letter here, in the browser, and nowhere else.
+  const [blanks, setBlanks] = useState<Record<string, string>>({});
+  const blank = (name: string) => (name === "Borrower name" ? name : `${selectedLoan} ${name}`);
+  const fill = (text: string) => text.replace(/\[(Lender name|Loan number|Borrower name)\]/g, (gap, name: string) => blanks[blank(name)]?.trim() || gap);
 
   // Follow the next lender waiting for written confirmation as each one is confirmed.
   useEffect(() => {
@@ -56,9 +60,11 @@ export default function Letters({ view, items, busy, send, language, setLanguage
 
   const old = draft?.loan !== current.loan; // the last lender's letter stays on screen until the new one arrives
 
+  const whole = (d: LetterDraft) => fill(d.translated ? `${d.translated}\n\n${d.english}` : d.english);
+
   async function copyLetter() {
     if (!draft) return;
-    const text = draft.translated ? `${draft.translated}\n\n${draft.english}` : draft.english;
+    const text = whole(draft);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -72,6 +78,15 @@ export default function Letters({ view, items, busy, send, language, setLanguage
     <section className="letters" aria-labelledby="letters-title">
       <h2 id="letters-title">Get it in writing</h2>
       <Midas mood="explain">These are for you to send. I send nothing.</Midas>
+      <div className="fields blanks">
+        {[["Borrower name", "Your name"], ["Lender name", "This lender's name"], ["Loan number", "Loan number"]].map(([name, label]) => (
+          <label key={name}>
+            {label}
+            <input maxLength={60} autoComplete="off" value={blanks[blank(name!)] ?? ""} onChange={(e) => setBlanks({ ...blanks, [blank(name!)]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <p className="small">These three go into the letter on this page only. Midas never receives them and forgets them when you close the page.</p>
       <div className="letter-bar">
         <div className="row" role="group" aria-label="Letters">
           {items.map((item) => (
@@ -83,7 +98,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
               onClick={() => setSelectedLoan(item.loan)}
             >
               {item.confirmed && <CheckIcon />}
-              <span>{item.kind === "more_time" ? `Lender ${item.loan} (more time)` : `Lender ${item.loan}`}</span>
+              <span>{capital(view.loans[item.loan]!.name)} lender{item.kind === "more_time" && " (more time)"}</span>
             </button>
           ))}
         </div>
@@ -116,24 +131,24 @@ export default function Letters({ view, items, busy, send, language, setLanguage
         <>
           <p className="small">
             {draft.english_only
-              ? "Draft for the family to send. English draft only. Check before sending."
+              ? "A draft for you to send. English draft only. Check before sending."
               : draft.language === "ta-IN"
-                ? "Draft for the family to send. Check before sending."
-                : "Draft for the family to send. Machine translated. Check before sending."}
+                ? "A draft for you to send. Check before sending."
+                : "A draft for you to send. Machine translated. Check before sending."}
           </p>
           <div className="letter-grid">
             {draft.translated && (
               <div className="letter-sheet">
                 <h4>{draft.language_name}</h4>
                 <pre className="letter-body" lang={draft.lang}>
-                  {draft.translated}
+                  {fill(draft.translated)}
                 </pre>
               </div>
             )}
             <div className="letter-sheet">
               <h4>English</h4>
               <pre className="letter-body" lang="en">
-                {draft.english}
+                {fill(draft.english)}
               </pre>
             </div>
           </div>
@@ -142,6 +157,11 @@ export default function Letters({ view, items, busy, send, language, setLanguage
               {copied ? <CheckIcon /> : <CopyIcon />}
               <span>{copied ? "Copied" : "Copy letter"}</span>
             </button>
+            {"share" in navigator && (
+              <button type="button" disabled={old} onClick={() => void navigator.share({ text: whole(draft) }).catch(() => {})}>
+                Share
+              </button>
+            )}
             <button type="button" disabled={old} onClick={() => print()}>
               Print
             </button>

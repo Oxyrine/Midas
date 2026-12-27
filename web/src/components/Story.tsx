@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { View } from "../api";
 import { openingLoad, type Load } from "../scale";
-import { loansText, rupees } from "../words";
+import { capital, loansText, rupees } from "../words";
 import Stage from "./Stage";
 
 type Step = { title: readonly [string, string]; text: string; load: Load; words?: [string, string] };
@@ -29,13 +29,13 @@ export function storyOf(view: View): Step[] {
       load: { weights, gold: [], room: [], apart: 0, together: 1 },
     },
     {
-      title: [`${loansText(room.map((r) => r.loan))} ${room.length === 1 ? "has" : "have"}`, "gold to spare"],
+      title: [`${capital(loansText(view, room.map((r) => r.loan)))} ${room.length === 1 ? "has" : "have"}`, "gold to spare"],
       text: `If that gold can help the other ${one ? "loan" : "loans"}, the family pays only ${left < 0 ? `${rupees(-left)}, plus any fees` : "the fees"} the lenders ask for.`,
       load,
     },
     {
-      title: ["The lenders must agree,", "so I call them and ask"],
-      text: "You pretend to be the lender. Press an answer, type one or say it, then watch the cash needed change. The lenders here are simulated, so you can't break anything.",
+      title: ["The lenders must agree,", "so I tell you what to ask"],
+      text: "For your own loans, I give you the question for each lender in Hindi or Tamil. You tell me what they said, I redo the sums, and I write the letters for you to send.",
       load: EMPTY,
       words: ["No", "Yes"],
     },
@@ -43,7 +43,7 @@ export function storyOf(view: View): Step[] {
 }
 
 /** Midas tells it himself, one step at a time, and acts each one out beside his words. */
-export default function Story({ steps, busy, start, close }: { steps: Step[]; busy: boolean; start: () => void; close: () => void }) {
+export default function Story({ steps, busy, start, sample, close }: { steps: Step[]; busy: boolean; start: () => void; sample: () => void; close: () => void }) {
   const [at, setAt] = useState(0);
   useEffect(() => {
     document.querySelector<HTMLElement>(".tell h1")?.focus({ preventScroll: true });
@@ -57,7 +57,7 @@ export default function Story({ steps, busy, start, close }: { steps: Step[]; bu
       <div className="row">
         {last ? (
           <button type="button" className="main big" disabled={busy} onClick={start}>
-            Call the first lender
+            Enter my loans
           </button>
         ) : (
           <button type="button" className="main big" onClick={() => setAt(at + 1)}>
@@ -67,6 +67,11 @@ export default function Story({ steps, busy, start, close }: { steps: Step[]; bu
         {at > 0 && (
           <button type="button" className="big" onClick={() => setAt(at - 1)}>
             Back
+          </button>
+        )}
+        {last && (
+          <button type="button" className="plain" disabled={busy} onClick={sample}>
+            Try this sample family
           </button>
         )}
         <button type="button" className="plain" onClick={close}>

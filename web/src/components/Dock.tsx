@@ -5,7 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import Midas, { moodOf, Rupees } from "./Midas";
-import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
+import { amountText, ANSWER, capital, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
@@ -45,15 +45,15 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, u
   }, [view.step, view.fallback]);
   const inner = {
     start: null,
-    lender: <LenderTurn {...{ view, busy, send, say, play, ways }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
+    lender: <LenderTurn {...{ view, busy, send, say, play, ways }} talk={talk(view.own ? "say what they answered" : `answer as ${view.speaking_to === "meena" ? "Meena" : loansText(view, [view.speaking_to], "lender")}`)} />,
     readback: <ReadBack {...{ view, busy, say, ways }} talk={talk("say yes or no")} />,
-    accept: <AmountCards {...{ view, busy, send }} talk={ways.way === "speak" && talk("say yes for Meena")} />,
-    pause: <MeenaPause {...{ view, busy, send, say, ways }} talk={talk("answer for Meena")} />,
-    done: <Finished {...{ view, judge, busy, send, playLender }} />,
+    accept: <AmountCards {...{ view, busy, send, play }} talk={ways.way === "speak" && talk(view.own ? "say yes or no" : "say yes for Meena")} />,
+    pause: <MeenaPause {...{ view, busy, send, say, play, ways }} talk={talk("answer for Meena")} />,
+    done: <Finished {...{ view, judge, busy, send, play, playLender }} />,
   }[view.phase];
   return (
     <div className="dock" aria-busy={busy} ref={dock} tabIndex={-1}>
-      {view.heard && <Heard {...{ heard: view.heard, busy, send }} />}
+      {view.heard && <Heard {...{ view, busy, send }} />}
       {inner}
       <p className="thinking" role="status">
         {busy ? "Midas is working on it" : ""}
@@ -67,7 +67,7 @@ function Answer({ ways: { way, choose, canSpeak }, pick, speak, type, more, titl
   const all: [Way, string][] = [["pick", "Press a button"], ...(canSpeak ? [["speak", "Speak"] as [Way, string]] : []), ["type", "Type"]];
   return (
     <>
-      <h2 className="answer-title">{way === "pick" ? title : "Your answer"}</h2>
+      <h2 className="answer-title">{way === "pick" || title.endsWith("?") ? title : "Your answer"}</h2>
       {{ pick, speak, type }[way]}
       <div className="ways" role="group" aria-label="Other ways to answer">
         <span>Or</span>
@@ -86,15 +86,16 @@ function Answer({ ways: { way, choose, canSpeak }, pick, speak, type, more, titl
 }
 
 /** What was just said aloud, big enough to check at a glance. */
-function Heard({ heard, busy, send }: { heard: NonNullable<View["heard"]>; busy: boolean; send: Send }) {
+function Heard({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
+  const heard = view.heard!;
   return (
     <div className="heard">
-      <p>Midas heard {heard.who === "meena" ? "Meena" : `lender ${heard.who}`} say</p>
+      <p>Midas heard {view.own ? "you" : heard.who === "meena" ? "Meena" : loansText(view, [heard.who], "lender")} say</p>
       <p className="heard-words" lang={langOf({ text: heard.text })}>
         {heard.text}
       </p>
       <button disabled={busy} onClick={() => send("/undo")}>
-        Not what they said
+        {view.own ? "Not what I said" : "Not what they said"}
       </button>
     </div>
   );
@@ -140,6 +141,7 @@ const JUDGE = voiced("judge");
 
 /** Lines to click, only for the family they were written for. */
 function examples(view: View) {
+  if (view.own) return [];
   const { loans, opening, cash } = view;
   if (opening.one_by_one !== 31_500 || opening.together !== -500 || cash !== 25_000 || loans.C?.owed !== 20_000) return [];
   const again = view.next.action === "follow_up";
@@ -164,14 +166,14 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
     <>
       {lost && (
         <p className="alert" role="alert">
-          Press what the lender meant, or say it {last ? "another way" : "again"}.
+          {QUESTION[view.asking!] ? "Press what the lender meant" : "Midas needs the exact number. Put it in the box"}, or say it {last ? "another way" : "again"}.
         </p>
       )}
       <Silence view={view} />
       <Answer
         ways={ways}
         speak={talk}
-        title={QUESTION[view.asking!] ? undefined : "Your answer"} // a number is typed, even there
+        title={view.own ? "What did they say?" : QUESTION[view.asking!] ? undefined : "Your answer"} // a number is typed, even there
         more={
           !plain && (
             <button type="button" className="plain" aria-expanded={others} onClick={() => setOthers(!others)}>
@@ -212,7 +214,7 @@ function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
           </>
         }
         type={
-          <Typed label="Your answer, in Hindi, Tamil or English" view={view} busy={busy} say={say}>
+          <Typed label={`${view.own ? "Their answer" : "Your answer"}, in Hindi, Tamil or English`} view={view} busy={busy} say={say}>
             {lost && last && (
               <button type="button" disabled={busy} onClick={() => say(last)}>
                 Try the same words again
@@ -291,23 +293,23 @@ function ReadBack({ view, busy, say, talk, ways }: { view: View; busy: boolean; 
   );
 }
 
-function AmountCards({ view, busy, send, talk }: { view: View; busy: boolean; send: Send; talk: ReactNode }) {
+function AmountCards({ view, busy, send, play, talk }: { view: View; busy: boolean; send: Send; play: Speaker["play"]; talk: ReactNode }) {
   return (
     <>
-      {view.say.length > 0 && <ToMeena view={view} />}
+      {view.say.length > 0 && <ToMeena view={view} play={play} />}
       <ul className="amounts">
         {view.waiting.map((w) => (
-          <AmountCard key={w.id} item={w} busy={busy} send={send} />
+          <AmountCard key={w.id} view={view} item={w} busy={busy} send={send} />
         ))}
       </ul>
       <Silence view={view} />
       {view.waiting[0]?.amount !== null && talk}
-      {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena for the first number.</p>}
+      {view.fallback === "buttons" && <p className="alert" role="alert">{view.own ? "Press what to do with this number." : "Midas needs a yes or a no from Meena for the first number."}</p>}
     </>
   );
 }
 
-function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: Send }) {
+function AmountCard({ view, item, busy, send }: { view: View; item: Waiting; busy: boolean; send: Send }) {
   const unknown = item.amount === null;
   const [fixing, setFixing] = useState(unknown);
   const [amount, setAmount] = useState("");
@@ -315,16 +317,18 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
   return (
     <li>
       <p className="what">
-        Lender {item.loan}, {NUMBER[item.topic]}
+        {capital(loansText(view, [item.loan], "lender"))}, {NUMBER[item.topic]}
       </p>
       {unknown ? (
         <p>Midas could not settle this number by voice. Type it if you have it in front of you.</p>
       ) : (
         <>
           <p className="amount">{isRupees(item.topic) ? <Rupees n={item.amount!} /> : amountText(item.topic, item.amount!)}</p>
-          <p className="quote">
-            They said: <q lang={langOf({ text: item.quote })}>{item.quote}</q>
-          </p>
+          {item.quote !== amountText(item.topic, item.amount!) && (
+            <p className="quote">
+              They said: <q lang={langOf({ text: item.quote })}>{item.quote}</q>
+            </p>
+          )}
         </>
       )}
       {item.doubts.map((d) => (
@@ -353,10 +357,12 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
         </form>
       ) : (
         <div className="row">
-          <button className="main" disabled={busy} onClick={() => send(path, { accept: true })}>
-            Accept
-          </button>
-          <button disabled={busy} onClick={() => setFixing(true)}>
+          {!(view.own && item.doubts.length > 0) && ( // pressing it would only show the same doubt again
+            <button className="main" disabled={busy} onClick={() => send(path, { accept: true })}>
+              Accept
+            </button>
+          )}
+          <button className={view.own && item.doubts.length > 0 ? "main" : undefined} disabled={busy} onClick={() => setFixing(true)}>
             Fix
           </button>
           <button disabled={busy} onClick={() => send(path)}>
@@ -368,11 +374,27 @@ function AmountCard({ item, busy, send }: { item: Waiting; busy: boolean; send: 
   );
 }
 
-/** Midas tells Meena, in Tamil. */
-function ToMeena({ view }: { view: View }) {
+/** Midas tells Meena, in Tamil. To someone about their own loans he writes in English, with the Tamil one press away. */
+function ToMeena({ view, play }: { view: View; play: Speaker["play"] }) {
   return (
     <Midas mood={moodOf(view)}>
-      {view.say.map((s) => (
+      {view.say.map((s) => view.own ? (
+        <div key={s.text}>
+          <p className="mine">{s.meaning}</p>
+          <details>
+            <summary lang="ta">தமிழில்</summary>
+            <p className="tamil" lang="ta">
+              {s.text}
+            </p>
+            {s.audio && (
+              <button type="button" className="plain icon-btn" onClick={() => play([s.audio], true)}>
+                <VolumeIcon />
+                <span lang="ta">கேட்க</span>
+              </button>
+            )}
+          </details>
+        </div>
+      ) : (
         <div key={s.text}>
           <p className="tamil" lang="ta">
             {s.text}
@@ -384,10 +406,10 @@ function ToMeena({ view }: { view: View }) {
   );
 }
 
-function MeenaPause({ view, busy, send, say, talk, ways }: { view: View; busy: boolean; send: Send; say: Say; talk: ReactNode; ways: Ways }) {
+function MeenaPause({ view, busy, send, say, play, talk, ways }: { view: View; busy: boolean; send: Send; say: Say; play: Speaker["play"]; talk: ReactNode; ways: Ways }) {
   return (
     <>
-      <ToMeena view={view} />
+      <ToMeena view={view} play={play} />
       <Silence view={view} />
       {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena.</p>}
       <Answer
@@ -409,10 +431,51 @@ function MeenaPause({ view, busy, send, say, talk, ways }: { view: View; busy: b
   );
 }
 
-function Finished({ view, judge, busy, send, playLender }: { view: View; judge: boolean; busy: boolean; send: Send; playLender: () => void }) {
+/** The visitor's own plan: what is still open, and the way back into it when a lender has answered. */
+function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: Send; play: Speaker["play"] }) {
+  const { next } = view;
+  const more = next.action === "ask" || next.action === "get_detail";
+  const open = [
+    ...view.answers.filter((a) => a.label === "needs_approval" || a.label === "unclear").map((a) => ({ ...a, what: QUESTION[a.topic]!, now: ANSWER[a.label] })),
+    ...(more ? [] : view.plus).map((p) => ({ ...p, what: capital(NUMBER[p.topic]!), now: "Not known yet" })),
+  ];
   return (
     <>
-      <ToMeena view={view} />
+      <ToMeena view={view} play={play} />
+      {more && (
+        <button className="main big" disabled={busy} onClick={() => send("/go")}>
+          Ask {loansText(view, [next.loan!], "lender")}
+        </button>
+      )}
+      {open.length > 0 && (
+        <div className="still-open">
+          <h2>Waiting for an answer</h2>
+          <ul>
+            {open.map(({ loan, topic, what, now }) => (
+              <li key={loan + topic}>
+                <p>
+                  <b>{capital(loansText(view, [loan], "lender"))}</b>
+                  <span>
+                    {what}. {now}.
+                  </span>
+                </p>
+                <button type="button" disabled={busy} onClick={() => send("/ask", { loan, topic })}>
+                  They answered
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Finished({ view, judge, busy, send, play, playLender }: { view: View; judge: boolean; busy: boolean; send: Send; play: Speaker["play"]; playLender: () => void }) {
+  if (view.own) return <MyPlan {...{ view, busy, send, play }} />;
+  return (
+    <>
+      <ToMeena view={view} play={play} />
       <div className="row">
         {judge ? (
           <button className="main" disabled={busy} onClick={() => send("/restart")}>
