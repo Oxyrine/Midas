@@ -8,7 +8,7 @@ from collections import deque
 from functools import wraps
 from pathlib import Path
 
-from engine.planner import QUESTIONS, band, demo, simple_topup
+from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
 from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
 from sarvam.wording import (
     ASIDE,
@@ -17,9 +17,13 @@ from sarvam.wording import (
     ASK_ENGLISH,
     ENGLISH,
     JEWELS,
+    NAMES,
+    OWN,
+    OWN_ENGLISH,
     TAMIL,
     amount_words,
     jewel,
+    loan_names,
     plain,
     read_back,
     rupees,
@@ -85,8 +89,9 @@ class Call:
             rehearse(self, LINES["demo"][:4])
             self._start_here()
 
-    def _begin(self, loans, cash):
-        self.rescue = Desk(loans, cash)
+    def _begin(self, loans, cash, own=False, ask_in="hi-IN"):
+        self.own, self.ask_in = own, ask_in     # own: the visitor's loans. They ask each lender and tell Midas the answer
+        self.rescue, self.names = Desk(loans, cash), loan_names(loans)
         self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
@@ -105,9 +110,12 @@ class Call:
         return copy.deepcopy({k: v for k, v in vars(self).items() if k not in ("past", "step", "first")})
 
     # ---- moves ------------------------------------------------------------
-    @change("start", "pause")
+    @change("start", "pause", "lender", "done")
     def go(self, yes=True, text=None, typed=True):
-        """Meena's yes: Midas asks its next question. Her "not now" ends the call with the plan as it is."""
+        """Meena's yes: Midas asks its next question. Her "not now" ends the call with the plan as it is.
+        With loans of their own, a person can also stop at any question and carry on from the plan later."""
+        if self.phase in ("lender", "done") and (not self.own or yes == (self.phase == "lender")):
+            raise NotNow("there is nothing to carry on with")
         self._note("meena", text, typed)
         self.now = action, loan, topic, _ = self._next()
         if not yes or action not in ("ask", "follow_up", "get_detail"):
@@ -115,6 +123,18 @@ class Call:
         if action == "follow_up":
             self.rescue.asked_again(loan, topic)
         self._ask(loan, topic, again=action == "follow_up")
+
+    @change("done")
+    def ask(self, loan, topic):
+        """The visitor picks something a lender still has to answer: the manager has decided, or the fee is known now."""
+        left = {k for k, a in self.rescue.said.items() if a in OPEN} | {row[:2] for row in self.rescue.not_heard()}
+        if not self.own or (loan, topic) not in left:
+            raise NotNow("nobody is waiting for that answer")
+        self.gave_up.discard((loan, topic))
+        again = (loan, topic) in self.rescue.said
+        if again:
+            self.rescue.asked_again(loan, topic)
+        self._ask(loan, topic, again=again)
 
     @change("lender", "readback")
     def lender_says(self, text, facts, typed):
@@ -135,6 +155,8 @@ class Call:
             self._onward()
         elif self.topic in QUESTIONS:
             self.fallback = "buttons"
+        elif self.own and not text:  # "They don't know"
+            self._leave(self.topic)
         else:
             self._failed(self.topic)
 
@@ -151,6 +173,11 @@ class Call:
         self.asides[key] = self.asides.get(key, 0) + 1
         asked = next(line for line in reversed(self.log) if line["who"] == "midas")
         self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
+        if self.own:  # nobody to talk back to: the visitor is telling Midas what a lender said
+            if kind == "dont_know" and self.phase == "lender":
+                return self._leave(self.topic)
+            self.fallback = "buttons"
+            return None
         if self.phase in ("pause", "accept"):
             self._reassure(kind)
         elif kind == "dont_know":
@@ -194,7 +221,7 @@ class Call:
             if not doubts:
                 self.waiting.remove(item)
                 return self._onward()
-            if typed_box:
+            if typed_box or self.own:
                 item["doubts"], self.fallback = doubts[0][1], "type"
                 return None
         elif typed_box:  # leave it unknown; the page keeps saying that it is
@@ -221,18 +248,48 @@ class Call:
         self.__dict__.update(copy.deepcopy(self.first))
         self.step += 1
 
-    def household(self, loans, cash):
-        self._begin(loans, cash)
+    def household(self, loans, cash, own=False, ask_in="hi-IN"):
+        self._begin(loans, cash, own, ask_in)
         self.step += 1
+
+    def restore(self, loans, cash, ask_in, answers, numbers, written):
+        """A plan of the visitor's own that their browser kept. The engine hears every answer again, so nothing in it is taken on trust."""
+        self._begin(loans, cash, True, ask_in)
+        for loan, topic, amount in numbers:
+            self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
+        for loan, topic, label in answers:
+            self.rescue.hear(loan, [{"topic": topic, "answer": label, "amount": None}])
+        self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
+        self.now = self._next()
+        if answers or numbers:
+            self._finish()
+        self._start_here()
 
     # ---- what happens next --------------------------------------------------
     def _next(self):
         """rescue.next(), but a number given up on is not asked for again."""
         action, loan, topic, why = self.rescue.next()
+        if self.own and self.loan and loan != self.loan and action in ("ask", "get_detail") and (here := self._while_here(action)):
+            return here
         if action == "get_detail" and (loan, topic) in self.gave_up:
             left = [row for row in self.rescue.not_heard() if row[:2] not in self.gave_up]
             return ("get_detail", *left[0]) if left else ("unknown", loan, topic, why)
         return action, loan, topic, why
+
+    def _while_here(self, action):
+        """What else this lender could be asked, so that a person rings each one once. None: move on."""
+        r, here = self.rescue, self.loan
+        for loan, topic, what in r.not_heard():
+            if loan == here and (loan, topic) not in self.gave_up:
+                return "get_detail", loan, topic, what
+        if action != "ask":
+            return None
+        short = {i for i, l in r.loans.items() if family_cover({i: l}) < 0}
+        may_leave = any(not must for _, must in r.loans[here]["items"].values())
+        useful = {"joins": len(r.loans) > 1, "takes": here in short, "frees": bool(short - {here}) and may_leave}
+        _, hope, table = next_question(r.loans, r.cash, r.answers())
+        return next((("ask", here, topic, (hope["cash"], no["cash"], no["unfixed"]))
+                     for (loan, topic), no in table if loan == here and useful[topic]), None)
 
     def _onward(self):
         self.say = []
@@ -244,9 +301,9 @@ class Call:
             self.fallback = "type" if self.waiting[0]["amount"] is None else None
             return None
         self.now = action, loan, topic, _ = self._next()
-        if action in ("ask", "get_detail") and not self.open:
+        if action in ("ask", "get_detail") and (self.own or not self.open):
             return self._ask(loan, topic)
-        if action in ("ask", "get_detail", "follow_up"):
+        if action in ("ask", "get_detail", "follow_up") and not self.own:  # a manager's answer takes days, so nobody waits for it here
             self.phase = "pause"
             self._explain(loan)
             self.told = self.say[-1]["text"], self.say[-1]["meaning"]
@@ -256,17 +313,20 @@ class Call:
 
     def _ask(self, loan, topic, again=False, lead=None):
         self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
+        asks, means = (OWN[self.ask_in], OWN_ENGLISH) if self.own else (ASK, ASK_ENGLISH)
         if loan not in self.greeted:
             self.greeted.add(loan)
-            self._speak(loan, ASK["hello"], ASK_ENGLISH["hello"])
+            self._speak(loan, asks["hello"], means["hello"], self.ask_in)
         if lead:
             self._lead(lead)
         name = self._jewel(loan, topic)
         l = self.rescue.loans[loan]
         line, three, worth = "again" if again and topic == "frees" else topic, len(self.rescue.loans) == 3, l["items"].get(name)
-        self._speak(loan, *(lines[line].format(all=every, jewel=jewel(name), value=money(worth[0]) if worth else "", owed=money(l["owed"]))
-                            for lines, every, money in ((ASK, "teeno" if three else "saare", amount_words),
-                                                        (ASK_ENGLISH, "all three" if three else "all", rupees))))
+        tamil = self.ask_in == "ta-IN"
+        said = ("மூணு" if three else "ரெண்டு", rupees, JEWELS) if tamil else ("teeno" if three else "saare", amount_words, {})
+        self._speak(loan, *(lines[line].format(all=every, jewel=words.get(jewel(name), jewel(name)), jewel_plain=NAMES[jewel(name)],
+                                               value=money(worth[0]) if worth else "", owed=money(l["owed"]))
+                            for lines, (every, money, words) in ((asks, said), (means, ("all three" if three else "all", rupees, {})))), self.ask_in)
 
     def _lead(self, kind):
         """One line to a lender before the question comes again."""
@@ -290,19 +350,29 @@ class Call:
             self._tell("so_far", cash=rupees(self.rescue.best_plan()["cash"]), lender=self.now[1])
         elif kind in ("explain", "wait", "worry", "other") and (kind, self.phase) != ("explain", "accept"):
             self._tell(kind)
-        lender = {"lender": self.waiting[0]["loan"]} if self.waiting else {}
-        asked = self.told if self.phase == "pause" else [lines["right_number"].format(**lender) for lines in (TAMIL, ENGLISH)]
+        english, tamil = self.names[self.waiting[0]["loan"] if self.waiting else self.loan]
+        asked = self.told if self.phase == "pause" else (TAMIL["right_number"].format(lender=tamil), ENGLISH["right_number"].format(lender=english))
         self._speak("meena", *asked, "ta-IN")  # a line of its own, so its sound is already there
 
     def _failed(self, topic, lead="sorry"):
         """A number was wrong or missing. Ask once more, then let someone type it."""
         key = self.loan, topic
+        if self.own and self.phase == "lender":
+            self.fallback = "buttons"
+            return None
         self.waiting = [w for w in self.waiting if (w["loan"], w["topic"]) != key]
+        if self.own:
+            return self._ask(self.loan, topic)
         self.tries[key] = self.tries.get(key, 0) + 1
         if self.tries[key] < TRIES:
             return self._ask(self.loan, topic, lead=lead)
         self.rescue.cannot_price(self.loan, topic)
         self._hold(topic, None, "", "")
+        self._onward()
+
+    def _leave(self, topic):
+        """The lender does not know the number. The page keeps saying that it is missing."""
+        self.gave_up.add((self.loan, topic))
         self._onward()
 
     def _finish(self):
@@ -312,6 +382,8 @@ class Call:
         freed = next(((name, i) for name, i, _ in p["moves"] if i in out and r.loans[i]["release_fee"]), None)
         unknown, waits = r.not_heard(), [i for (i, _), a in r.said.items() if a in OPEN]
         cash = rupees(p["cash"])
+        if self.own and self.now[0] == "ask":  # the plan still counts on a yes nobody has given
+            return self._tell("so_far", cash=cash, lender=self.now[1])
         if p["unfixed"]:
             covered = [n for i, l in r.loans.items() if i in p["pay"] or any(to == i for _, _, to in p["moves"])
                        for n, (_, must) in sorted(l["items"].items(), key=lambda kv: not kv[1][1])]
@@ -350,7 +422,10 @@ class Call:
         self.count += 1
         doubts = self.rescue.doubts(self.loan, {"topic": topic, "amount": amount}, text)
         self.waiting.append({"id": f"f_{self.count}", "loan": self.loan, "topic": topic, "amount": amount, "quote": quote,
-                             "doubts": doubts, "text": text, "read": topic not in RUPEES or amount is None})
+                             "doubts": doubts, "text": text, "read": self.own or topic not in RUPEES or amount is None})
+
+    def _loans(self, ids):
+        return f"the {' and '.join(self.names[i][0] for i in ids)} {'loan' if len(ids) == 1 else 'loans'}"
 
     def _reading(self):
         return next((w for w in self.waiting if not w["read"]), None)
@@ -372,8 +447,9 @@ class Call:
         self.log.append({"who": "midas", "typed": False} | line)
 
     def _tell(self, template, **values):
-        text = TAMIL[template].format(**values, jewel_obj=JEWELS[values.get("jewel", "jewel")])
-        meaning = ENGLISH[template].format(**values)
+        english, tamil = self.names[values["lender"]] if "lender" in values else ("", "")
+        text = TAMIL[template].format(**values | {"lender": tamil}, jewel_obj=JEWELS[values.get("jewel", "jewel")])
+        meaning = ENGLISH[template].format(**values | {"lender": english})
         if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
             self.log.pop()
             before = self.say.pop()
@@ -386,13 +462,13 @@ class Call:
         p, screen, (action, loan, topic, _) = r.best_plan(), r.screen(), self.now
         cover = {i: family_cover({i: l}) for i, l in r.loans.items()}
         return {
-            "simulated": True, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
+            "simulated": not self.own, "own": self.own, "saved": self._saved() if self.own else None, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
             "speaking_to": self.loan if self.phase in ("lender", "readback") else "meena",
             "asking": self.topic if self.phase in ("lender", "readback") else None,
             "heard": self._heard(),
             "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
             "cash": r.cash,
-            "loans": {i: {"owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
+            "loans": {i: {"name": self.names[i][0], "owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
                           "short": max(0, -cover[i]), "room": max(0, cover[i]),
                           "items": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                       for i, l in r.loans.items()},
@@ -405,6 +481,17 @@ class Call:
             "why": self._why(),
             "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
             "status": r.status(), "say": list(self.say), "log": list(self.log)}
+
+    def _saved(self):
+        """Everything restore() needs, in the shape api/models.py checks."""
+        r = self.rescue
+        return {"cash": r.cash, "ask_in": self.ask_in,
+                "loans": [{"owed": l["owed"], "deadline": l["deadline"], "limit": l["limit"],
+                           "jewels": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
+                          for l in r.loans.values()],
+                "answers": [{"loan": i, "topic": t, "label": a} for (i, t), a in r.said.items()],
+                "numbers": [{"loan": i, "topic": t, "amount": r.loans[i][t]} for i, t in sorted(r.known)],
+                "written": [{"loan": i, "what": w} for w, i in sorted(r.written)]}
 
     def _heard(self):
         """The spoken words the last move came from. Undo takes back exactly that move."""
@@ -420,23 +507,26 @@ class Call:
     def _why(self):
         action, loan, topic, why = self.now
         number = (topic or "").replace("_", " ").replace("payoff", "closing amount")
+        lender = f"the {self.names[loan][0]} lender" if loan else ""
+        if action == "ask" and why[0] == why[1] and why[2] == self.rescue.best_plan()["unfixed"]:
+            return f"Asking {lender} this now, so that you only call them once."
         if action == "ask":
             if why[2]:
-                return f"Asking {loan} because a no would leave {_loans(why[2])} short."
-            return f"Asking {loan} because a no would raise the cash needed from {rupees(why[0])} to {rupees(why[1])}."
+                return f"Asking {lender} because a no would leave {self._loans(why[2])} short."
+            return f"Asking {lender} because a no would raise the cash needed from {rupees(why[0])} to {rupees(why[1])}."
         if action == "follow_up":
             also = [i for i in self.rescue.best_plan()["unfixed"] if i not in why[2]]
             if why[1] < why[0]:
-                return (f"Asking {loan} again because a yes would cut the cash needed from {rupees(why[0])} to {rupees(why[1])}, "
-                        "before any new fee" + (f", and cover {_loans(also)} too." if also else "."))
-            return f"Asking {loan} again because a yes would cover {_loans(also)} too, for {rupees(why[1])} before any new fee."
+                return (f"Asking {lender} again because a yes would cut the cash needed from {rupees(why[0])} to {rupees(why[1])}, "
+                        "before any new fee" + (f", and cover {self._loans(also)} too." if also else "."))
+            return f"Asking {lender} again because a yes would cover {self._loans(also)} too, for {rupees(why[1])} before any new fee."
         if action == "get_detail":
-            return f"Asking {loan} for the {number}, because the plan depends on it."
+            return f"Asking {lender} for the {number}, because the plan depends on it."
         if action == "unknown":
-            return f"{loan} has not given the {number}, so this plan is not complete."
+            return f"{lender.capitalize()} has not given the {number}, so this plan is not complete."
         if action == "get_written":
             what = f"that it will take the extra {plain(topic[7:])}" if topic.startswith("accept ") else IN_WRITING[topic]
-            return f"Next: ask lender {loan} to confirm in writing {what}."
+            return f"Next: ask {lender} to confirm in writing {what}."
         return "Every yes this plan needs is in writing."
 
     def _watch(self, p):
@@ -444,15 +534,15 @@ class Call:
         if not p["moves"]:
             return None
         to, join, loans = p["moves"][0][2], p.get("join"), self.rescue.loans
-        l, paid = loans[to], p["pay"].get(to, 0)
+        l, paid, lender = loans[to], p["pay"].get(to, 0), f"The {self.names[to][0]} lender"
         if join and join["to"] == to:
             least = lowest_value(join["new_loan"], 0, min(l["limit"], band(join["new_loan"])), paid)
-            return f"{to} must value all the gold at {rupees(least)} or more"
+            return f"{lender} must value all the gold at {rupees(least)} or more"
         gone = {n for n, src, _ in p["moves"] if src == to}
         stay = {n: v for n, v in l["items"].items() if n not in gone}
         held = family_cover({to: {"owed": 0, "limit": 100, "items": stay}})  # the engine adds up the gold that stays
         names = [plain(n) for n, _, t in p["moves"] if t == to]
-        return (f"{to} must value the {names[0] if len(names) == 1 else 'extra jewels'} at "
+        return (f"{lender} must value the {names[0] if len(names) == 1 else 'extra jewels'} at "
                 f"{rupees(lowest_value(l['owed'], held, l['limit'], paid))} or more")
 
 
@@ -464,10 +554,6 @@ IN_WRITING = {"payoff quote": "the amount to close the loan", "exact amount due"
 def _list(parts, word):
     *most, last = [*parts] or [""]
     return f"{', '.join(most)} {word} {last}" if most else last
-
-
-def _loans(ids):
-    return ("loan " if len(ids) == 1 else "loans ") + " and ".join(ids)
 
 
 def rehearse(call, lines):

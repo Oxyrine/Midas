@@ -2,7 +2,7 @@ import re
 from string import Formatter
 
 from engine.session import heard_numbers
-from sarvam.wording import ASK, ASK_ENGLISH, ENGLISH, TAMIL, amount_words, digit_words, jewel, rupees, spoken
+from sarvam.wording import ASK, ASK_ENGLISH, ENGLISH, TAMIL, amount_words, digit_words, jewel, loan_names, rupees, spoken
 
 
 def test_every_amount_survives_being_spoken():
@@ -45,3 +45,14 @@ def test_every_tamil_line_has_an_english_meaning():
     for key, line in ENGLISH.items():
         assert {n.replace("jewel_obj", "jewel") for n in slots(TAMIL[key])} == slots(line), key
         assert not re.search(r"safe|approved|guarantee", line, re.IGNORECASE)
+
+
+def test_a_loan_is_called_by_the_gold_it_holds():
+    """Nobody knows their lender as "C". Two loans with the same kind of jewel are told apart by their place instead."""
+    held = {"A": {"items": {"Necklace": 1}}, "B": {"items": {"chain (B)": 1}}, "C": {"items": {"bangle1": 1, "bangle2": 1}}}
+    assert loan_names(held) == {"A": ("necklace", "நெக்லஸ்"), "B": ("chain", "செயின்"), "C": ("bangle", "வளையல்")}
+    both = {"A": {"items": {"ring": 1}}, "B": {"items": {"ring (B)": 1}}}
+    typed = {"A": {"items": {"ignore this": 1}}, "B": {"items": {"ring": 1}}}
+    mixed = {"A": {"items": {"ring": 1, "chain": 1}}, "B": {"items": {"chain (B)": 1}}}  # "the chain loan" could be either
+    for loans in (both, typed, mixed):
+        assert loan_names(loans) == {"A": ("first", "முதல்"), "B": ("second", "ரெண்டாவது")}

@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api import store
 from api.call import LINES, Call, NotNow
-from api.models import TURN_ID, Answer, Change, Decision, Go, Household, LetterAsk, LetterLanguage, Start, Text, Written
+from api.models import TURN_ID, Answer, Ask, Change, Decision, Go, Household, LetterAsk, LetterLanguage, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import NotRecorded, Sarvam
@@ -76,7 +76,7 @@ async def guard(request: Request, call_next):
 
 # ---- the page state ---------------------------------------------------------
 def audio_url(s, line):
-    voice, text = TO_MEENA if line["to"] == "meena" else TO_LENDER, spoken(line["text"], line["language"])
+    voice, text = TO_MEENA if line["language"] == "ta-IN" else TO_LENDER, spoken(line["text"], line["language"])
     key = hashlib.sha256(f"{voice}|{text}".encode()).hexdigest()[:24]
     if key not in s.sounds and len(s.sounds) >= SOUNDS:
         return None
@@ -233,6 +233,9 @@ def start(body: Start, request: Request):
         s = sessions.create(body.start, visitor(request))
     except TooMany:
         raise HTTPException(429, "too many calls from here in the last hour") from None
+    if kept := body.saved:
+        s.call.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label) for x in kept.answers],
+                       [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written])
     return page(s)
 
 
@@ -280,6 +283,12 @@ def go(sid: str, body: Go):
     return change(sid, body, lambda s: s.call.go(body.yes))
 
 
+@app.post("/api/sessions/{sid}/ask")
+def ask(sid: str, body: Ask):
+    """Someone's own lender can answer now. Which question it was, they choose from what is still open."""
+    return change(sid, body, lambda s: s.call.ask(body.loan, body.topic))
+
+
 @app.post("/api/sessions/{sid}/written")
 def written(sid: str, body: Written):
     return change(sid, body, lambda s: s.call.confirm_written(body.loan, body.what))
@@ -297,7 +306,7 @@ def restart(sid: str, body: Change):
 
 @app.put("/api/sessions/{sid}/household")
 def household(sid: str, body: Household):
-    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash))
+    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash, body.own, body.ask_in))
 
 
 @app.post("/api/sessions/{sid}/letter")

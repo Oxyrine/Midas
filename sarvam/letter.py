@@ -245,7 +245,7 @@ def _values_for(key: str, rescue, loan: str, topics: list[str], *, english: bool
     whole = joined if joined and joined["to"] == loan else None
     limit = f"{min(info['limit'], band(whole['new_loan'])) if whole else info['limit']}%"  # a bigger loan can have a lower limit
     if key == "head":
-        return [loan, "[Loan number]"]
+        return ["[Lender name]", "[Loan number]"]
     if key == "sign":
         return ["[Borrower name]"]
     if key == "combine":

@@ -32,6 +32,26 @@ ASK_ENGLISH = {  # what each of those lines means, shown under it and never spok
     "no_fee": "No fee. Is that right?",
     "hello": "Hello. I am Midas, an AI assistant. Meena is on the line, and I will ask some questions about her gold loan."}
 
+# When the loans are the visitor's own, they put the question to their lender themselves, or play it aloud, so it says "our".
+OWN = {
+    "hi-IN": ASK | {
+        "joins": "Kya aap hamare {all} gold loans ek loan mein combine kar sakte hain?",
+        "hello": "Namaste. Main Midas hoon, ek AI assistant. Main is family ke gold loan ke baare mein kuch sawaal poochunga."},
+    "ta-IN": {
+        "joins": "எங்க {all} நகைக் கடனையும் ஒரே கடனா மாத்த முடியுமா?",
+        "takes": "இந்தக் கடனுக்குக் கூடுதலா ஒரு {jewel} அடமானமா எடுத்துப்பீங்களா?",
+        "frees": "கடனை முடிக்காம ஒரு {jewel} மட்டும் திருப்பித் தர முடியுமா?",
+        "again": "இந்தக் கடன்ல ஒரு நகையை மட்டும் திருப்பித் தர முடியுமா? ஒரு {jewel_plain} மதிப்பு {value}, கடன் {owed}.",
+        "payoff": "இன்னைக்குக் கடனை முழுசா முடிக்க மொத்தம் எவ்வளவு கட்டணும்?",
+        "release_fee": "ஒரு {jewel} திருப்பித் தர கட்டணம் எவ்வளவு?",
+        "join_fee": "எல்லாக் கடனையும் ஒண்ணா சேர்க்க கட்டணம் எவ்வளவு?",
+        "release_days": "நகை எத்தனை நாள்ல திரும்பக் கிடைக்கும்?",
+        "hello": "வணக்கம். நான் மைதாஸ், ஒரு AI உதவியாளர். இந்தக் குடும்பத்தோட நகைக் கடன் பத்திச் சில கேள்விகள் கேட்கிறேன்."}}
+
+OWN_ENGLISH = ASK_ENGLISH | {
+    "joins": "Can you combine {all} of our gold loans into one?",
+    "hello": "Hello. I am Midas, an AI assistant. I will ask some questions about this family's gold loan."}
+
 ASIDE = {  # to a lender whose reply was not an answer. The question comes again right after
     "who": "Main Midas hoon, ek AI assistant. Meena ji line par hain.",
     "repeat": "Ji, main phir se poochta hoon.",
@@ -62,48 +82,52 @@ ASIDE_ENGLISH = {
     "number": "No problem, but I need the exact number.",
     "sorry": "Sorry, please tell me again."}
 
-TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never written by AI
-    "must_check_payoff": "லெண்டர் {lender} கிட்ட பேசினேன். முழு கடனையும் முடிக்க {payoff} கட்டணும்னு சொல்றாங்க. "
+TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never written by AI. {lender} is a jewel: see loan_names()
+    "must_check_payoff": "{lender} கடன் கொடுத்தவங்ககிட்ட பேசினேன். முழு கடனையும் முடிக்க {payoff} கட்டணும்னு சொல்றாங்க. "
                          "ஒரு {jewel_obj} மட்டும் திருப்பித் தர, மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?",
-    "must_check": "{lender} மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?",
-    "unclear": "{lender} தெளிவா பதில் சொல்லல. அடுத்த கேள்வியைக் கேட்கலாமா?",
-    "refused": "லெண்டர் {lender} கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க.",
-    "still_open": "லெண்டர் {lender}-யோட மேனேஜர் என்ன சொன்னார்னு இன்னும் தெரியல. திரும்பக் கேட்கட்டுமா?",
-    "new_plan": "லெண்டர் {lender} ஒரு {jewel_obj}த் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் {fee}. "
+    "must_check": "{lender} கடன் கொடுத்தவங்க மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?",
+    "unclear": "{lender} கடன் கொடுத்தவங்க தெளிவா பதில் சொல்லல. அடுத்த கேள்வியைக் கேட்கலாமா?",
+    "refused": "{lender} கடன் கொடுத்தவங்க கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க.",
+    "still_open": "{lender} கடன் கொடுத்தவங்களோட மேனேஜர் என்ன சொன்னார்னு இன்னும் தெரியல. திரும்பக் கேட்கட்டுமா?",
+    "new_plan": "{lender} கடன் கொடுத்தவங்க ஒரு {jewel_obj}த் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் {fee}. "
                 "எல்லாம் சேர்த்து இப்போ {cash} கட்டினா போதும்.",
     "enough": "இப்போ மொத்தம் {cash} போதும்.",
     "nothing": "இப்போ எதுவும் கட்ட வேண்டாம்.",
     "partly": "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. {cash} கட்டினா {jewel_obj}க் காப்பாத்தலாம். "
               "மத்த கடனுக்கு இன்னும் கொஞ்சம் நேரம் கேட்கலாம்.",
     "too_little": "இப்போ இருக்கிற பணத்துல சரி பண்ண முடியாது. நேரம் கேட்கலாம்.",
-    "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
-    "no_answer_yet": "{lender} பதில் இன்னும் வரல.",
+    "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} கடன் கொடுத்தவங்க சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
+    "no_answer_yet": "{lender} கடன் கொடுத்தவங்க இன்னும் பதில் சொல்லல.",
     # when her reply is neither yes nor no. What she was asked comes again right after
     "explain": "மறுபடியும் சொல்றேன்.",
     "wait": "அவசரம் இல்ல, யோசிச்சுச் சொல்லுங்க.",
     "worry": "புரியுது. உங்க நகையைக் காப்பாத்தத்தான் முயற்சி பண்றேன்.",
     "other": "இந்த நகைக் கடன் பத்தி மட்டும்தான் என்னால பேச முடியும்.",
-    "right_number": "லெண்டர் {lender} இந்த விவரத்தைச் சொன்னாங்க. இது சரியா?"}
+    "right_number": "{lender} கடன் கொடுத்தவங்க இந்த விவரத்தைச் சொன்னாங்க. இது சரியா?"}
 
 ENGLISH = {  # what each Tamil line means, shown under it and never spoken
-    "must_check_payoff": "I spoke to lender {lender}. They say closing the whole loan costs {payoff}. "
+    "must_check_payoff": "I spoke to the {lender} lender. They say closing the whole loan costs {payoff}. "
                          "To give back just one {jewel}, they must ask their manager. Shall I tell them to ask?",
-    "must_check": "{lender} must ask a manager. Shall I tell them to ask?",
-    "unclear": "{lender} did not give a clear answer. Shall I ask the next question?",
-    "refused": "Lender {lender} said they will not take extra jewellery.",
-    "still_open": "We still don't know what lender {lender}'s manager said. Shall I ask again?",
-    "new_plan": "Lender {lender} agreed to give back one {jewel}. The fee for that is {fee}. In total, {cash} is enough now.",
+    "must_check": "The {lender} lender must ask a manager. Shall I tell them to ask?",
+    "unclear": "The {lender} lender did not give a clear answer. Shall I ask the next question?",
+    "refused": "The {lender} lender said they will not take extra jewellery.",
+    "still_open": "We still don't know what the {lender} lender's manager said. Shall I ask again?",
+    "new_plan": "The {lender} lender agreed to give back one {jewel}. The fee for that is {fee}. In total, {cash} is enough now.",
     "enough": "{cash} in total is now enough.",
     "nothing": "There is nothing to pay now.",
     "partly": "We can't fix every loan now. Paying {cash} would save the {jewel}. We can ask for a little more time on the rest.",
     "too_little": "The cash there is now cannot fix this. We can ask for time.",
-    "so_far": "The sum so far is {cash}. {lender} still has to give one detail.",
-    "no_answer_yet": "{lender} has not answered yet.",
+    "so_far": "The sum so far is {cash}. The {lender} lender still has to give one detail.",
+    "no_answer_yet": "The {lender} lender has not answered yet.",
     "explain": "I will say it again.",
     "wait": "There is no hurry. Think it over and tell me.",
     "worry": "I understand. I am trying to save your gold.",
     "other": "I can only talk about this gold loan.",
-    "right_number": "Lender {lender} gave this number. Is it right?"}
+    "right_number": "The {lender} lender gave this number. Is it right?"}
+
+LOANS = {"bangle": "வளையல்", "necklace": "நெக்லஸ்", "chain": "செயின்", "ring": "மோதிரக்", "earring": "கம்மல்"}  # before "கடன்"
+NAMES = LOANS | {"ring": "மோதிரம்", "jewel": "நகை"}  # the word on its own
+PLACES = [("first", "முதல்"), ("second", "ரெண்டாவது"), ("third", "மூணாவது")]
 
 JEWELS = {  # the Tamil word as the object of a sentence
     "bangle": "வளையலை", "necklace": "நெக்லஸை", "chain": "செயினை", "ring": "மோதிரத்தை", "earring": "கம்மலை", "jewel": "நகையை"}
@@ -146,6 +170,15 @@ def jewel(name):
     """The word Midas may say aloud. A name someone typed in is never spoken."""
     word = plain(name).lower()
     return word if word in JEWELS else "jewel"
+
+
+def loan_names(loans):
+    """{id: (English, Tamil)}: what people call each loan. The jewel it holds, or its place when that would not tell them apart."""
+    kinds = {i: {jewel(n) for n in l["items"]} for i, l in loans.items()}
+    seen = [k for held in kinds.values() for k in held]
+    if len(seen) == len(set(seen)) == len(loans) and "jewel" not in seen:
+        return {i: (kind, LOANS[kind]) for i, (kind,) in kinds.items()}
+    return dict(zip(loans, PLACES))
 
 
 def read_back(n):

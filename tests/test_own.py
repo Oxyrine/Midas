@@ -1,0 +1,249 @@
+"""Somebody's own loans: Midas says what to ask, they ask, and they tell Midas what the lender said. Through the API, on saved answers."""
+import json
+import random
+
+import pytest
+from fastapi.testclient import TestClient
+from test_api import MEENA_FORM, Page
+
+from api import main, store
+from api.call import Call
+from api.models import Saved
+from engine.planner import QUESTIONS, household
+from sarvam.client import Sarvam
+
+OWN = MEENA_FORM | {"own": True}
+
+
+@pytest.fixture
+def http(monkeypatch):
+    monkeypatch.setattr(main, "sarvam", Sarvam(mode="replay"))
+    monkeypatch.setattr(main, "sessions", store.Store())
+    return TestClient(main.app, raise_server_exceptions=False)
+
+
+def mine(http, **changes):
+    page = Page(http)
+    page.send("/household", "PUT", **OWN | changes)
+    return page
+
+
+def asked(page):
+    return page.now["phase"], page.now["speaking_to"], page.now["asking"]
+
+
+def ask_around(page, says):
+    """Ask until there is nothing left to ask. says: what each lender answers. A lender with no line here does not know, or says no."""
+    rung = []
+    while page.now["phase"] != "done":
+        if page.now["phase"] == "accept":
+            page.send(f"/facts/{page.now['waiting'][0]['id']}", accept=True)
+            continue
+        _, loan, topic = asked(page)
+        rung += [loan] if rung[-1:] != [loan] else []
+        reply = says.get((loan, topic))
+        if topic in ("joins", "takes", "frees"):
+            page.send("/answer", answer=reply or "no")
+        else:
+            page.send("/answer", **({"amount": reply} if reply else {}))
+    return rung
+
+
+SAYS = {("A", "takes"): "yes", ("C", "frees"): "needs_approval", ("C", "payoff"): 20_400, ("C", "release_days"): 2}
+
+
+def until_c_must_ask(http, says=SAYS):
+    page = mine(http)
+    page.send("/go")
+    ask_around(page, says)
+    return page
+
+
+def test_each_lender_is_rung_once(http):
+    """The planner's own order goes back and forth between lenders. A person would have to dial each time."""
+    page = mine(http)
+    page.send("/go")
+    assert ask_around(page, SAYS) == ["A", "C", "B"]
+    page = mine(http)
+    page.send("/go")
+    assert ask_around(page, SAYS | {("C", "frees"): "yes", ("C", "release_fee"): 499}) == ["A", "C"]
+    assert page.now["plan"]["cash_now"] == 9_499
+
+
+def test_the_first_question_is_ready_to_read_out(http):
+    page = mine(http)
+    assert page.now["own"] is True and page.now["simulated"] is False and page.now["opening"] == {"one_by_one": 31_500, "together": -500}
+    page.send("/go")
+    assert asked(page) == ("lender", "A", "joins")
+    hello, question = page.now["say"]
+    assert "AI assistant" in hello["text"] and "hamare teeno gold loans" in question["text"]
+    assert "Meena" not in hello["text"] + hello["meaning"] + question["meaning"]
+    assert question["meaning"] == "Can you combine all three of our gold loans into one?"
+
+
+def test_it_can_ask_in_tamil(http):
+    page = mine(http, ask_in="ta-IN")
+    page.send("/go")
+    assert all(line["language"] == "ta-IN" for line in page.now["say"])
+    assert page.now["say"][1]["text"] == "எங்க மூணு நகைக் கடனையும் ஒரே கடனா மாத்த முடியுமா?"
+    page.send("/answer", answer="no")
+    assert page.now["say"][0]["text"] == "இந்தக் கடனுக்குக் கூடுதலா ஒரு வளையலை அடமானமா எடுத்துப்பீங்களா?"
+
+
+def test_an_amount_needs_one_yes_from_the_family(http):
+    """The family itself says the number, so there is no lender to read it back to: they check it on the page."""
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="no")
+    page.send("/answer", answer="yes")
+    page.send("/answer", answer="yes")
+    assert asked(page) == ("lender", "C", "release_fee")
+    page.send("/answer", amount=499)
+    assert page.now["phase"] == "accept" and page.now["waiting"][0]["amount"] == 499 and page.now["plan"]["cash_now"] == 9_000
+    page.send(f"/facts/{page.now['waiting'][0]['id']}", accept=True)
+    assert page.now["plan"]["cash_now"] == 9_499
+    page.send("/answer", amount=2)
+    page.send(f"/facts/{page.now['waiting'][0]['id']}", accept=True)
+    assert page.now["phase"] == "done" and page.now["plan"]["cash_now"] == 9_499
+    assert page.now["next"]["action"] == "get_written" and [x["loan"] for x in page.now["letters"]] == ["A", "B", "C"]
+
+
+def test_a_lender_who_must_ask_does_not_hold_up_the_rest(http):
+    page = until_c_must_ask(http)
+    assert page.now["phase"] == "done"
+    assert {"loan": "C", "topic": "frees", "label": "needs_approval"} in page.now["answers"]
+    assert "bangle lender has not answered yet" in page.now["say"][-1]["meaning"]
+    page.send("/ask", loan="C", topic="frees")  # days later, the manager has answered
+    assert asked(page) == ("lender", "C", "frees")
+    ask_around(page, {("C", "frees"): "yes", ("C", "release_fee"): 499})
+    assert page.now["plan"]["cash_now"] == 9_499
+
+
+def test_only_an_open_answer_can_be_asked_for_again(http):
+    page = until_c_must_ask(http)
+    page.send("/ask", ok=409, loan="A", topic="joins")  # a clear no stands
+    page.send("/ask", ok=422, loan="A", topic="made up")
+    assert page.now["phase"] == "done"
+
+
+def test_stopping_and_carrying_on(http):
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="no")
+    page.send("/go", yes=False)
+    assert page.now["phase"] == "done" and "so far is ₹9,000" in page.now["say"][0]["meaning"]  # the takes yes is still a hope
+    page.send("/go")
+    assert asked(page) == ("lender", "A", "takes")
+
+
+def test_the_family_not_knowing_a_number_leaves_it_open(http):
+    page = mine(http)
+    page.send("/go")
+    for reply in ("no", "yes", "yes"):
+        page.send("/answer", answer=reply)
+    page.send("/answer")  # "They don't know"
+    assert asked(page) == ("lender", "C", "release_days")
+    page.send("/answer")
+    assert page.now["phase"] == "done" and {"loan": "C", "topic": "release_fee"} in page.now["plus"]
+    page.send("/ask", loan="C", topic="release_fee")
+    assert asked(page) == ("lender", "C", "release_fee")
+
+
+def test_words_that_are_no_answer_open_the_buttons(http):
+    page = mine(http)
+    page.send("/go")
+    page.send("/text", text="are you a robot")
+    assert asked(page) == ("lender", "A", "joins") and page.now["fallback"] == "buttons" and not page.now["answers"]
+
+
+def test_a_doubtful_number_stays_on_the_page(http):
+    page = until_c_must_ask(http, {k: v for k, v in SAYS.items() if k[1] != "payoff"})
+    page.send("/ask", loan="C", topic="payoff")
+    assert asked(page) == ("lender", "C", "payoff")
+    page.send("/answer", amount=2_400)
+    card = page.now["waiting"][0]
+    page.send(f"/facts/{card['id']}", accept=True)
+    assert page.now["phase"] == "accept" and page.now["waiting"][0]["doubts"] == ["closing amount is lower than the debt"]
+    page.send(f"/facts/{card['id']}", amount=20_400)
+    assert page.now["loans"]["C"]["payoff"] == 20_400
+
+
+def test_a_plan_comes_back_from_the_browser(http):
+    """The server forgets after an hour. The browser keeps the plan, and hands it back."""
+    page = until_c_must_ask(http)
+    page.send("/ask", loan="C", topic="frees")
+    ask_around(page, {("C", "frees"): "yes", ("C", "release_fee"): 499})
+    page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"])
+    back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
+    same = ("own", "phase", "loans", "cash", "plan", "plus", "status", "next", "letters", "saved")
+    assert {k: back[k] for k in same} == {k: page.now[k] for k in same}
+    assert sorted(map(str, back["answers"])) == sorted(map(str, page.now["answers"])) and back["can_undo"] is False
+
+
+def test_a_plan_nobody_has_asked_about_yet_comes_back_at_the_start(http):
+    page = mine(http)
+    back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
+    assert back["phase"] == "start" and back["own"] and back["opening"] == page.now["opening"]
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda s: s["answers"].append({"loan": "D", "topic": "takes", "label": "yes"}),
+    lambda s: s["answers"].append({"loan": "C", "topic": "payoff", "label": "yes"}),
+    lambda s: s["numbers"].append({"loan": "C", "topic": "owed", "amount": 1}),
+    lambda s: s["numbers"].append({"loan": "C", "topic": "payoff", "amount": -1}),
+    lambda s: (s["loans"].pop(), s["answers"].append({"loan": "C", "topic": "takes", "label": "yes"})),
+    lambda s: s.update(answers=s["answers"] * 60), lambda s: s.update(status="ready_to_start")])
+def test_a_spoiled_plan_is_refused(http, spoil):
+    saved = until_c_must_ask(http).now["saved"]
+    spoil(saved)
+    assert http.post("/api/sessions", json={"saved": saved}).status_code == 422
+
+
+def test_a_forged_confirmation_counts_for_nothing(http):
+    saved = until_c_must_ask(http).now["saved"]
+    saved["written"].append({"loan": "C", "what": "everything is ready"})
+    assert http.post("/api/sessions", json={"saved": saved}).json()["saved"]["written"] == []
+
+
+def test_the_sample_family_is_never_saved(http):
+    assert Page(http).now["saved"] is None and Page(http).now["own"] is False
+
+
+def test_gold_by_weight(http):
+    """People know the grams on the pawn ticket better than the rupees. 22 carat at ₹9,000: 12.5 g is ₹1,12,500."""
+    loans = [{"owed": 90_000, "deadline": 14, "jewels": [{"name": "bangle", "grams": 12.5}, {"name": "ring", "grams": 0.33}]}]
+    page = mine(http, loans=loans, rate=9_001)
+    assert [j["value"] for j in page.now["loans"]["A"]["items"]] == [112_512, 2_970]  # never rounded up
+    for bad in ({"rate": None}, {"rate": 0}, {"loans": [loans[0] | {"jewels": [{"name": "ring", "grams": 2, "value": 9}]}]},
+                {"loans": [loans[0] | {"jewels": [{"name": "ring"}]}]}, {"loans": [loans[0] | {"jewels": [{"name": "ring", "grams": 0}]}]},
+                {"loans": [loans[0] | {"jewels": [{"name": "ring", "grams": 1_001}]}]}):
+        page.send("/household", "PUT", ok=422, **OWN | {"loans": loans, "rate": 9_001} | bad)
+
+
+def test_any_family_reaches_an_end_and_comes_back():
+    """Random loans and random replies. Every rescue ends, and what the browser keeps brings the same plan back."""
+    rng = random.Random(7)
+    for _ in range(60):
+        call, turns = Call(), 0
+        call.household(household(rng.choice(["random", "stretched"]), rng), rng.randrange(0, 60_000, 500), True, rng.choice(["hi-IN", "ta-IN"]))
+        call.go()
+        while call.phase != "done":
+            turns += 1
+            assert turns < 60
+            if call.phase == "accept":
+                call.decide(call.waiting[0]["id"], accept=True)
+                if call.phase == "accept":  # the engine doubts it, so the family asks again and leaves it open
+                    call.decide(call.waiting[0]["id"])
+                    call.lender_says("", [], typed=True)
+                continue
+            assert call.phase == "lender" and call.say
+            topic = call.topic
+            answer = rng.choice(["yes", "yes_if", "needs_approval", "no", "unclear"]) if topic in QUESTIONS else "info"
+            amount = None if topic in QUESTIONS else rng.choice([None, 0, 2, 499, call.rescue.loans[call.loan]["owed"]])
+            call.lender_says("ok" if amount is not None or topic in QUESTIONS else "",
+                             [{"topic": topic, "answer": answer, "amount": amount}], typed=True)
+        kept = Saved(**json.loads(json.dumps(call.view()["saved"])))
+        back = Call()
+        back.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label) for x in kept.answers],
+                     [(x.loan, x.topic, x.amount) for x in kept.numbers], [])
+        assert back.view()["plan"] == call.view()["plan"] and back.view()["saved"] == call.view()["saved"]

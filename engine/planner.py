@@ -28,6 +28,11 @@ def loan(owed, items, limit=85, deadline=14, release_fee=0, payoff=None,
             "joins": joins, "join_fee": join_fee, "intake_days": intake_days}
 
 
+def gold_value(grams, rate):
+    """What gold is worth by weight, in whole rupees. Rounded down: a lender will not round up."""
+    return int(grams * rate)
+
+
 def band(total):
     """RBI limit for personal gold loans, picked from the borrower's total."""
     return 85 if total <= 250_000 else 80 if total <= 500_000 else 75
