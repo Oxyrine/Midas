@@ -158,7 +158,7 @@ input[type="file"]::file-selector-button {
 .message p { max-width: 38rem; font-size: 1.25rem; }
 
 /* ---- opening ---- */
-.opening { display: grid; align-content: space-evenly; gap: 1.5rem; padding: 0.5rem clamp(1rem, 3vw, 2.5rem) 1rem; }
+.opening { display: grid; align-content: space-evenly; gap: 1.25rem; padding: 0.5rem clamp(1rem, 3vw, 2.5rem) 1rem; }
 .opening h1 { font-size: clamp(2.75rem, 7.1vw, 6.5rem); line-height: 0.95; font-weight: 750; letter-spacing: -0.03em; }
 .opening h1 span { display: block; }
 .opening h1 b { display: inline-block; font-weight: inherit; animation: arrive 700ms var(--ease); }
@@ -182,11 +182,20 @@ input[type="file"]::file-selector-button {
 .pledges header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding-bottom: 0.5rem; }
 .pledges header button { margin-left: auto; }
 .pledges table { width: 100%; border-collapse: collapse; }
-.pledges th, .pledges td { padding: 0.5rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; }
+.pledges th, .pledges td { padding: 0.25rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; }
 .pledges th { font-weight: 650; white-space: nowrap; padding-right: 1rem; }
 .pledges td:last-child { text-align: right; white-space: nowrap; padding-left: 1rem; }
 .pledges ul { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.pledges li { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.125rem 0.5rem; }
+.pledges li { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.125rem 0.625rem; line-height: 1.25; }
+.pledges li svg { width: 1.5rem; height: 1.5rem; }
+.pledges ul { justify-content: center; padding: 0.3125rem 0.5rem; }
+
+/* ---- the family table: a top with a thick edge and two legs, holding one loan's gold ---- */
+.pledges ul, .tray { position: relative; margin-bottom: 0.875rem; border-bottom: 6px solid #4f8a76; }
+.pledges ul::before, .pledges ul::after, .tray::before, .tray::after { content: ""; position: absolute; top: calc(100% + 6px); width: 7px; height: 0.625rem; border-radius: 0 0 4px 4px; background: #4f8a76; }
+.pledges ul::before, .tray::before { left: 1.25rem; }
+.pledges ul::after, .tray::after { right: 1.25rem; }
+.pledges ul { border-radius: 14px 14px 6px 6px; background: #d6e8df; }
 
 /* ---- changing the loans ---- */
 .household { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: start; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
@@ -210,7 +219,7 @@ input[type="file"]::file-selector-button {
 .celadon .bubble { background: #fff; }
 .fortune { display: inline-block; margin-top: 0.375rem; padding: 0.25rem 0.625rem; border-radius: 8px; background: #fff; color: #0b1325; border: 1.5px solid #0b1325; font-weight: 700; transform: rotate(-2deg); }
 .opening-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
-.opening-top .parrot { flex: 0 1 26rem; --bird: 9rem; }
+.opening-top .parrot { flex: 1 1 19rem; max-width: 26rem; --bird: 8.5rem; }
 .opening-top .bubble { font-size: 1.1875rem; }
 .household header .parrot { --bird: 5.5rem; max-width: 34rem; }
 .letters .parrot { max-width: 34rem; }
@@ -291,11 +300,12 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 10px; }
 .tray > .jewel, .tray > .hole { min-width: 7.5rem; display: grid; align-content: center; padding: 0.375rem 0.625rem; line-height: 1.25; overflow-wrap: anywhere; }
 .jewel { position: relative; }
-.jewel b { display: flex; align-items: center; gap: 0.375rem; font-size: 1.125rem; }
+.jewel b { display: flex; align-items: center; gap: 0.375rem; font-size: 1.125rem; white-space: nowrap; }
+.jewel b svg { width: 1.5rem; height: 1.5rem; }
 .jewel > span { font-size: 0.9375rem; }
 .jewel .keep { display: inline-flex; align-items: center; gap: 0.25rem; }
 .hole { border: 1.5px dashed var(--edge); font-size: 0.9375rem; color: var(--soft); }
-.cash { background: #0b1325; }
+.cash { background: repeating-linear-gradient(to top, #0b1325 0 8px, transparent 8px 10px); } /* drawn as a stack of notes */
 .tray > .cash, .tray > .lacks { min-width: 6px; }
 .tray > p { align-self: center; padding: 0 0.5rem; line-height: 1.2; }
 .tray > p b { display: block; font-size: 1.125rem; white-space: nowrap; }
