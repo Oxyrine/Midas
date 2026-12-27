@@ -17,9 +17,14 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const forMeena = view.speaking_to === "meena";
 
   useEffect(() => {
-    // the newest line from its first word, however little room there is
-    const newest = [...(list.current?.querySelectorAll<HTMLElement>("li:not(.hidden)") ?? [])].at(-1);
-    if (newest) list.current!.scrollTo({ top: newest.offsetTop - 4 });
+    // the newest line from its first word, however little room there is, and still there when the room or the text changes size
+    const log = list.current!;
+    const lines = [...log.querySelectorAll<HTMLElement>("li:not(.hidden)")];
+    const show = () => log.scrollTo({ top: (lines.at(-1)?.offsetTop ?? 0) - 4 });
+    show();
+    const sizes = new ResizeObserver(show);
+    [log, ...lines].forEach((el) => sizes.observe(el));
+    return () => sizes.disconnect();
   }, [view.log.length, view.phase]);
 
   // The dock shows these words large, so here they are only for screen readers, which this list tells about new lines.

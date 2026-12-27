@@ -115,14 +115,8 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
   const lost = view.fallback === "buttons";
   const end = view.log.at(-1);
   const last = end?.who === id ? end.text : null; // null: nothing was heard, so there are no words to try again
-  const [open, setOpen] = useState(false);
   const ready = examples(view);
-  const buttons = (
-    <details open={lost || open} onToggle={(e) => !lost && setOpen(e.currentTarget.open)}>
-      <summary>Answer with buttons</summary>
-      <AnswerButtons {...{ view, busy, send }} />
-    </details>
-  );
+  const plain = lost || ready.length === 0; // nothing else to press, so the buttons are not folded away
   return (
     <>
       <h3>{judge ? `You are lender ${id}. Try to break the plan.` : `Answer as lender ${id}`}</h3>
@@ -131,7 +125,7 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
           Press what the lender meant, or say it {last ? "another way" : "again"}.
         </p>
       )}
-      {lost && buttons}
+      {plain && <AnswerButtons {...{ view, busy, send }} />}
       <Silence view={view} />
       {talk}
       {ready.length > 0 && !lost && (
@@ -166,7 +160,12 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
           </button>
         )}
       </Typed>
-      {!lost && buttons}
+      {!plain && (
+        <details>
+          <summary>Answer with buttons</summary>
+          <AnswerButtons {...{ view, busy, send }} />
+        </details>
+      )}
     </>
   );
 }
