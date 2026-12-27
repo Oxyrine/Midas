@@ -50,20 +50,23 @@
   --tray: #edf3f0;
   --tray-covered: #c6e0d3;
   --round: 3px;
-  --head: "Eczar Variable", "Anek Tamil Variable", Georgia, serif;
+  --head: "Yatra One", "Anek Tamil Variable", Georgia, serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --swing: linear(0, 0.36 14%, 1.02 28%, 1.2 39%, 1.02 52%, 0.91 63%, 1 77%, 1.03 87%, 1); /* a scale finding its level */
   color: var(--fg);
   background: var(--bg);
   font: 400 1.125rem/1.45 Mukta, "Anek Tamil Variable", system-ui, sans-serif;
   font-variant-numeric: lining-nums;
+  font-synthesis: none; /* the lettering has one weight */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; overflow-x: clip; }
 h1, h2, h3, h4, p, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3, h4, legend, .figure b, .amount { font-family: var(--head); letter-spacing: -0.01em; }
-h1, h2, h3, h4 { line-height: 1.15; font-weight: 650; overflow-wrap: break-word; text-wrap: balance; }
+h1, h2, .figure b, .amount { font-family: var(--head); font-weight: 400; }
+h3, h4, legend { font-weight: 700; }
+h1, h2, h3, h4 { line-height: 1.15; overflow-wrap: break-word; text-wrap: balance; }
 h2 { font-size: 1.375rem; }
 h3 { font-size: 1.125rem; }
 h4 { font-size: 1rem; }
@@ -138,7 +141,7 @@ input[type="file"]::file-selector-button {
 
 /* a message that needs reading before anything else */
 .alert { padding: 0.625rem 0.875rem; border-radius: var(--round); background: var(--fg); color: var(--bg); font-weight: 600; }
-.tag { padding: 0.125rem 0.625rem; border-radius: 3px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.tag { font-family: Mukta, sans-serif; padding: 0.125rem 0.625rem; border-radius: 3px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
 .tag.good { background: #c6e0d3; }
 .tag.bad { background: var(--red); color: #fff; }
 .gold { background: var(--gold); color: #0b241c; border-radius: 3px; }
@@ -146,11 +149,10 @@ input[type="file"]::file-selector-button {
 /* ---- frame ---- */
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
 .app > main { flex: 1 1 auto; }
-/* one plain bar, ruled off in gold */
-.top { --bar: 4.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem clamp(1rem, 3vw, 2.5rem); min-height: var(--bar); padding: 0.25rem clamp(1rem, 3vw, 2.5rem); border-bottom: 2px solid var(--gold); }
+/* one plain bar */
+.top { --bar: 4.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem clamp(1rem, 3vw, 2.5rem); min-height: var(--bar); padding: 0.25rem clamp(1rem, 3vw, 2.5rem); }
 .top.wide { position: sticky; top: 0; z-index: 1; }
-.brand img, .page-top img { margin-left: -0.4rem; } /* the picture has a margin of its own */
-.brand, .page-top a { display: inline-flex; align-items: center; gap: 0.625rem; color: var(--gold); font: 800 2rem/1 var(--head); text-decoration: none; }
+.brand, .page-top a { display: inline-flex; align-items: center; gap: 0.625rem; color: var(--gold); font: 400 2rem/1 var(--head); text-decoration: none; }
 .links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin-left: auto; }
 .links a, .site-foot a, .foot a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
 .links a { padding-block: 0.625rem; text-decoration: none; font-weight: 500; }
@@ -163,46 +165,82 @@ input[type="file"]::file-selector-button {
 .note { position: sticky; top: 0; z-index: 2; padding: 0.75rem clamp(1rem, 3vw, 2.5rem); background: #0b241c; color: #fff; font-weight: 600; }
 .foot { display: flex; flex-wrap: wrap; gap: 0.125rem 1.5rem; padding: 0.375rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--soft); }
 .message { min-height: 100dvh; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: clamp(1.25rem, 6vw, 6rem); }
-.message h1 { max-width: 16ch; font-size: clamp(2.75rem, 7vw, 5.5rem); line-height: 1; font-weight: 750; }
+.message h1 { max-width: 16ch; font-size: clamp(2.75rem, 7vw, 5.5rem); line-height: 1; }
 .message p { max-width: 38rem; font-size: 1.25rem; }
 
 .rupees { white-space: nowrap; }
-.rupees span { margin-right: 0.07em; } /* Eczar sets its rupee sign too close to the figure */
 
-/* ---- opening: what is wrong on the left, Midas weighing it on the right ---- */
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: clamp(1.5rem, 4vw, 4rem); min-height: calc(100dvh - 4.5rem); align-content: center; padding: 1rem clamp(1rem, 3vw, 2.5rem) 2.5rem; }
-.opening h1 { font-size: clamp(3rem, min(6.2vw, 12.5dvh), 7.5rem); line-height: 1; font-weight: 800; letter-spacing: -0.01em; }
-.sum { padding-top: 1.25rem; font: 800 clamp(1.375rem, 2.3vw, 2.125rem)/1.15 var(--head); text-align: center; }
-.stage > h1 { align-self: end; }
-.weighing, .story .scale { grid-area: 1 / 2 / 3; align-self: center; }
-.weighing { display: grid; }
-
-/* ---- what Midas says: a white bubble whose tail points at him ---- */
-.bubble { position: relative; border: 0; background: #fff; color: #0b241c; }
-.bubble::after { content: ""; position: absolute; width: 1.5rem; height: 1.125rem; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); left: calc(50% - 0.75rem); top: calc(100% - 1px); }
-button.bubble { justify-self: center; min-height: 3rem; margin-bottom: 1.5rem; padding: 0.5rem 1.25rem; font-size: 1.1875rem; font-weight: 700; }
-button.bubble:hover:not(:disabled) { background: var(--gold); }
-.story { align-content: center; row-gap: 1.75rem; }
-.story .bubble { align-self: end; display: grid; align-content: center; gap: 1rem; min-height: 21rem; padding: 2rem; border-radius: var(--round); }
-.story h1 { font-size: clamp(2.25rem, 3.6vw, 3.5rem); line-height: 1.05; }
-.story .bubble p { font-size: 1.3125rem; line-height: 1.45; }
-.story > .row { align-self: start; }
-.story .step { margin-left: auto; color: var(--soft); }
-.midas .reply path { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
-.midas .reply text { fill: var(--ink); font-size: 27px; font-weight: 500; }
-.midas .reply .loud { font-size: 36px; font-weight: 700; }
-@media (min-width: 64rem) {
-  .story .bubble::after { width: 1.125rem; height: 1.5rem; clip-path: polygon(0 0, 100% 50%, 0 100%); left: calc(100% - 1px); top: calc(50% - 0.75rem); }
+/* ---- the first screen is Midas. His arms are the beam, the headline stands on them, and his robe is the page ---- */
+.hero {
+  --k: min(38dvh, 21vw, 25rem); /* how tall his head is, crown to necklace */
+  --arm: calc(1.75rem + var(--k) * 0.9);
+  --hand: 11vw; /* where a pan hangs, from the edge */
+  --pan: min(18vw, 32dvh);
+  --thick: calc(var(--k) * 0.085);
+  --body: min(36rem, 50vw);
+  position: relative;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  --floor: 3.5rem; /* the languages */
+  min-height: calc(100dvh - 4.5rem);
+  padding-top: calc(var(--arm) + var(--thick) + 2rem);
 }
-.pitch { display: grid; align-content: start; gap: 1.5rem; max-width: 34rem; padding-top: 1.75rem; }
-.lead { font-size: 1.3125rem; line-height: 1.45; }
+.robe { position: absolute; top: calc(var(--arm) - var(--thick) / 2); bottom: var(--floor); left: calc(50% - var(--body) / 2); width: var(--body); background: #fff; border-radius: 50% 50% 0 0 / 5.5rem 5.5rem 0 0; }
+.robe::before, .robe::after { content: ""; position: absolute; bottom: 0; width: 7rem; height: 7rem; clip-path: inset(0); } /* where it sweeps out along the floor */
+.robe::before { right: calc(100% - 1px); border-bottom-right-radius: 7rem; box-shadow: 3rem 3rem 0 3rem #fff; }
+.robe::after { left: calc(100% - 1px); border-bottom-left-radius: 7rem; box-shadow: -3rem 3rem 0 3rem #fff; }
+.king-top { position: absolute; top: 1.75rem; left: 50%; height: var(--k); translate: -50% 0; }
+.on-robe { position: relative; display: grid; justify-items: center; gap: 1rem; width: calc(var(--body) - 3rem); margin: 0 auto; padding-bottom: 1.25rem; text-align: center; }
+.king-top .collar { display: none; } /* here the robe is the page */
+.on-robe .main:hover:not(:disabled) { rotate: -1.5deg; }
+.on-robe .main { transition: rotate 500ms var(--swing), background-color 150ms var(--ease); }
+.on-robe .row { justify-content: center; }
+
+.hero h1, .beam { position: absolute; left: 0; right: 0; rotate: var(--tilt); transition: rotate 1.7s var(--swing) 0.45s; }
+.hero h1 { bottom: calc(100% - var(--arm) + var(--thick) / 2 + 0.13em); display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(var(--k) * 0.72); align-items: end; padding: 0 2vw; transform-origin: 50% 100%; font-size: min(7.4vw, 14.5dvh); line-height: 0.92; text-align: center; }
+.hero:not(.tell) h1 span { justify-self: center; max-width: 5.6em; } /* two lines on each arm */
+.beam { top: calc(var(--arm) - var(--thick) / 2); height: var(--thick); }
+.arm { position: absolute; top: 0; bottom: 0; left: var(--hand); right: 50%; background: #fff; }
+.arm + .arm { left: 50%; right: var(--hand); background: #c6e0d3; }
+.arm::before, .arm::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 4vw; background: #f2b53a; } /* his wrist, then the cuff */
+.arm::after { left: 4vw; width: 1.375rem; border-left: 5px solid #0f372b; }
+.arm + .arm::before { left: auto; right: 0; background: #dd9826; }
+.arm + .arm::after { left: auto; right: 4vw; border: solid #0f372b; border-width: 0 5px 0 0; }
+.hang { position: absolute; top: 50%; left: calc(var(--hand) - var(--pan) / 2); width: var(--pan); transform-origin: 50% 0; rotate: calc(-1 * var(--tilt)); transition: rotate 1.9s var(--swing) 0.5s; text-align: center; line-height: 1.35; }
+.hang + .hang { left: auto; right: calc(var(--hand) - var(--pan) / 2); }
+.hang svg { width: 100%; height: auto; overflow: visible; transform-origin: 50% 0; animation: sway 5s ease-in-out infinite alternate; }
+.hang + .hang svg { animation-delay: -2.3s; }
+@keyframes sway { from { rotate: -0.9deg; } to { rotate: 0.9deg; } }
+.lands { transition: translate 520ms cubic-bezier(0.55, 0, 0.9, 0.5) calc(var(--i) * 130ms); }
+.off .lands { translate: 0 -900px; transition: translate 380ms cubic-bezier(0.5, 0, 0.75, 0); }
+.off :is(h1, .beam, .hang) { transition-delay: 0.15s; }
+
+/* the two ways to pay, which are also the two ways the scale can hang */
+.choice { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.choice button { display: grid; padding: 0.375rem 0.75rem 0.5rem; background: transparent; line-height: 1.2; }
+.choice button + button { margin-left: -1.5px; }
+.choice .rupees { font: 400 clamp(1.75rem, 3vw, 2.75rem)/1 var(--head); }
+.choice button[aria-pressed="false"] .rupees { color: var(--soft); }
+.choice button[aria-pressed="true"] { background: #c6e0d3; border-color: var(--fg); color: var(--fg); }
+.sum { font: 400 1.75rem/1.15 var(--head); }
+.lead { font-size: 1.25rem; line-height: 1.4; }
+.on-robe .small { font-size: 0.875rem; line-height: 1.35; }
+
+/* he explains himself: the same scene, longer words */
+.tell { --floor: 0px; }
+.tell h1 { font-size: min(4.6vw, 9dvh); line-height: 1; padding-inline: 4vw; }
+.tell .on-robe { gap: 1.75rem; padding-top: 1rem; }
+.tell .on-robe .lead { font-size: 1.625rem; line-height: 1.35; }
+.tell .step { flex: 1 0 100%; color: var(--soft); }
 
 /* the ten letter languages, each in its own script */
-.speaks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; margin-top: 1.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.speaks { position: relative; display: flex; align-items: center; gap: 0 1.25rem; min-height: var(--floor); margin-top: auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
 .speaks p { font-weight: 500; }
 .languages { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .languages button { padding: 0.25rem 0.625rem; border-color: transparent; background: transparent; font-size: 1.1875rem; }
-.speaks .languages { flex: 1 1 auto; justify-content: space-between; }
+.speaks .languages { flex: 1 1 auto; flex-wrap: nowrap; justify-content: space-between; }
+.speaks .languages button { padding-inline: clamp(0.125rem, 0.7vw, 0.625rem); font-size: clamp(1rem, 1.5vw, 1.25rem); }
 .speaks .languages button:hover { background: var(--fill-hover); }
 .by-post .languages { padding-top: 1rem; }
 .by-post .languages button:not([aria-pressed="true"]) { border-color: var(--edge); }
@@ -212,68 +250,55 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 .opening .row .big:not(.main) { background: transparent; }
 .opening .row .big:not(.main):hover:not(:disabled) { background: var(--fill-hover); }
 
-/* ---- King Midas, who is the scale. Flat shapes, one outline, dot eyes ---- */
-.scale { margin: 0; }
-.midas { display: block; --post: var(--gold); --out: #fff; --ink: #0b241c; }
-.white .midas, .work .midas { --out: #0b241c; }
+/* ---- King Midas: flat shapes, lit from his right ---- */
+.midas { display: block; --cloth: #fff; --cloth-2: #c6e0d3; --behind: #0f372b; --deep: #14634b; --ink: #0b241c; }
+.bright .midas { --behind: #14634b; }
+.white .midas, .work .midas { --cloth: #14634b; --cloth-2: #0f372b; --behind: #fff; }
 .midas * { stroke-linecap: round; stroke-linejoin: round; }
-.midas .edge { fill: none; stroke: var(--out); stroke-width: 9; }
-.midas .arm { stroke: var(--ink); stroke-width: 26; }
-.midas .arm-fill { fill: none; stroke: #fff; stroke-width: 17; }
-.midas .head, .midas .hand { fill: var(--post); stroke: var(--ink); stroke-width: 4.5; }
-.midas .robe { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
-.midas .hem { fill: none; stroke: var(--gold); stroke-width: 12; stroke-linecap: butt; }
-.midas .crown { fill: #efe7da; stroke: var(--ink); stroke-width: 4.5; }
-.midas .gold-fill { fill: var(--gold); stroke: var(--ink); stroke-width: 4.5; }
-.midas .white { fill: #fff; stroke: var(--ink); stroke-width: 3.5; }
-.midas .pupils circle, .midas .dot, .midas .open { fill: var(--ink); }
-.midas .brows, .midas .mouth:not(.open), .midas .rupee { fill: none; stroke: var(--ink); stroke-width: 5; }
-.midas .rupee { stroke-width: 7; }
-.midas .string { fill: none; stroke: var(--out); stroke-width: 4; }
-.midas .pan { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
-.midas .iron { fill: #e8392b; stroke: var(--ink); stroke-width: 4; }
-.midas .iron-face { fill: none; stroke: #fff; stroke-width: 4; }
-.midas .iron-eye { fill: #fff; }
-.midas .g-out { fill: none; stroke: var(--ink); stroke-width: 19; }
-.midas .g-in { fill: none; stroke: var(--gold); stroke-width: 11; }
+.midas .skin, .midas .trim { fill: #f2b53a; }
+.midas .skin-2 { fill: #dd9826; }
+.midas .cloth { fill: var(--cloth); }
+.midas .cloth-2 { fill: var(--cloth-2); }
+.midas .gem { fill: var(--deep); }
+.midas .beads { fill: none; stroke: var(--deep); stroke-width: 6; stroke-dasharray: 0.01 13; }
+.midas .ball { fill: #fff; }
+.midas .pupils circle, .midas .open { fill: var(--ink); }
+.midas :is(.lid, .mouth:not(.open)) { fill: none; stroke: var(--ink); stroke-width: 4.5; }
+.midas .brow { fill: none; stroke: var(--ink); stroke-width: 7; transform-box: fill-box; transform-origin: center; }
+.midas .tash { fill: var(--cloth); transform-origin: 320px 206px; }
+.midas .pupils { translate: var(--look, 0 0); }
+.midas .string { fill: none; stroke: var(--cloth-2); stroke-width: 3.5; }
+.midas .iron { fill: #e8392b; }
+.midas .iron-2 { fill: #c0281b; }
+.midas .g-out { fill: none; stroke: var(--behind); stroke-width: 19; }
+.midas .g-in { fill: none; stroke: #f2b53a; stroke-width: 11; }
 .midas .g-beads { fill: none; stroke: #fff3cf; stroke-width: 5; stroke-dasharray: 0.01 3; }
-.midas .thin.g-out { stroke-width: 14; }
-.midas .thin.g-in { stroke-width: 7; }
-.midas .ink-ring { fill: none; stroke: var(--ink); stroke-width: 3.5; }
-.midas .gem { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+.midas .thin .g-out { stroke-width: 14; }
+.midas .thin .g-in { stroke-width: 7; }
+.midas .ink-ring { fill: none; stroke: #dd9826; stroke-width: 5; }
+.midas .word { fill: #fff; font: 400 84px var(--head); text-anchor: middle; }
 
-.midas .brows, .midas .flat, .midas .open, .midas.explain .smile, .midas.cheer .smile, .midas.worried .smile { opacity: 0; }
-.midas.explain .open, .midas.cheer .open, .midas.worried .flat, .midas.worried .brows { opacity: 1; }
+/* his moustache lifts when the gold is enough and droops when it is not */
+.midas :is(.tash, .brow) { transition: transform 350ms var(--ease); }
+.midas :is(.flat, .open), :is(.worried, .explain, .cheer) .smile { opacity: 0; }
+.worried .flat, :is(.explain, .cheer) .open { opacity: 1; }
+.worried .tash.l { transform: rotate(-16deg); }
+.worried .tash.r { transform: rotate(16deg); }
+.cheer .tash.l { transform: rotate(12deg); }
+.cheer .tash.r { transform: rotate(-12deg); }
+.worried .brow.l { transform: rotate(-16deg); }
+.worried .brow.r { transform: rotate(16deg); }
+.cheer .brow { transform: translateY(-5px); }
 .midas .eyes { clip-path: inset(-4px) fill-box; animation: blink 5.5s infinite; }
 @keyframes blink { 0%, 95%, 100% { clip-path: inset(-4px) fill-box; } 97.5% { clip-path: inset(44% 0) fill-box; } }
 
-.midas.big { width: 100%; height: auto; max-height: max(14rem, calc(100dvh - 26.5rem)); overflow: visible; } /* leaves the first screen room for the languages */
-.beam { transform: rotate(var(--to)); animation: tip 1.5s linear var(--lands) backwards; }
-.hang { transform: rotate(calc(-1 * var(--to))); animation: hang 1.5s linear var(--lands) backwards; }
-/* one swing past the mark and back; the pans turn against the beam, so they always hang straight */
-@keyframes tip { from { transform: rotate(var(--from)); animation-timing-function: ease-in-out; } 45% { transform: rotate(calc(var(--to) + 4deg)); animation-timing-function: ease-in-out; } 72% { transform: rotate(calc(var(--to) - 2deg)); animation-timing-function: ease-in-out; } }
-@keyframes hang { from { transform: rotate(calc(-1 * var(--from))); animation-timing-function: ease-in-out; } 45% { transform: rotate(calc(-1 * var(--to) - 4deg)); animation-timing-function: ease-in-out; } 72% { transform: rotate(calc(-1 * var(--to) + 2deg)); animation-timing-function: ease-in-out; } }
-.falls { animation: fall 420ms cubic-bezier(0.55, 0, 0.9, 0.5) backwards; }
-@keyframes fall { from { transform: translateY(-460px); } }
-/* he frowns until the gold has landed */
-.relieved .smile { animation: hide 1ms calc(var(--lands) + 0.5s) backwards; }
-.relieved .flat, .relieved .brows { animation: show 1ms calc(var(--lands) + 0.5s) backwards; }
-.relieved .pupils { transform: translate(4px, 2px); animation: look 1ms calc(var(--lands) - 0.4s) backwards; }
-.worried.big .pupils { transform: translate(-4px, 2px); }
-@keyframes hide { from { opacity: 0; } }
-@keyframes show { from { opacity: 1; } }
-@keyframes look { from { transform: translate(-4px, 2px); } }
-
-.scale figcaption { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 4%; padding-top: 1rem; font-size: 1.125rem; line-height: 1.35; text-align: center; }
-.scale b { white-space: nowrap; font-weight: 700; }
-
 .says { display: flex; align-items: center; gap: 0.875rem; min-width: 0; font-size: 1.0625rem; line-height: 1.4; }
 .says .midas { width: var(--king, 4.25rem); height: auto; flex-shrink: 0; }
-.says .card { font-family: var(--head); font-size: 1.375rem; font-weight: 800; }
+.says .card { font-family: var(--head); font-size: 1.375rem; }
 
 .pledges { padding: 3rem clamp(1rem, 3vw, 2.5rem); }
 .pledges header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding-bottom: 1.25rem; }
-.pledges h2 { font-size: 2.75rem; line-height: 1; font-weight: 800; }
+.pledges h2 { font-size: 2.75rem; line-height: 1; }
 .pledges header button { margin-left: auto; }
 .pledges table { width: 100%; border-collapse: collapse; font-size: 1.25rem; }
 .pledges th, .pledges td { padding: 0.75rem 1rem 0.75rem 0; border-top: 1px solid var(--edge); text-align: left; font-weight: 400; vertical-align: baseline; }
@@ -285,11 +310,11 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 
 /* ---- what Midas is, under the opening screen ---- */
 .about > section { padding: clamp(3rem, 7vw, 6rem) clamp(1rem, 3vw, 2.5rem); }
-.about h2 { font-size: clamp(2.25rem, 4.6vw, 4rem); line-height: 1.02; font-weight: 800; }
+.about h2 { font-size: clamp(2.25rem, 4.6vw, 4rem); line-height: 1.02; }
 .about h3 { font-size: 1.5rem; }
 .about p, .about li { font-size: 1.1875rem; line-height: 1.5; }
 .about img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--round); }
-.how, .by-post, .never, .questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 2.5rem clamp(2rem, 5vw, 5rem); }
+.how, .by-post, .questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 2.5rem clamp(2rem, 5vw, 5rem); }
 .how { grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.2fr); align-items: center; }
 .how h2 { grid-column: 1 / -1; }
 .how ol { display: grid; gap: 1.5rem; }
@@ -300,9 +325,22 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 .by-post p { max-width: 34rem; padding-top: 1.25rem; }
 .about .by-post .small { padding-top: 0.75rem; font-size: 1rem; }
 #how, #letters { scroll-margin-top: 1.5rem; }
-.never li { padding: 1rem 0; border-top: 1px solid var(--line); font-size: clamp(1.25rem, 1.9vw, 1.625rem); line-height: 1.3; font-weight: 500; }
-.never li:last-child, .questions details:last-child { border-bottom: 1px solid var(--line); }
-.about > .questions { padding-top: 0; scroll-margin-top: 3rem; }
+/* four tags on strings, hung from his arm */
+.about > .never { padding-inline: 0; overflow: clip; }
+.never h2 { padding-inline: 1rem; font-size: clamp(2.5rem, 7vw, 6.5rem); line-height: 0.95; text-align: center; }
+.never ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: clamp(1rem, 2vw, 2rem); margin-top: 0.75rem; padding: 0 clamp(1rem, 3vw, 2.5rem); border-top: 1.5rem solid #fff; }
+.never li { --string: 5rem; position: relative; margin-top: var(--string); padding: 2.25rem 1.25rem 1.5rem; background: #fff; color: #0b241c; clip-path: none; font-size: clamp(1.1875rem, 1.75vw, 1.625rem); line-height: 1.25; font-weight: 500; text-align: center; border-radius: var(--round); transform-origin: 50% calc(-1 * var(--string)); animation: sway 5s ease-in-out infinite alternate; transition: transform 1.2s var(--swing); }
+.never li:hover { transform: rotate(5deg); }
+.never li::before { content: ""; position: absolute; left: calc(50% - 2px); bottom: calc(100% - 1.125rem); width: 4px; height: calc(var(--string) + 1.125rem); background: #c6e0d3; }
+.never li::after { content: ""; position: absolute; left: calc(50% - 0.5rem); top: 0.75rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--gold); }
+.never li:nth-child(2) { --string: 9rem; animation-delay: -1.3s; }
+.never li:nth-child(3) { --string: 3rem; animation-delay: -3.1s; }
+.never li:nth-child(4) { --string: 7rem; animation-delay: -4.2s; }
+.questions details:last-child { border-bottom: 1px solid var(--line); }
+/* he stands on the footer, which is his robe */
+.about > .questions { grid-template-rows: auto 1fr; padding-bottom: 0; scroll-margin-top: 3rem; }
+.questions > div { grid-area: 1 / 2 / 3; padding-bottom: clamp(3rem, 7vw, 6rem); }
+.questions .midas { --cloth: #0f372b; --cloth-2: #0b2b21; align-self: end; justify-self: center; width: min(100%, 17rem); height: auto; }
 .questions details { border-top: 1px solid var(--line); }
 .questions summary { padding: 1rem 0; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
 .questions details p { max-width: 40rem; padding: 0 0 1.25rem 1.25rem; }
@@ -310,12 +348,12 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 .site-foot nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; justify-content: flex-end; }
 .site-foot a { padding-block: 0.375rem; }
 .site-foot .small { grid-column: 1 / -1; }
-.site-name { color: var(--gold); font: 800 2.5rem/1 var(--head); }
+.site-name { color: var(--gold); font: 400 2.5rem/1 var(--head); }
 
 /* ---- pages with only words on them ---- */
-.page-top { display: flex; min-height: 4.5rem; padding: 0.25rem clamp(1rem, 3vw, 2.5rem); border-bottom: 2px solid var(--gold); }
+.page-top { display: flex; min-height: 4.5rem; padding: 0.25rem clamp(1rem, 3vw, 2.5rem); }
 .page { max-width: 46rem; padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 3vw, 2.5rem) 5rem; }
-.page h1 { font-size: clamp(2.75rem, 6vw, 5rem); line-height: 1; font-weight: 800; }
+.page h1 { font-size: clamp(2.75rem, 6vw, 5rem); line-height: 1; }
 .page h1 + p { padding-top: 0.75rem; }
 .page h2 { padding: 2.25rem 0 0.5rem; font-size: 1.625rem; }
 .page p + p { padding-top: 0.75rem; }
@@ -324,7 +362,7 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 /* ---- changing the loans ---- */
 .household { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: start; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
 .household > header { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
-.household h1 { font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1; font-weight: 750; letter-spacing: -0.02em; }
+.household h1 { font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1; }
 .editor, .fill { display: grid; gap: 1rem; min-width: 0; }
 .editor > label { max-width: 15rem; }
 .household fieldset { display: grid; gap: 1rem; margin: 0; padding: 1.25rem; border: 0; border-radius: var(--round); min-width: 0; }
@@ -394,7 +432,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .amounts { display: grid; gap: 1.25rem; }
 .amounts li { display: grid; gap: 0.5rem; }
 .amounts li + li { padding-top: 1.25rem; border-top: 1px solid var(--line); }
-.amount { font-size: 3.25rem; line-height: 1; font-weight: 750; letter-spacing: -0.02em; }
+.amount { font-size: 3.25rem; line-height: 1; }
 .quote { color: var(--soft); }
 .quote q { color: var(--fg); }
 
@@ -404,8 +442,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .plan { display: grid; grid-template-columns: minmax(16rem, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 1.75rem; border-bottom: 1px solid var(--line); }
 .cash-now { display: grid; align-content: start; gap: 0.375rem; }
 .cash-now h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 1.125rem; }
-.cash-now .tag { padding-inline: 0.5rem; font-size: 0.875rem; }
-.figure b { display: inline-block; font-size: 4.75rem; line-height: 0.95; font-weight: 750; letter-spacing: -0.03em; animation: settle 500ms var(--ease); }
+.cash-now .tag { font-family: Mukta, sans-serif; padding-inline: 0.5rem; font-size: 0.875rem; }
+.figure b { display: inline-block; font-size: 4.75rem; line-height: 0.95; animation: settle 500ms var(--ease); }
 @keyframes settle { from { transform: translateY(0.2em); opacity: 0.4; } }
 .terms { color: var(--soft); }
 .cash-now .button { margin-top: 0.375rem; }
@@ -455,13 +493,26 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .app:not(.green) { height: 100dvh; }
   .work { overflow-y: auto; }
   /* Meena's yes and no stay in view, however long the Tamil above them is */
-  .dock .tamil { font-size: clamp(1.1875rem, 2.9dvh, 1.5rem); line-height: 1.4; }
+  .dock .tamil { font-size: clamp(1.125rem, 2.45dvh, 1.5rem); line-height: 1.35; }
   .bright .dock, .bright .dock > .row { background: inherit; } /* so both follow the pane while it changes colour */
   .bright .dock > .row { position: sticky; bottom: 0; padding-block: 0.5rem; }
   .call { overflow-y: auto; }
 }
 @media (min-width: 64rem) and (max-height: 46rem) {
   :root { font-size: 1rem; } /* everything a little smaller, so the answers stay in view on a short laptop screen */
+}
+@media (min-width: 64rem) and (max-height: 50rem) {
+  .hero { --k: min(31dvh, 21vw); --arm: calc(1rem + var(--k) * 0.9); --floor: 3rem; padding-top: calc(var(--arm) + var(--thick) + 1rem); }
+  .hero h1 { font-size: min(7.4vw, 13.6dvh); line-height: 0.88; }
+  .tell h1 { font-size: min(4.6vw, 8.5dvh); line-height: 1; }
+  .king-top { top: 1rem; }
+  .robe { border-radius: 50% 50% 0 0 / 3rem 3rem 0 0; }
+  .on-robe { gap: 0.5rem; padding-bottom: 0.5rem; }
+  .on-robe .main.big { min-height: 3rem; }
+  .on-robe .lead { font-size: 1.125rem; line-height: 1.3; }
+  .on-robe .row { margin-block: -0.375rem; }
+  .on-robe .small { font-size: 0.8125rem; line-height: 1.25; }
+  .choice .rupees { font-size: 1.75rem; }
 }
 @media (min-width: 64rem) and (max-width: 80rem) {
   .plan { grid-template-columns: minmax(13rem, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
@@ -473,25 +524,43 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 /* ---- tablet and phone: one column, with the cash figure always in view ---- */
 @media (max-width: 63.99rem) {
   .household { grid-template-columns: minmax(0, 1fr); }
-  .stage { display: flex; flex-direction: column; min-height: calc(100dvh - 3.5rem); padding: 0.75rem 1rem 1rem; }
-  .opening h1 { font-size: clamp(2.5rem, 12vw, 6.5rem); }
-  .weighing, .story .scale { flex: 1 1 auto; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
-  button.bubble { align-self: center; margin-bottom: 1.125rem; min-height: 2.75rem; padding: 0.25rem 1rem; font-size: 1.0625rem; }
-  .story { row-gap: 0.75rem; min-height: calc(100dvh - 8rem); }
-  .story .bubble { align-self: stretch; gap: 0.625rem; min-height: 0; padding: 1.125rem; }
-  .story h1 { font-size: clamp(1.75rem, 7.6vw, 3.25rem); }
-  .story .bubble p { font-size: 1.125rem; line-height: 1.4; }
-  .midas.big { max-height: 20dvh; }
-  .scale figcaption { gap: 0; padding-top: 0.5rem; font-size: 0.9375rem; line-height: 1.25; }
-  .pitch { display: contents; }
-  .stage { gap: 0.75rem; }
-  .stage > .speaks { order: 1; flex-wrap: nowrap; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+  /* a narrow screen: the headline over his head, his robe narrow between the pans and the whole width below them */
+  .hero {
+    --k: min(19dvh, 42vw);
+    --title: calc(2.8 * min(12.4vw, 5rem) + 1rem);
+    --arm: calc(var(--title) + 0.75rem + var(--k) * 0.9);
+    --hand: 17vw;
+    --pan: min(33vw, 11rem);
+    --body: 31vw;
+    --sky: calc(var(--arm) + var(--pan) * 0.86 + 4.5rem);
+    --floor: 3rem;
+    min-height: calc(100dvh - 3.5rem);
+    gap: 0.75rem;
+    padding: calc(var(--sky) + 1rem) 1rem 1.5rem;
+    background: linear-gradient(var(--bg) var(--sky), #fff 0);
+  }
+  .hero:has(.hang li:nth-child(3)) { --sky: calc(var(--arm) + var(--pan) * 0.86 + 6rem); }
+  .hero h1 { top: 0.75rem; bottom: auto; display: block; padding: 0 1rem; rotate: none; font-size: min(12.4vw, 5rem); line-height: 0.93; }
+  .king-top { top: calc(var(--title) + 0.75rem); }
+  .robe { bottom: auto; height: calc(var(--sky) - var(--arm) + var(--thick) / 2 + 1px); border-radius: 50% 50% 0 0 / 2.5rem 2.5rem 0 0; }
+  .robe::before, .robe::after { width: 1.5rem; height: 1.5rem; }
+  .robe::before { border-bottom-right-radius: 1.5rem; }
+  .robe::after { border-bottom-left-radius: 1.5rem; }
+  .hang { font-size: 0.875rem; line-height: 1.25; }
+  .on-robe { display: contents; }
+  .on-robe > * { order: 3; }
+  .on-robe > .choice, .on-robe > .sum { order: 1; }
+  .on-robe > .main { order: 1; width: 100%; }
+  .hero .speaks { order: 2; }
+  .hero :is(.sum, .lead, .small) { color: #0b241c; text-align: center; }
+  .lead, .tell .on-robe .lead { font-size: 1.0625rem; line-height: 1.35; }
+  .tell { --title: calc(3.4 * min(9vw, 4rem) + 1rem); --sky: calc(var(--arm) + var(--pan) * 0.86 + 1.5rem); }
+  .tell > .on-robe > .lead { order: 0; }
+  .tell h1 { font-size: min(9vw, 4rem); line-height: 1; }
+  .speaks { gap: 0.5rem; margin: 0; padding: 0; }
   .speaks p { flex: none; }
-  .speaks .languages { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* one line to slide along, so the button stays on the first screen */
-  .speaks .languages button { flex: none; }
-  .pitch > .row { order: 2; }
-  .pitch > .small { order: 3; }
-  .lead { font-size: 1.0625rem; line-height: 1.4; }
+  .speaks .languages { min-width: 0; overflow-x: auto; scrollbar-width: none; } /* one line to slide along */
+  .speaks .languages button { flex: none; padding-inline: 0.5rem; font-size: 1.125rem; }
   .opening .big { min-height: 3.25rem; }
   .fill { order: 1; }
   .desk { display: flex; flex-direction: column; }
@@ -512,19 +581,11 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 }
 @media (max-width: 40rem) {
   .wide .links { display: none; }
-  .top:not(.wide) .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .top { --bar: 3.5rem; column-gap: 0.5rem; }
-  .brand { gap: 0.5rem; font-size: 1.625rem; }
-  .brand img { width: 2.25rem; height: 2.25rem; }
   .top.wide .tools { margin-left: auto; }
   .speaks p { max-width: 7rem; line-height: 1.2; }
   .tools button { padding-inline: 0.5rem; font-size: 1rem; }
-  .scale figcaption { font-size: 0.8125rem; }
-  .opening .pitch .row button { flex: 1 1 100%; }
-  .story > .row { gap: 0.5rem; }
-  .story > .row .main { flex: 1 1 auto; padding-inline: 0.75rem; }
-  .story > .row .big:not(.main) { padding-inline: 0.875rem; }
-  .story .step { flex: 1 0 100%; margin: 0; text-align: center; }
+  .top:not(.wide) .icon-btn:not(.sound) svg { display: none; } /* so the bar stays one line */
   .pledges header button { margin-left: 0; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .household fieldset { padding: 1rem; }
@@ -533,13 +594,16 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 }
 
 @media (max-width: 63.99rem) {
-  .how, .by-post, .never, .questions { grid-template-columns: minmax(0, 1fr); }
+  .how, .by-post, .questions { grid-template-columns: minmax(0, 1fr); }
+  .questions > div { grid-area: auto; padding-bottom: 0; }
+  .questions .midas { order: 1; width: 11rem; }
+  .never ul { grid-template-columns: minmax(0, 24rem); justify-content: center; gap: 0; } /* each tag hangs from the one above */
+  .never li, .never li:nth-child(n) { --string: 2rem; padding-block: 2rem 1rem; animation: none; }
   .site-foot { grid-template-columns: minmax(0, 1fr); }
   .site-foot nav { justify-content: flex-start; }
 }
 @media (max-width: 40rem) { /* the half of each picture that can be read on a phone */
   .about img { object-fit: cover; object-position: left top; aspect-ratio: 446 / 860; }
-  .sum { padding-top: 0.75rem; font-size: 1.1875rem; }
 }
 
 /* only the letter goes on paper */

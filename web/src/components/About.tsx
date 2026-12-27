@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchSampleLetter, type LetterDraft, type LetterLanguage } from "../api";
+import { Bust } from "./King";
 import Languages from "./Languages";
 
 const REPO = "https://github.com/Oxyrine/Midas";
@@ -42,7 +43,7 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
 
       <SampleLetter languages={languages} {...choice} />
 
-      <section className="never" aria-labelledby="never-title">
+      <section className="never green" aria-labelledby="never-title">
         <h2 id="never-title">What Midas never does</h2>
         <ul>
           <li>Asks for an OTP, PIN, card or payment</li>
@@ -54,6 +55,7 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
 
       <section className="questions" id="questions" aria-labelledby="questions-title">
         <h2 id="questions-title">Questions</h2>
+        <Bust mood="listen" />
         <div>
           {QUESTIONS.map(([question, answer]) => (
             <details key={question}>
