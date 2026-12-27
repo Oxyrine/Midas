@@ -3,6 +3,7 @@ import { change, readCall, Refused, speak, startCall, type View } from "./api";
 import CallPane from "./components/CallPane";
 import LoanBoard from "./components/LoanBoard";
 import Opening from "./components/Opening";
+import Header from "./components/Header";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
 import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
@@ -120,43 +121,34 @@ export default function App() {
     );
 
   const opening = view.phase === "start";
-  const micOn = mic.state === "on" || mic.state === "recording";
-  const mute = (
-    <button type="button" className="icon-btn" onClick={speaker.toggle}>
-      {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
-      <span>{speaker.muted ? "Unmute" : "Mute"}</span>
-    </button>
-  );
   return (
     <div className={opening ? "app green" : "app"}>
       <a className="skip" href="#main">
         Skip to the call
       </a>
-      {(!opening || micOn) && (
-        <header className="top">
-          {!opening && <span className="simulated">Simulated lenders. Made-up family.</span>}
-          <div className="tools">
-            {!opening && mute}
-            {micOn && (
-              <button type="button" onClick={mic.turnOff}>
-                Turn off mic
-              </button>
-            )}
-            {!opening && (
-              <>
-                <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
-                  <UndoIcon />
-                  <span>Undo</span>
-                </button>
-                <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
-                  <RefreshIcon />
-                  <span>Start over</span>
-                </button>
-              </>
-            )}
-          </div>
-        </header>
-      )}
+      <Header wide={opening} note={opening ? "The gold loan rescue desk" : "Simulated lenders. Made-up family."}>
+        <button type="button" className="icon-btn" onClick={speaker.toggle}>
+          {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
+          <span>{speaker.muted ? "Unmute" : "Mute"}</span>
+        </button>
+        {(mic.state === "on" || mic.state === "recording") && (
+          <button type="button" onClick={mic.turnOff}>
+            Turn off mic
+          </button>
+        )}
+        {!opening && (
+          <>
+            <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
+              <UndoIcon />
+              <span>Undo</span>
+            </button>
+            <button type="button" className="icon-btn" disabled={busy} onClick={() => begin("meena")}>
+              <RefreshIcon />
+              <span>Start over</span>
+            </button>
+          </>
+        )}
+      </Header>
       {note && (
         <p className="note" role="alert">
           {note}
@@ -178,7 +170,6 @@ export default function App() {
         <span>This is a demo, not financial advice.</span>
         {view.mode === "replay" && <span>Running on saved Sarvam answers, so new wording opens the answer buttons.</span>}
         {view.mode !== "replay" && view.credits_left <= 0 && <span>Today's Sarvam credits are used up. The answer buttons still work.</span>}
-        {opening && mute}
       </footer>
     </div>
   );
