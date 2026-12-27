@@ -126,7 +126,7 @@ export default function App() {
       <a className="skip" href="#main">
         Skip to the call
       </a>
-      <Header wide={opening} note={opening ? "The gold loan rescue desk" : "Simulated lenders. Made-up family."}>
+      <Header wide={opening} note={opening ? "The gold loan rescue desk" : undefined}>
         <button type="button" className="icon-btn" onClick={speaker.toggle}>
           {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
           <span>{speaker.muted ? "Unmute" : "Mute"}</span>
@@ -167,7 +167,7 @@ export default function App() {
         </main>
       )}
       <footer className="foot">
-        <span>This is a demo, not financial advice.</span>
+        <span>This is a demo with simulated lenders and a made-up family, not financial advice.</span>
         {view.mode === "replay" && <span>Running on saved Sarvam answers, so new wording opens the answer buttons.</span>}
         {view.mode !== "replay" && view.credits_left <= 0 && <span>Today's Sarvam credits are used up. The answer buttons still work.</span>}
       </footer>

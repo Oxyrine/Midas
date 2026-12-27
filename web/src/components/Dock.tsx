@@ -128,8 +128,7 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
       <h3>{judge ? `You are lender ${id}. Try to break the plan.` : `Answer as lender ${id}`}</h3>
       {lost && (
         <p className="alert" role="alert">
-          {last ? "Midas could not turn that into an answer it can rely on." : "Midas could not use that recording."} Press what the lender meant, or say it
-          another way.
+          Press what the lender meant, or say it {last ? "another way" : "again"}.
         </p>
       )}
       {lost && buttons}
@@ -178,26 +177,24 @@ function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: 
   const [amount, setAmount] = useState("");
   const topic = view.asking!;
   const question = QUESTION[topic];
-  const given = amount === "" ? {} : { amount: Number(amount) };
-  const wants = question ? topic !== "takes" : true;
   return (
     <form
       className="answers"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!question) void send("/answer", given);
+        void send("/answer", { amount: Number(amount) });
       }}
     >
-      {wants && (
+      {!question && (
         <label>
-          {question ? "Fee in rupees, if they named one" : `The ${NUMBER[topic]}`}
-          <input type="number" inputMode="numeric" min={0} max={10_000_000} step={1} required={!question} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          The {NUMBER[topic]}
+          <input type="number" inputMode="numeric" min={0} max={10_000_000} step={1} required value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
       )}
       {question ? (
         <div className="row" role="group" aria-label={question}>
           {LABELS.map((answer) => (
-            <button key={answer} type="button" disabled={busy} onClick={() => send("/answer", { answer, ...(answer.startsWith("yes") ? given : {}) })}>
+            <button key={answer} type="button" disabled={busy} onClick={() => send("/answer", { answer })}>
               {ANSWER[answer] === "Refused" ? "No" : ANSWER[answer]}
             </button>
           ))}

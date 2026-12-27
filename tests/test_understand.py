@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from sarvam.client import Sarvam
-from sarvam.understand import understand, yes_or_no
+from sarvam.understand import plain_fact, understand, yes_or_no
 
 OPEN = {"needs_approval", "unclear"}
 PROMPT_EXAMPLES = {5, 7, 11}
@@ -215,6 +215,26 @@ def test_broken_reply_is_an_error_not_a_guess():
 def test_yes_or_no(answer, texts):
     for text in texts:
         assert yes_or_no(text) is answer, text
+
+
+@pytest.mark.parametrize("answer, texts", [
+    ("yes", ["sure", "Sure.", "Yes!", "haan ji", "हाँ जी", "ஆமா", "yes yes, sure"]),
+    ("no", ["No.", "nahi ji", "नहीं", "இல்லை", "nope"]),
+    # "go on", "I'm listening", "what?", "not now" and both at once are not an answer to rely on
+    (None, ["", "ok", "ji", "theek hai", "சரி", "haan poochiye", "yes, go ahead", "haan?", "not now", "haan nahi", "yes 499",
+            "haan, manager se poochna hoga", "maybe"])])
+def test_only_a_plain_answer_from_a_lender_skips_sarvam(answer, texts):
+    for text in texts:
+        assert (plain_fact("joins", text) or {}).get("answer") == answer, text
+        assert plain_fact("join_fee", text) is None, text
+
+
+def test_only_a_bare_number_skips_sarvam():
+    for text, n in {"499": 499, "₹1,999": 1_999, "Rs. 500": 500, "20400 rupees": 20_400, "0": 0}.items():
+        assert plain_fact("join_fee", text) == {"topic": "join_fee", "answer": "info", "amount": n, "quote": text}
+        assert plain_fact("joins", text) is None
+    for text in ("around 500", "500 or 600", "499?", "2 lakh", "4.5", "-5", "10%", "3 days", ""):
+        assert plain_fact("join_fee", text) is None, text
 
 
 def lines(name):

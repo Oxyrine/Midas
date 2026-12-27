@@ -23,7 +23,7 @@ from engine.planner import QUESTIONS
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.intake import BadImage, NoLoan, check_image, from_notice, from_voice
 from sarvam.letter import available_languages, draft_letter, letters_for
-from sarvam.understand import FEE_OF, understand, yes_or_no
+from sarvam.understand import FEE_OF, plain_fact, understand, yes_or_no
 from sarvam.wording import rupees, spoken
 
 log = logging.getLogger("midas")
@@ -147,6 +147,8 @@ def listen(s, text, typed, end=None):
         return call.decide(call.waiting[0]["id"], accept=said, text=text, typed=typed)
     if call.phase == "readback" and said is not None:
         return call.readback(said, text, typed)
+    if call.phase in ("lender", "readback") and (plain := plain_fact(call.topic, text)):
+        return call.lender_says(text, [plain], typed)
     if call.phase in ("lender", "readback") and s.ai_turns < AI_TURNS:
         s.ai_turns += 1
         try:

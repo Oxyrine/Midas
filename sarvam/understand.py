@@ -275,3 +275,20 @@ def yes_or_no(text):
     if said - YES_WORDS - NO_WORDS - FILLER:
         return None
     return False if said & NO_WORDS else True if said & YES_WORDS else None
+
+
+PLAIN_YES = _set("haan han haa yes yeah yep sure bilkul हाँ हां बिल्कुल यस ஆமா ஆமாம் ஆம் எஸ் aama aamaa")
+PLAIN_NO = _set("no nope nahi nahin नहीं नही नो இல்ல இல்லை illa illai")
+POLITE = _set("ji जी sir madam")
+
+
+def plain_fact(topic, text):
+    """A lender's words as the fact they plainly are, or None if they need reading. Costs nothing. Only a bare number answers a
+    question about a number. For the rest it is stricter than yes_or_no, because a yes here moves the plan: "ok",
+    "haan poochiye" and "haan?" may only mean "I'm listening", so they still go to Sarvam."""
+    if topic in QUESTIONS:
+        said = _set(text) - POLITE
+        answer = None if not said or "?" in text else "yes" if said <= PLAIN_YES else "no" if said <= PLAIN_NO else None
+        return answer and {"topic": topic, "answer": answer, "amount": None, "quote": text}
+    number = re.fullmatch(r"\s*(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:rupees|/-)?\s*\.?\s*", text, re.IGNORECASE)
+    return number and {"topic": topic, "answer": "info", "amount": int(number[1].replace(",", "")), "quote": text}

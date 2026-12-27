@@ -15,4 +15,4 @@ def test_page_makes_no_promises(path):
 
 def test_page_says_it_is_simulated():
     app = (ROOT / "web/src/App.tsx").read_text(encoding="utf-8")
-    assert len(PAGE) > 8 and "Simulated lenders. Made-up family." in app and "not financial advice" in app
+    assert len(PAGE) > 8 and "This is a demo with simulated lenders and a made-up family, not financial advice." in app

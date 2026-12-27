@@ -154,6 +154,31 @@ def test_other_words_and_an_example_said_out_of_place_still_go_to_sarvam(http, m
     assert 0 < asked < moody.asked
 
 
+@pytest.mark.parametrize("word, label", [("sure", "yes"), ("No.", "no")])
+def test_a_plain_answer_needs_no_ai(http, monkeypatch, word, label):
+    monkeypatch.setattr(main, "sarvam", Down(mode="replay"))
+    page = Page(http)
+    page.send("/go")
+    page.send("/text", text=word)
+    said = page.now["answers"][-1]
+    assert page.now["fallback"] is None and (said["loan"], said["topic"], said["label"]) == ("A", "joins", label)
+
+
+def test_a_plain_yes_is_no_answer_to_how_much(http, monkeypatch):
+    page = Page(http, "judge")
+    page.send("/text", text="yes")  # to letting a bangle out, so Midas asks the fee next
+    assert page.now["asking"] == "release_fee" and page.now["fallback"] is None
+    monkeypatch.setattr(main, "sarvam", Down(mode="replay"))
+    page.send("/text", text="yes")
+    assert page.now["asking"] == "release_fee" and page.now["fallback"] == "buttons"
+    before = page.now["plan"]["cash_now"]
+    page.send("/text", text="499")
+    assert page.now["phase"] == "readback" and page.now["plan"]["cash_now"] == before  # a bare number is still read back first
+    page.send("/text", text="450")
+    page.send("/text", text="haan")
+    assert page.now["phase"] == "accept" and [w["amount"] for w in page.now["waiting"]] == [450]
+
+
 def test_blocked_yes_changes_nothing(http):
     page = Page(http, "judge")
     before = page.now["plan"]

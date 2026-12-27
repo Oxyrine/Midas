@@ -22,6 +22,9 @@ these lines.
 
 ## How a reply is read
 
+A plain "sure", "haan ji" or "No." to a yes-or-no question, and a bare number to a question about a number, are read by plain code
+and never reach Sarvam. "Ok", "haan, poochiye" and "haan?" may only mean "I'm listening", so they do. The scores above send every line to Sarvam.
+
 1. **105B** lists the facts: who said yes, no or "I must ask", and every amount.
 2. **Plain code** checks each fact. The quote must match the lender's words, and the page shows their words, not the model's
    copy. If a quote runs on into nonsense, its opening words still count when the lender said them. Of two answers on one topic, the

@@ -64,7 +64,7 @@ export default function Midas({ mood, needs, children }: { mood: Mood; needs?: n
 
 /** What Midas has to say during the calls. He only repeats figures the server sent. */
 export function Guide({ view, judge }: { view: View; judge: boolean }) {
-  if (view.fallback) return <Midas mood="worried">I didn't catch that. Press what you meant, or say it again.</Midas>;
+  if (view.fallback) return <Midas mood="worried">Sorry, I missed that.</Midas>;
   switch (view.phase) {
     case "lender":
       return (

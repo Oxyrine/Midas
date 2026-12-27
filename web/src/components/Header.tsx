@@ -49,11 +49,11 @@ function Garland() {
   );
 }
 
-export default function Header({ wide, note, children }: { wide: boolean; note: string; children: ReactNode }) {
+export default function Header({ wide, note, children }: { wide: boolean; note?: string; children: ReactNode }) {
   return (
     <header className={wide ? "top green wide" : "top green"}>
       {wide && <Garland />}
-      <span className="note-left">{note}</span>
+      {note && <span className="note-left">{note}</span>}
       <Necklace />
       <div className="tools">{children}</div>
     </header>
