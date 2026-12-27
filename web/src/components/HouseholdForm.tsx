@@ -42,6 +42,14 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const setJewel = (i: number, n: number, part: Partial<Jewel>) =>
     setLoan(i, { jewels: loans[i]!.jewels.map((j, k) => (k === n ? { ...j, ...part } : j)) });
 
+  /** The loans after it move up a letter, and so do the note to check one and the choice of which to fill. */
+  function removeLoan(i: number) {
+    mic.cancel(); // it was describing a loan by its old letter
+    setLoans(loans.filter((_, k) => k !== i));
+    setTarget(target > i ? target - 1 : target);
+    setChecked(!checked || checked.index === i ? null : checked.index > i ? { ...checked, index: checked.index - 1 } : checked);
+  }
+
   function applyNotice(index: number, data: NoticeFields & { heard?: string }) {
     setLoans((prev) =>
       prev.map((loan, i) => {
@@ -189,7 +197,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                   </button>
                 )}
                 {loans.length > 1 && (
-                  <button type="button" className="plain" onClick={() => setLoans(loans.filter((_, k) => k !== i))}>
+                  <button type="button" className="plain" disabled={reading} onClick={() => removeLoan(i)}>
                     Remove loan {"ABC"[i]}
                   </button>
                 )}
@@ -261,6 +269,11 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
               <h3>Or describe the loan aloud</h3>
               <p className="small">Say what is pledged, what the gold is worth, what is owed and the working days left, in Tamil, Hindi or English.</p>
               <Talk voice={voice} mic={mic} busy={busy || reading} to={`describe loan ${"ABC"[safeTarget]}`} />
+              {(mic.state === "on" || mic.state === "recording") && (
+                <button type="button" onClick={mic.turnOff}>
+                  Turn off mic
+                </button>
+              )}
             </>
           )}
         </section>

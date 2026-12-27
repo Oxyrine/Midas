@@ -136,13 +136,13 @@ export default function App() {
             {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
             <span>{speaker.muted ? "Unmute" : "Mute"}</span>
           </button>
+          {(mic.state === "on" || mic.state === "recording") && (
+            <button type="button" onClick={mic.turnOff}>
+              Turn off mic
+            </button>
+          )}
           {!opening && (
             <>
-              {(mic.state === "on" || mic.state === "recording") && (
-                <button type="button" onClick={mic.turnOff}>
-                  Turn off mic
-                </button>
-              )}
               <button type="button" className="icon-btn" disabled={busy || !view.can_undo} onClick={() => send("/undo")}>
                 <UndoIcon />
                 <span>Undo</span>
@@ -161,7 +161,7 @@ export default function App() {
         </p>
       )}
       {opening ? (
-        <Opening view={view} busy={busy} send={send} playLender={() => begin("judge")} />
+        <Opening view={view} busy={busy} send={send} turnOffMic={mic.turnOff} playLender={() => begin("judge")} />
       ) : (
         <main id="main" className="desk">
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />

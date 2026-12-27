@@ -5,9 +5,9 @@ import { jewelName, rupees } from "../words";
 import HouseholdForm from "./HouseholdForm";
 import { JewelIcon } from "./Icons";
 
-type Props = { view: View; busy: boolean; send: Send; playLender: () => void };
+type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void };
 
-export default function Opening({ view, busy, send, playLender }: Props) {
+export default function Opening({ view, busy, send, turnOffMic, playLender }: Props) {
   const [editing, setEditing] = useState(false);
   const change = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
@@ -47,7 +47,15 @@ export default function Opening({ view, busy, send, playLender }: Props) {
           <header>
             <h2 id="pledges-title">What is pledged</h2>
             <p>The family has {rupees(view.cash)} in cash.</p>
-            <button type="button" ref={change} disabled={busy} onClick={() => setEditing(true)}>
+            <button
+              type="button"
+              ref={change}
+              disabled={busy}
+              onClick={() => {
+                turnOffMic(); // the form has a microphone of its own
+                setEditing(true);
+              }}
+            >
               Change the loans
             </button>
           </header>
