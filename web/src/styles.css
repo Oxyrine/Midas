@@ -47,7 +47,8 @@
   --red-deep: #8a1711; /* red words on celadon */
   --tray: #e8edf0;
   --tray-covered: #cfe4da;
-  --round: 6px;
+  --round: 16px;
+  --head: "Baloo 2 Variable", "Baloo Thambi 2 Variable", "Anek Latin Variable", system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--fg);
   background: var(--bg);
@@ -59,6 +60,7 @@
 html, body { margin: 0; overflow-x: clip; }
 h1, h2, h3, h4, p, ul, ol, pre { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
+h1, h2, h3, h4, .brand strong, .figure b, .amount { font-family: var(--head); }
 h1, h2, h3, h4 { line-height: 1.15; font-weight: 650; overflow-wrap: break-word; text-wrap: balance; }
 h2 { font-size: 1.375rem; }
 h3 { font-size: 1.125rem; }
@@ -120,7 +122,7 @@ input[type="file"]::file-selector-button {
   margin-right: 0.75rem;
   padding: 0.25rem 0.75rem;
   border: 1.5px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--fill);
   color: var(--fg);
   font: inherit;
@@ -134,10 +136,10 @@ input[type="file"]::file-selector-button {
 
 /* a message that needs reading before anything else */
 .alert { padding: 0.625rem 0.875rem; border-radius: var(--round); background: var(--fg); color: var(--bg); font-weight: 600; }
-.tag { padding: 0.125rem 0.625rem; border-radius: 4px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.tag { padding: 0.125rem 0.625rem; border-radius: 999px; background: var(--tray); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
 .tag.good { background: #a9cdbe; }
 .tag.bad { background: var(--red); color: #fff; }
-.gold { background: var(--gold); color: #0b1325; border-radius: 4px; }
+.gold { background: var(--gold); color: #0b1325; border-radius: 10px; }
 
 /* ---- frame ---- */
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -165,7 +167,7 @@ input[type="file"]::file-selector-button {
 
 .pool { display: grid; gap: 4px; }
 .pool-row { display: flex; gap: 4px; }
-.pool-row li { flex: 0 1 0; min-width: 0; min-height: 3.5rem; display: grid; align-items: center; border-radius: 4px; overflow: hidden; container-type: inline-size; }
+.pool-row li { flex: 0 1 0; min-width: 0; min-height: 3.5rem; display: grid; align-items: center; border-radius: 12px; overflow: hidden; container-type: inline-size; }
 .pool-row span { padding: 0.375rem 1rem; font-size: 1.1875rem; line-height: 1.2; }
 .pool-row b { white-space: nowrap; }
 @container (max-width: 5.25rem) { .pool-row span { display: none; } } /* the table below says it too */
@@ -222,7 +224,10 @@ input[type="file"]::file-selector-button {
 .log { position: relative; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.5rem 1.25rem; }
 .log li { max-width: 34rem; }
 .log .who { font-size: 0.9375rem; font-weight: 600; color: var(--soft); }
-.log .person { align-self: flex-end; padding: 0.5rem 0.875rem 0.625rem; border-radius: var(--round); background: var(--fill); }
+.log .midas, .log .person { padding: 0.5rem 0.875rem 0.625rem; background: var(--fill); }
+.log .midas { align-self: flex-start; border-radius: 16px 16px 16px 4px; }
+.log .person { align-self: flex-end; border-radius: 16px 16px 4px 16px; }
+.celadon .log .person { background: #fff; }
 .log .newest > p:not(.meaning) { font-size: 1.25rem; line-height: 1.4; font-weight: 550; }
 
 .dock { display: grid; align-content: start; gap: 0.875rem; padding: 1rem 1.5rem 0.5rem; border-top: 1px solid var(--line); }
@@ -283,7 +288,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .tray { display: flex; gap: 4px; align-items: stretch; min-height: 5rem; padding: 4px; border-radius: var(--round); background: var(--tray); transition: background-color 250ms var(--ease); }
 .covered .tray { background: var(--tray-covered); }
 .tray:has(> :nth-child(6)) { flex-wrap: wrap; }
-.tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 4px; }
+.tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 10px; }
 .tray > .jewel, .tray > .hole { min-width: 7.5rem; display: grid; align-content: center; padding: 0.375rem 0.625rem; line-height: 1.25; overflow-wrap: anywhere; }
 .jewel { position: relative; }
 .jewel b { display: flex; align-items: center; gap: 0.375rem; font-size: 1.125rem; }
