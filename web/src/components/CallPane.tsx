@@ -5,6 +5,7 @@ import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import { langOf } from "../words";
 import Dock from "./Dock";
+import { Guide } from "./Parrot";
 
 type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
 
@@ -27,7 +28,10 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const heading = view.phase === "done" ? "The calls are finished" : forMeena ? "Lender on hold while Meena decides" : `On the line: lender ${view.speaking_to}`;
   return (
     <section className={forMeena ? "call indigo" : "call celadon"} aria-labelledby="call-title">
-      <h2 id="call-title">{heading}</h2>
+      <header className="call-head">
+        <h2 id="call-title">{heading}</h2>
+        <Guide view={view} judge={judge} />
+      </header>
       <ol className="log" ref={list} role="log" aria-label="What was said" tabIndex={0}>
         {view.log.map((line, i) => (
           <li key={i} className={i > newest - below.length && below.includes(line.text) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === newest ? " newest" : ""}`}>

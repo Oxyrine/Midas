@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
+import Parrot from "./Parrot";
 
 export default function Letters({ view, items, busy, send }: { view: View; items: LetterItem[]; busy: boolean; send: Send }) {
   const nextLoan = items.find((i) => i.next_topic !== null)?.loan ?? items[0]!.loan;
@@ -68,6 +69,7 @@ export default function Letters({ view, items, busy, send }: { view: View; items
   return (
     <section className="letters" aria-labelledby="letters-title">
       <h2 id="letters-title">Get it in writing</h2>
+      <Parrot pose="explain">These are for you to send. I send nothing.</Parrot>
       <div className="letter-bar">
         <div className="row" role="group" aria-label="Letters">
           {items.map((item) => (

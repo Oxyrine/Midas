@@ -4,6 +4,7 @@ import type { View } from "../api";
 import { jewelName, rupees } from "../words";
 import HouseholdForm from "./HouseholdForm";
 import { JewelIcon } from "./Icons";
+import Parrot from "./Parrot";
 
 type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void };
 
@@ -23,7 +24,10 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
   const { one_by_one, together } = view.opening;
   return (
     <main id="main" className="opening">
-      <Headline {...{ one_by_one, together, several }} />
+      <div className="opening-top">
+        <Headline {...{ one_by_one, together, several }} />
+        <Parrot pose="greet">I'm Midas. I'll ring each lender and find the least cash that keeps your gold.</Parrot>
+      </div>
       {several && one_by_one > 0 && <Pool view={view} />}
       <div className="opening-more">
         <div className="pitch">
