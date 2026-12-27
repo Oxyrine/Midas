@@ -3,7 +3,10 @@ import json
 import wave
 from pathlib import Path
 
+import pytest
+
 from api.call import Call
+from sarvam.client import BadAnswer, NotRecorded
 from scripts import hearing_test
 
 LINES = {row["id"]: row for row in json.loads(Path("data/lender_lines.json").read_text(encoding="utf-8"))}
@@ -22,9 +25,14 @@ def _write_wav(path: Path, seconds: float = 1.0, rate: int = 16_000) -> Path:
 class FakeHearingClient:
     """Returns canned transcripts and understand() answers keyed by clip bytes."""
 
+    limit = 50.0
+
     def __init__(self, responses: dict[bytes, dict]):
         self.responses = responses
         self.by_text = {item["text"]: item for item in responses.values()}
+
+    def spent(self):
+        return 0.0
 
     def hear(self, audio: bytes, seconds: float, language=None, mime: str = "audio/wav", mode: str = "codemix"):
         item = self.responses[audio]
@@ -109,7 +117,7 @@ def test_hearing_test_with_fake_clips_and_wrong_amount_caught(tmp_path, monkeypa
     assert "Clips: 4" in out
     assert "Word score:" in out
     assert "Amount score: 2/5" in out
-    assert "Wrong amounts caught before plan: 2/2 (reached plan: 0)" in out
+    assert "Wrong amounts: 2 (reached plan: 0)" in out and "caught" not in out  # nothing here shows that a person would notice
     assert "normal" in out and "fast" in out and "fan" in out
     assert "BUG" not in out
 
@@ -143,3 +151,65 @@ def test_empty_folder_exits_nonzero(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert exit_code == 1
     assert "No matching clips found." in out
+
+
+@pytest.mark.parametrize("most, stops_at", [(100, 43.8), (40, 40)])
+def test_the_cap_is_for_this_run_and_never_passes_the_credit_limit(tmp_path, monkeypatch, most, stops_at):
+    """The ledger already holds earlier work, so a cap on the whole ledger would refuse the first clip."""
+    (tmp_path / "recordings").mkdir()
+    (tmp_path / "recordings/ledger.jsonl").write_text('{"credits": 33.8}\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CREDIT_LIMIT", str(most))
+    used = []
+    monkeypatch.setattr(hearing_test, "evaluate_folder", lambda folder, client, **_: used.append(client.limit) or {"folder": "", "speakers": 1, "clips": 0, "skipped": [], "unfinished": [], "bugs": []})
+    hearing_test.main(["voices"])
+    assert used == [pytest.approx(stops_at)]
+
+
+def test_an_unusable_reply_is_a_miss_and_not_the_end_of_the_run(tmp_path, monkeypatch):
+    """In the app the answer buttons open, so here the clip counts as not understood."""
+    fake = FakeHearingClient(_make_sample_clips(tmp_path))
+
+    def chat(*_, **__):
+        raise BadAnswer("{")
+    monkeypatch.setattr(fake, "chat", chat)
+    report = hearing_test.evaluate_folder(tmp_path, fake)
+    assert report["clips"] == 4 and report["amounts_right"] == 0 and not report["bugs"]
+
+
+def test_a_whatsapp_voice_note_is_read_and_an_unknown_file_is_counted(tmp_path):
+    for name in ("1.opus", "2.amr"):
+        (tmp_path / name).write_bytes(b"voice")
+    report = hearing_test.evaluate_folder(tmp_path, FakeHearingClient({b"voice": {"text": LINES[1]["say"], "facts": []}}))
+    assert (report["clips"], report["skipped"]) == (1, ["2.amr"])
+
+
+@pytest.mark.parametrize("line, heard, least, most", [  # what Saaras wrote for generated voices on 25 and 26 December
+    (5, "हाँ, checking के बाद ले सकते हैं।", 1, 1),
+    (12, "हाँ, इस scheme में हो सकता है, fee ₹499.", 1, 1),
+    (11, "दूसरे loans हम नहीं लटे, normally loan close करना पड़ता है। 20,400, gold 2 दिन में मिलेगा। part-release के लिए manager से पूछना होगा।", 0.9, 1),
+    (13, "एच ए एन, लेकिन फी 1999 होगी।", 0, 0.75),  # it spelled "haan" out
+    (15, "I still need to ask my manager.", 0.4, 0.8),
+    (31, "சரி, நகையை செக் பண்ணிட்டு எடுத்துக்கலாம்.", 0, 0.4),
+    (5, "नहीं, दूसरे lenders के loan हम नहीं लेते।", 0, 0.4)])
+def test_word_score_compares_across_scripts(line, heard, least, most):
+    assert least <= hearing_test._word_score(LINES[line]["say"], heard) <= most
+
+
+def test_a_line_that_is_only_a_number_has_no_word_score():
+    assert hearing_test._word_score(LINES[24]["say"], "₹490.") is None
+
+
+def test_clips_that_did_not_finish_are_named_and_priced_and_the_rest_are_scored(tmp_path, monkeypatch, capsys):
+    fake = FakeHearingClient(_make_sample_clips(tmp_path))
+    lost, hear = (tmp_path / "speaker2/12-fan.wav").read_bytes(), fake.hear
+
+    def patchy(audio, *args, **more):
+        if audio == lost:
+            raise NotRecorded("not saved")
+        return hear(audio, *args, **more)
+    monkeypatch.setattr(fake, "hear", patchy)
+    monkeypatch.setattr(hearing_test, "Sarvam", lambda **_: fake)
+    assert hearing_test.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "Clips: 3" in out and "NOT FINISHED, 1 clips" in out and "12-fan.wav (NotRecorded)" in out
