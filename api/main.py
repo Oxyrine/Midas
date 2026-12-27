@@ -69,6 +69,8 @@ async def guard(request: Request, call_next):
     r.headers.update(HEADERS)
     if request.url.path.startswith("/api/"):
         r.headers["Cache-Control"] = "no-store"
+    elif not request.url.path.startswith(("/audio/", "/assets/")):
+        r.headers["Cache-Control"] = "no-cache"  # these keep their names, so a browser must ask whether its copy is still the newest
     return r
 
 

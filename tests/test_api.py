@@ -376,6 +376,12 @@ def test_headers_and_health(http):
     assert "unsafe" not in h["content-security-policy"]
     assert h["permissions-policy"] == "microphone=(self), camera=(), geolocation=()" and h["x-content-type-options"] == "nosniff"
     assert "max-age" in h["strict-transport-security"] and h["cache-control"] == "no-store"
+
+
+def test_a_returning_visitor_gets_the_newest_page_and_pictures(http):
+    assert http.get("/").headers["cache-control"] == "no-cache"  # keep a copy, but ask if it is still the newest
+    assert http.get("/favicon.svg").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in http.get("/assets/index-abc123.js").headers  # a new build gives these new names
     assert http.get("/docs").status_code == 404 and http.get("/openapi.json").status_code == 404
     ids = {http.post("/api/sessions", json={"start": "meena"}).json()["id"] for _ in range(5)}
     assert len(ids) == 5 and all(len(i) >= 22 for i in ids)

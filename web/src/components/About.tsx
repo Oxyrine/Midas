@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchSampleLetter, type LetterDraft, type LetterLanguage } from "../api";
 import { Bust } from "./King";
+import call from "../call.webp"; // a new picture gets a new name, so nobody sees an old copy
 import Languages from "./Languages";
 
 const REPO = "https://github.com/Oxyrine/Midas";
@@ -38,7 +39,7 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
             <p>After every answer you see the cash needed now and where each jewel would go.</p>
           </li>
         </ol>
-        <img src="/call.webp" width="1440" height="860" loading="lazy" alt="A call in Midas. On the left, lender C is asked if it will give back one bangle, with four answers to choose from. On the right are the cash needed now, the plan and the gold on each loan." />
+        <img src={call} width="1440" height="860" loading="lazy" alt="A call in Midas. On the left, lender C is asked if it will give back one bangle, with four answers to choose from. On the right are the cash needed now, the plan and the gold on each loan." />
       </section>
 
       <SampleLetter languages={languages} {...choice} />
