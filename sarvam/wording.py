@@ -32,6 +32,34 @@ ASK_ENGLISH = {  # what each of those lines means, shown under it and never spok
     "no_fee": "No fee. Is that right?",
     "hello": "Hello. I am Midas, an AI assistant. Meena is on the line, and I will ask some questions about her gold loan."}
 
+ASIDE = {  # to a lender whose reply was not an answer. The question comes again right after
+    "repeat": "Ji, main phir se poochta hoon.",
+    "details": "Is loan par {owed} baaki hai.",
+    "details_jewel": "{jewel} {value} ka hai, aur is loan par {owed} baaki hai.",
+    "details_joins": "Unke loans {owed} ke hain.",
+    "why": "Meena ji apna gold bachana chahti hain, isliye pooch raha hoon.",
+    "why_frees": "Part-release matlab, loan chalta rahe aur ek jewel wapas mil jaye.",
+    "wait": "Ji, main line par hoon.",
+    "pay": "Is call par koi payment ya OTP nahi milega.",
+    "other": "Maaf kijiye, main sirf is gold loan ke baare mein baat kar sakta hoon.",
+    "sure": "Haan ya na mein bata dijiye.",
+    "number": "Koi baat nahi, par mujhe exact number chahiye.",
+    "sorry": "Maaf kijiye, phir se bataiye."}
+
+ASIDE_ENGLISH = {
+    "repeat": "Of course, I will ask again.",
+    "details": "{owed} is owed on this loan.",
+    "details_jewel": "The {jewel} is worth {value}, and {owed} is owed on this loan.",
+    "details_joins": "Her loans are {owed}.",
+    "why": "Meena wants to keep her gold, so I am asking.",
+    "why_frees": "Part-release means the loan carries on and one jewel comes back.",
+    "wait": "Sure, I am on the line.",
+    "pay": "There will be no payment or OTP on this call.",
+    "other": "Sorry, I can only talk about this gold loan.",
+    "sure": "Please tell me yes or no.",
+    "number": "No problem, but I need the exact number.",
+    "sorry": "Sorry, please tell me again."}
+
 TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never written by AI
     "must_check_payoff": "லெண்டர் {lender} கிட்ட பேசினேன். முழு கடனையும் முடிக்க {payoff} கட்டணும்னு சொல்றாங்க. "
                          "ஒரு {jewel_obj} மட்டும் திருப்பித் தர, மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?",
@@ -47,7 +75,13 @@ TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never w
               "மத்த கடனுக்கு இன்னும் கொஞ்சம் நேரம் கேட்கலாம்.",
     "too_little": "இப்போ இருக்கிற பணத்துல சரி பண்ண முடியாது. நேரம் கேட்கலாம்.",
     "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
-    "no_answer_yet": "{lender} பதில் இன்னும் வரல."}
+    "no_answer_yet": "{lender} பதில் இன்னும் வரல.",
+    # when her reply is neither yes nor no. What she was asked comes again right after
+    "explain": "மறுபடியும் சொல்றேன்.",
+    "wait": "அவசரம் இல்ல, யோசிச்சுச் சொல்லுங்க.",
+    "worry": "புரியுது. உங்க நகையைக் காப்பாத்தத்தான் முயற்சி பண்றேன்.",
+    "other": "இந்த நகைக் கடன் பத்தி மட்டும்தான் என்னால பேச முடியும்.",
+    "right_number": "லெண்டர் {lender} இந்த விவரத்தைச் சொன்னாங்க. இது சரியா?"}
 
 ENGLISH = {  # what each Tamil line means, shown under it and never spoken
     "must_check_payoff": "I spoke to lender {lender}. They say closing the whole loan costs {payoff}. "
@@ -62,7 +96,12 @@ ENGLISH = {  # what each Tamil line means, shown under it and never spoken
     "partly": "We can't fix every loan now. Paying {cash} would save the {jewel}. We can ask for a little more time on the rest.",
     "too_little": "The cash there is now cannot fix this. We can ask for time.",
     "so_far": "The sum so far is {cash}. {lender} still has to give one detail.",
-    "no_answer_yet": "{lender} has not answered yet."}
+    "no_answer_yet": "{lender} has not answered yet.",
+    "explain": "I will say it again.",
+    "wait": "There is no hurry. Think it over and tell me.",
+    "worry": "I understand. I am trying to save your gold.",
+    "other": "I can only talk about this gold loan.",
+    "right_number": "Lender {lender} gave this number. Is it right?"}
 
 JEWELS = {  # the Tamil word as the object of a sentence
     "bangle": "வளையலை", "necklace": "நெக்லஸை", "chain": "செயினை", "ring": "மோதிரத்தை", "earring": "கம்மலை", "jewel": "நகையை"}

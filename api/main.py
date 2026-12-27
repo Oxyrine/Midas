@@ -23,7 +23,7 @@ from engine.planner import QUESTIONS
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.intake import BadImage, NoLoan, check_image, from_notice, from_voice
 from sarvam.letter import available_languages, draft_letter, letters_for
-from sarvam.understand import FEE_OF, plain_fact, understand, yes_or_no
+from sarvam.understand import FEE_OF, answers, doing, plain_fact, understand, yes_or_no
 from sarvam.wording import rupees, spoken
 
 log = logging.getLogger("midas")
@@ -126,15 +126,33 @@ def change(sid, body, move):
         return now
 
 
-def read_reply(topic, text):
-    """An example answer, word for word, is read from Sarvam's saved answer, so the demo goes the same way every time. Live, Sarvam
+def read_reply(phase, topic, text):
+    """(facts, agreed, kind). If the words are no answer, kind says what the person is doing instead: asking who is calling, for example.
+
+    An example answer, word for word, is read from Sarvam's saved answer, so the demo goes the same way every time. Live, Sarvam
     once gave half of lender B's. Everything else, and an example given to a question it was not written for, goes to Sarvam."""
     if text in EXAMPLE_WORDS:
         try:
-            return understand(saved, topic, text)
+            return *understand(saved, topic, text), None
         except NotRecorded:
             pass
-    return understand(sarvam, topic, text)
+    facts, agreed = understand(sarvam, topic, text) if phase in ("lender", "readback") else ([], False)
+    if agreed and answers(facts):
+        return facts, True, None
+    try:
+        return facts, agreed, doing(sarvam, phase, topic, text)
+    except Exception as e:  # noqa: BLE001 - Midas then does what it can with the facts alone
+        log.warning("reply not sorted: %s", type(e).__name__)
+        return facts, agreed, None
+
+
+def obey(call, yes, text, typed):
+    """A plain yes or no, to whatever the call is waiting for."""
+    if call.phase == "readback":
+        return call.readback(yes, text, typed)
+    if call.phase == "accept":
+        return call.decide(call.waiting[0]["id"], accept=yes, text=text, typed=typed)
+    call.go(yes, text, typed)
 
 
 def listen(s, text, typed, end=None):
@@ -143,21 +161,23 @@ def listen(s, text, typed, end=None):
     if call.phase == "done":
         raise NotNow("the call is over")
     said = None if call.phase == "lender" else yes_or_no(text)
-    if call.phase in ("start", "pause") and said is not None:
-        return call.go(said, text, typed)
-    if call.phase == "accept" and said is not None and (call.waiting[0]["amount"] is not None or not said):
-        return call.decide(call.waiting[0]["id"], accept=said, text=text, typed=typed)
-    if call.phase == "readback" and said is not None:
-        return call.readback(said, text, typed)
+    if said is not None and not (call.phase == "accept" and call.waiting[0]["amount"] is None and said):
+        return obey(call, said, text, typed)
     if call.phase in ("lender", "readback") and (plain := plain_fact(call.topic, text)):
         return call.lender_says(text, [plain], typed)
-    if call.phase in ("lender", "readback") and s.ai_turns < AI_TURNS:
+    if call.phase != "start" and not (call.phase == "accept" and call.waiting[0]["amount"] is None) and s.ai_turns < AI_TURNS:
         s.ai_turns += 1
         try:
-            facts, agreed = helpers.submit(read_reply, call.topic, text).result(end and max(0, end - time.monotonic()))
+            facts, agreed, kind = helpers.submit(read_reply, call.phase, call.topic, text).result(end and max(0, end - time.monotonic()))
         except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
             log.warning("reply not understood: %s", type(e).__name__)
-            agreed = False
+            agreed = kind = None
+        if kind in ("yes", "no") and call.phase != "lender":
+            return obey(call, kind == "yes", text, typed)
+        if kind == "dont_know" and call.topic in QUESTIONS:
+            return call.lender_says(text, [{"topic": call.topic, "answer": "needs_approval", "amount": None, "quote": text}], typed)
+        if kind:  # a lender's yes that only Prism heard is never used: Midas asks for a plain one
+            return call.aside(("sure" if call.topic in QUESTIONS else "number") if kind in ("yes", "no") else kind, text, typed)
         if agreed:
             return call.lender_says(text, facts, typed)
     call.stuck(text, typed)

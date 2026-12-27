@@ -10,12 +10,26 @@ from pathlib import Path
 
 from engine.planner import QUESTIONS, band, demo, simple_topup
 from engine.session import NUMBERS, OPEN, Rescue, family_cover, lowest_value
-from sarvam.wording import ASK, ASK_ENGLISH, ENGLISH, JEWELS, TAMIL, amount_words, jewel, plain, read_back, rupees
+from sarvam.wording import (
+    ASIDE,
+    ASIDE_ENGLISH,
+    ASK,
+    ASK_ENGLISH,
+    ENGLISH,
+    JEWELS,
+    TAMIL,
+    amount_words,
+    jewel,
+    plain,
+    read_back,
+    rupees,
+)
 
 LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
 RUPEES = {"payoff", "release_fee", "join_fee"}  # read back digit by digit; days go straight to Meena
 MOST = 10_000_000  # ₹1 crore. Anything larger was misheard, and the planner counts on sums below 10**9
 TRIES = 2
+ASIDES = 2  # the same kind of reply to one question. After that the buttons open too
 
 
 class NotNow(ValueError):
@@ -76,6 +90,7 @@ class Call:
         self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
+        self.asides, self.told = {}, None       # (phase, loan, topic, kind) -> how many so far; what Meena was last told and asked
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
         self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
@@ -128,6 +143,26 @@ class Call:
         """The words arrived but could not be understood: a person presses the answer instead."""
         self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
         self.fallback = "type" if self.phase == "accept" and self.waiting[0]["amount"] is None else "buttons"
+
+    @change("lender", "readback", "accept", "pause")
+    def aside(self, kind, text, typed):
+        """A reply that is not an answer. Midas answers it in one fixed line and asks the same thing again. No answer is written down."""
+        key = self.phase, self.loan, self.topic, kind
+        self.asides[key] = self.asides.get(key, 0) + 1
+        asked = next(line for line in reversed(self.log) if line["who"] == "midas")
+        self._note(self.loan if self.phase in ("lender", "readback") else "meena", text, typed)
+        if self.phase in ("pause", "accept"):
+            self._reassure(kind)
+        elif kind == "dont_know":
+            return self._failed(self.topic, "number")
+        else:
+            self.say = []
+            self._lead(kind)
+            self._speak(self.loan, asked["text"], asked["meaning"])
+            if kind == "wait":
+                self.say.pop()  # it stays on the page, but nobody who said "one minute" wants to hear it again at once
+        if self.asides[key] > ASIDES:
+            self.fallback = "buttons"
 
     @change("start", "lender", "readback", "accept", "pause")
     def silent(self):
@@ -214,15 +249,18 @@ class Call:
         if action in ("ask", "get_detail", "follow_up"):
             self.phase = "pause"
             self._explain(loan)
+            self.told = self.say[-1]["text"], self.say[-1]["meaning"]
             self.open = self.refused = None
             return None
         self._finish()
 
-    def _ask(self, loan, topic, again=False):
+    def _ask(self, loan, topic, again=False, lead=None):
         self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
         if loan not in self.greeted:
             self.greeted.add(loan)
             self._speak(loan, ASK["hello"], ASK_ENGLISH["hello"])
+        if lead:
+            self._lead(lead)
         name = self._jewel(loan, topic)
         l = self.rescue.loans[loan]
         line, three, worth = "again" if again and topic == "frees" else topic, len(self.rescue.loans) == 3, l["items"].get(name)
@@ -230,13 +268,45 @@ class Call:
                             for lines, every, money in ((ASK, "teeno" if three else "saare", amount_words),
                                                         (ASK_ENGLISH, "all three" if three else "all", rupees))))
 
-    def _failed(self, topic):
+    def _lead(self, kind):
+        """One line to a lender before the question comes again."""
+        loans, topic, values = self.rescue.loans, self.topic, {}
+        if kind == "who":
+            line, lines = "hello", (ASK, ASK_ENGLISH)
+        else:
+            line, lines = kind, (ASIDE, ASIDE_ENGLISH)
+        if kind == "why" and topic in ("frees", "release_fee"):
+            line = "why_frees"
+        if kind == "details":
+            name = self._jewel(self.loan, topic) if topic in ("takes", "frees", "release_fee") else None
+            worth = next((l["items"][name][0] for l in loans.values() if name in l["items"]), None)
+            line = "details_joins" if topic in ("joins", "join_fee") else "details_jewel" if worth else "details"
+            owed = [l["owed"] for l in loans.values()] if line == "details_joins" else [loans[self.loan]["owed"]]
+            values = {"jewel": jewel(name) if worth else "", "value": worth or 0, "owed": owed}
+        said = [text[line].format(jewel=values.get("jewel", ""), value=money(values.get("value", 0)), owed=_list(map(money, values.get("owed", [])), word))
+                for text, money, word in zip(lines, (amount_words, rupees), ("aur", "and"), strict=True)]
+        self._speak(self.loan, said[0][0].upper() + said[0][1:], said[1])
+        self.log[-1]["aside"] = True
+
+    def _reassure(self, kind):
+        """The same to Meena: one line, then what she was asked. In the accept phase that is the number on the page."""
+        self.say = []
+        if kind == "money" and self.phase == "pause":
+            self._tell("so_far", cash=rupees(self.rescue.best_plan()["cash"]), lender=self.now[1])
+        elif kind in ("explain", "wait", "worry", "other") and (kind, self.phase) != ("explain", "accept"):
+            self._tell(kind)
+        if self.phase == "pause":
+            self._add(*self.told)
+        else:
+            self._tell("right_number", lender=self.waiting[0]["loan"])
+
+    def _failed(self, topic, lead="sorry"):
         """A number was wrong or missing. Ask once more, then let someone type it."""
         key = self.loan, topic
         self.waiting = [w for w in self.waiting if (w["loan"], w["topic"]) != key]
         self.tries[key] = self.tries.get(key, 0) + 1
         if self.tries[key] < TRIES:
-            return self._ask(self.loan, topic)
+            return self._ask(self.loan, topic, lead=lead)
         self.rescue.cannot_price(self.loan, topic)
         self._hold(topic, None, "", "")
         self._onward()
@@ -309,7 +379,9 @@ class Call:
 
     def _tell(self, template, **values):
         text = TAMIL[template].format(**values, jewel_obj=JEWELS[values.get("jewel", "jewel")])
-        meaning = ENGLISH[template].format(**values)
+        self._add(text, ENGLISH[template].format(**values))
+
+    def _add(self, text, meaning):
         if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
             self.log.pop()
             before = self.say.pop()
@@ -395,6 +467,11 @@ class Call:
 IN_WRITING = {"payoff quote": "the amount to close the loan", "exact amount due": "the exact amount due",
               "written refinance offer": "the offer to combine the loans", "release date": "the date it returns the jewel",
               "part-release terms": "the terms for freeing one jewel"}
+
+
+def _list(parts, word):
+    *most, last = [*parts] or [""]
+    return f"{', '.join(most)} {word} {last}" if most else last
 
 
 def _loans(ids):

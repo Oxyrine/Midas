@@ -92,6 +92,33 @@ DAYS = {w: n for n, row in enumerate((  # heard_numbers() knows digits and Engli
     "paanch panch पाँच पांच அஞ்சு ஐந்து", "chhe che छह छः ஆறு", "saat सात ஏழு", "aath आठ எட்டு", "nau नौ ஒன்பது", "das दस பத்து"), 1)
     for w in unicodedata.normalize("NFC", row).split()}
 
+# What someone is doing when the reply is not an answer. Prism picks one of these; Midas's reply to it is a fixed line in wording.py
+_ASIDES = {
+    "who": "asks who is calling, whether this is a robot or an AI, how they got the number, or wants to speak to the customer",
+    "repeat": "did not hear or understand the question, or wants it said again",
+    "details": "asks about the gold or the loans: which one, how much, what weight, what value",
+    "why": "asks why this is being asked, or what a word in the question means",
+    "wait": "asks the caller to hold on, wait a moment or call later",
+    "pay": "tells the customer to pay or transfer money first, or asks for an OTP, PIN or card",
+    "other": "talks about something else, jokes, complains or insults"}
+_MEENA = {
+    "explain": "asks what was said or what it means, or does not understand",
+    "money": "asks how much must be paid, or whether there is enough money",
+    "wait": "is not sure, or wants time to think, to check or to ask someone",
+    "worry": "is afraid for the gold or about the money, or says it is too much",
+    "other": "talks about something else"}
+DOING = {  # the call's phase -> (who is replying, to what, what the reply may be)
+    "lender": ("the lender", None, {
+        "yes": "agrees, or says it can be done", "no": "refuses, or says it cannot be done",
+        "dont_know": "does not know, cannot say, or sends the caller to a manager, a boss or the branch"} | _ASIDES),
+    "readback": ("the lender", "Is that amount right?", {
+        "yes": "confirms that the amount is right", "no": "says the amount is wrong or was misheard"} | _ASIDES),
+    "pause": ("the customer", "Shall I ask the lender?", {
+        "yes": "agrees, tells Midas to go ahead or to ask", "no": "refuses, or tells Midas to stop or not to ask"} | _MEENA),
+    "accept": ("the customer", "The lender said this number. May I use it?", {
+        "yes": "accepts the number, or says to use it", "no": "says the number is wrong or is not what the lender said"} | _MEENA)}
+CLEAR = 0.8  # lowest probability at which a yes or no from Prism moves the call. On 27 Dec every clear one scored 0.94 or more
+
 
 class Fact(BaseModel):
     topic: Literal["joins", "takes", "frees", "payoff", "release_fee", "release_days", "intake_days", "join_fee",
@@ -158,6 +185,20 @@ def understand(client, question, transcript):
             log.warning("%d words not double-checked: %s", len(rest.split()), type(e).__name__)
     agreed = _second_look(client, question, transcript, best, late & set(QUESTIONS))
     return sorted(best.values(), key=lambda f: f["topic"] not in QUESTIONS), agreed
+
+
+def doing(client, phase, topic, text):
+    """What the reply is, if it is not an answer: one of the kinds in DOING, or None when a person had better press a button."""
+    who, asked, kinds = DOING[phase]
+    said = client.decide({"question": asked or ASKED[topic], "reply": text}, {"kind": {
+        "type": "choice", "instructions": f"Midas asked {who} the question. What is {who} doing in the reply?", "criteria": kinds}})["kind"]
+    unsure = said["choice"] in ("yes", "no") and said["probabilities"][said["choice"]] < CLEAR
+    return None if unsure else said["choice"]
+
+
+def answers(facts):
+    """Whether the facts settle anything: an answer to the question, or anything else worth keeping."""
+    return any(f["amount"] is not None if f["topic"] not in QUESTIONS else f["answer"] != "unclear" for f in facts)
 
 
 def _uncovered(best, transcript):
