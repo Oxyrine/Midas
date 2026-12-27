@@ -6,13 +6,31 @@ import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import { Rupees } from "./Midas";
 import { amountText, ANSWER, isRupees, langOf, NUMBER, QUESTION } from "../words";
-import { VolumeIcon } from "./Icons";
+import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; usual: Way; setUsual: (way: Way) => void };
+
+export type Way = "pick" | "speak" | "type";
+type Ways = { way: Way; choose: (way: Way) => void; canSpeak: boolean };
 
 /** Everything a person can do right now, in the colour of the call pane around it. */
-export default function Dock({ view, judge, busy, send, mic, play, playLender }: Props) {
+export default function Dock({ view, judge, busy, send, mic, play, playLender, usual, setUsual }: Props) {
+  // One way to answer shows at a time, and it stays from turn to turn. When Midas missed the words, the way out shows
+  // until the visitor picks another.
+  const turn = `${view.step}-${view.fallback}`;
+  const [picked, setPicked] = useState<{ turn: string; way: Way } | null>(null);
+  const canSpeak = view.voice !== "off";
+  const wanted = picked?.turn === turn ? picked.way : view.fallback === "buttons" ? "pick" : view.fallback === "type" ? "type" : usual;
+  const ways: Ways = {
+    way: wanted === "speak" && !canSpeak ? "pick" : wanted,
+    canSpeak,
+    choose: (way) => {
+      if (way !== "speak") mic.cancel(); // its button is going
+      setPicked({ turn, way });
+      setUsual(way);
+    },
+  };
   const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
   const dock = useRef<HTMLDivElement>(null);
@@ -22,14 +40,14 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender }:
   }, []);
   // What went wrong is said at the top. When typing is the way out, the text box has already taken the focus.
   useEffect(() => {
-    if (view.fallback !== "type") dock.current?.scrollTo(0, 0);
+    if (view.fallback !== "type") dock.current?.closest(".call")?.scrollTo(0, 0);
   }, [view.step, view.fallback]);
   const inner = {
     start: null,
-    lender: <LenderTurn {...{ view, judge, busy, send, say, play }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
-    readback: <ReadBack {...{ view, busy, say }} talk={talk("say yes or no")} />,
-    accept: <AmountCards {...{ view, busy, send }} talk={talk("say yes for Meena")} />,
-    pause: <MeenaPause {...{ view, busy, send, say }} talk={talk("answer for Meena")} />,
+    lender: <LenderTurn {...{ view, busy, send, say, play, ways }} talk={talk(`answer as lender ${view.speaking_to}`)} />,
+    readback: <ReadBack {...{ view, busy, say, ways }} talk={talk("say yes or no")} />,
+    accept: <AmountCards {...{ view, busy, send }} talk={ways.way === "speak" && talk("say yes for Meena")} />,
+    pause: <MeenaPause {...{ view, busy, send, say, ways }} talk={talk("answer for Meena")} />,
     done: <Finished {...{ view, judge, busy, send, playLender }} />,
   }[view.phase];
   return (
@@ -40,6 +58,24 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender }:
         {busy ? "Midas is working on it" : ""}
       </p>
     </div>
+  );
+}
+
+/** Pick, speak or type: the same three places to look on every turn. */
+function Answer({ ways: { way, choose, canSpeak }, pick, speak, type }: { ways: Ways; pick: ReactNode; speak: ReactNode; type: ReactNode }) {
+  const all: [Way, string][] = [["pick", "Pick"], ...(canSpeak ? [["speak", "Speak"] as [Way, string]] : []), ["type", "Type"]];
+  return (
+    <>
+      <div className="ways" role="group" aria-label="How to answer">
+        {all.map(([id, name]) => (
+          <button key={id} type="button" className="icon-btn" aria-pressed={way === id} onClick={() => choose(id)}>
+            {id === "speak" && <MicIcon />}
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+      {{ pick, speak, type }[way]}
+    </>
   );
 }
 
@@ -108,9 +144,9 @@ function examples(view: View) {
   return [];
 }
 
-type Turn = { view: View; judge: boolean; busy: boolean; send: Send; say: Say; play: Speaker["play"]; talk: ReactNode };
+type Turn = { view: View; busy: boolean; send: Send; say: Say; play: Speaker["play"]; talk: ReactNode; ways: Ways };
 
-function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
+function LenderTurn({ view, busy, send, say, play, talk, ways }: Turn) {
   const id = view.speaking_to;
   const lost = view.fallback === "buttons";
   const end = view.log.at(-1);
@@ -119,53 +155,63 @@ function LenderTurn({ view, judge, busy, send, say, play, talk }: Turn) {
   const plain = lost || ready.length === 0; // nothing else to press, so the buttons are not folded away
   return (
     <>
-      <h3>{judge ? `You are lender ${id}. Try to break the plan.` : `Answer as lender ${id}`}</h3>
+      <h3 className="hidden">Answer as lender {id}</h3>
       {lost && (
         <p className="alert" role="alert">
           Press what the lender meant, or say it {last ? "another way" : "again"}.
         </p>
       )}
-      {plain && <AnswerButtons {...{ view, busy, send }} />}
       <Silence view={view} />
-      {talk}
-      {ready.length > 0 && !lost && (
-        <ul className="examples" aria-label="Example answers">
-          {ready.map((x) => (
-            <li key={x.say}>
-              <button
-                type="button"
-                className="example-btn"
-                disabled={busy}
-                onClick={() => {
-                  void say(x.say); // this silences Midas first
-                  play([x.sound]);
-                }}
-              >
-                <span className="example-icon">
-                  <VolumeIcon />
-                </span>
-                <span className="example-copy">
-                  <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
-                  {x.meaning && <span className="meaning">{x.meaning}</span>}
-                </span>
+      <Answer
+        ways={ways}
+        speak={talk}
+        pick={
+          <>
+            {ready.length > 0 && !lost && (
+              <ul className="examples" aria-label="Example answers">
+                {ready.map((x) => (
+                  <li key={x.say}>
+                    <button
+                      type="button"
+                      className="example-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        void say(x.say); // this silences Midas first
+                        play([x.sound]);
+                      }}
+                    >
+                      <span className="example-icon">
+                        <VolumeIcon />
+                      </span>
+                      <span className="example-copy">
+                        <span lang={langOf({ text: x.say, language: x.language })}>{x.say}</span>
+                        {x.meaning && <span className="meaning">{x.meaning}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {plain ? (
+              <AnswerButtons {...{ view, busy, send }} />
+            ) : (
+              <details>
+                <summary>Give a different answer</summary>
+                <AnswerButtons {...{ view, busy, send }} />
+              </details>
+            )}
+          </>
+        }
+        type={
+          <Typed label="Your answer, in Hindi, Tamil or English" view={view} busy={busy} say={say}>
+            {lost && last && (
+              <button type="button" disabled={busy} onClick={() => say(last)}>
+                Try the same words again
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Typed label="Type an answer in Hindi, Tamil or English" view={view} busy={busy} say={say}>
-        {lost && last && (
-          <button type="button" disabled={busy} onClick={() => say(last)}>
-            Try the same words again
-          </button>
-        )}
-      </Typed>
-      {!plain && (
-        <details>
-          <summary>Answer with buttons</summary>
-          <AnswerButtons {...{ view, busy, send }} />
-        </details>
-      )}
+            )}
+          </Typed>
+        }
+      />
     </>
   );
 }
@@ -212,22 +258,27 @@ function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: 
   );
 }
 
-function ReadBack({ view, busy, say, talk }: { view: View; busy: boolean; say: Say; talk: ReactNode }) {
+function ReadBack({ view, busy, say, talk, ways }: { view: View; busy: boolean; say: Say; talk: ReactNode; ways: Ways }) {
   return (
     <>
-      <h3>Midas repeats the amount. Did it hear lender {view.speaking_to} correctly?</h3>
+      <h3 className="hidden">Answer as lender {view.speaking_to}</h3>
       <Silence view={view} />
       {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes, a no, or the right amount.</p>}
-      <div className="row">
-        <button className="main" disabled={busy} onClick={() => say("Haan")}>
-          Yes, that is right
-        </button>
-        <button disabled={busy} onClick={() => say("Nahi")}>
-          No, that is wrong
-        </button>
-      </div>
-      {talk}
-      <Typed label="Or type a reply" view={view} busy={busy} say={say} />
+      <Answer
+        ways={ways}
+        pick={
+          <div className="row">
+            <button className="main" disabled={busy} onClick={() => say("Haan")}>
+              Yes, that is right
+            </button>
+            <button disabled={busy} onClick={() => say("Nahi")}>
+              No, that is wrong
+            </button>
+          </div>
+        }
+        speak={talk}
+        type={<Typed label="Yes, no, or the right amount" view={view} busy={busy} say={say} />}
+      />
     </>
   );
 }
@@ -235,7 +286,6 @@ function ReadBack({ view, busy, say, talk }: { view: View; busy: boolean; say: S
 function AmountCards({ view, busy, send, talk }: { view: View; busy: boolean; send: Send; talk: ReactNode }) {
   return (
     <>
-      <h3>Meena checks each number before it is used</h3>
       <ul className="amounts">
         {view.waiting.map((w) => (
           <AmountCard key={w.id} item={w} busy={busy} send={send} />
@@ -320,23 +370,28 @@ function ToMeena({ say }: { say: View["say"] }) {
   ));
 }
 
-function MeenaPause({ view, busy, send, say, talk }: { view: View; busy: boolean; send: Send; say: Say; talk: ReactNode }) {
+function MeenaPause({ view, busy, send, say, talk, ways }: { view: View; busy: boolean; send: Send; say: Say; talk: ReactNode; ways: Ways }) {
   return (
     <>
-      <h3>Explaining to Meena</h3>
+      <h3>What Meena hears</h3>
       <ToMeena say={view.say} />
       <Silence view={view} />
       {view.fallback === "buttons" && <p className="alert" role="alert">Midas needs a yes or a no from Meena.</p>}
-      <div className="row">
-        <button className="main" disabled={busy} onClick={() => send("/go")}>
-          Yes, carry on
-        </button>
-        <button disabled={busy} onClick={() => send("/go", { yes: false })}>
-          Not now
-        </button>
-      </div>
-      {talk}
-      <Typed label="Or type Meena's reply in Tamil, Hindi or English" view={view} busy={busy} say={say} />
+      <Answer
+        ways={ways}
+        pick={
+          <div className="row">
+            <button className="main" disabled={busy} onClick={() => send("/go")}>
+              Yes, carry on
+            </button>
+            <button disabled={busy} onClick={() => send("/go", { yes: false })}>
+              Not now
+            </button>
+          </div>
+        }
+        speak={talk}
+        type={<Typed label="Meena's reply, in Tamil, Hindi or English" view={view} busy={busy} say={say} />}
+      />
     </>
   );
 }

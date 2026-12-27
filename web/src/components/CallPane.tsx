@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Send } from "../App";
 import type { Line, View } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import { langOf } from "../words";
-import Dock from "./Dock";
+import Dock, { type Way } from "./Dock";
 import { Guide } from "./Midas";
 
 type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
@@ -14,6 +14,8 @@ const speaker = (line: Line) => (line.who === "midas" ? `Midas to ${line.to === 
 
 export default function CallPane({ view, judge, busy, send, mic, play, playLender }: Props) {
   const list = useRef<HTMLOListElement>(null);
+  const [whole, setWhole] = useState(false); // the whole conversation, or only the question to answer now
+  const [way, setWay] = useState<Way>("pick");
   const forMeena = view.speaking_to === "meena";
 
   useEffect(() => {
@@ -25,11 +27,14 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
     const sizes = new ResizeObserver(show);
     [log, ...lines].forEach((el) => sizes.observe(el));
     return () => sizes.disconnect();
-  }, [view.log.length, view.phase]);
+  }, [view.log.length, view.phase, whole]);
 
   // The dock shows these words large, so here they are only for screen readers, which this list tells about new lines.
   const below = view.phase === "pause" || view.phase === "done" ? view.say.map((s) => s.text) : [];
   const newest = view.log.length - 1;
+  const asking = view.phase === "lender" || view.phase === "readback";
+  const question = asking ? view.log.map((line) => line.who).lastIndexOf("midas") : newest; // still the question after a reply Midas missed
+  const folded = (i: number) => !whole && !(asking && i >= question);
   const heading = view.phase === "done" ? "The calls are finished" : forMeena ? "Lender on hold while Meena decides" : `On the line: lender ${view.speaking_to}`;
   return (
     <section className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
@@ -37,9 +42,12 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         <h2 id="call-title">{heading}</h2>
         <Guide view={view} judge={judge} />
       </header>
-      <ol className="log" ref={list} role="log" aria-label="What was said" tabIndex={0}>
+      <button type="button" className="plain earlier" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+        {whole ? "Hide conversation" : "Show conversation"}
+      </button>
+      <ol className={whole ? "log whole" : "log"} ref={list} role="log" aria-label="What was said" tabIndex={whole ? 0 : undefined}>
         {view.log.map((line, i) => (
-          <li key={i} className={i > newest - below.length && below.includes(line.text) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === newest ? " newest" : ""}`}>
+          <li key={i} className={folded(i) || (i > newest - below.length && below.includes(line.text)) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === question ? " newest" : ""}`}>
             <span className="who">{speaker(line)}</span>
             <p lang={langOf(line)}>{line.text}</p>
             {line.meaning && <p className="meaning">{line.meaning}</p>}
@@ -55,7 +63,10 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         mic={mic}
         play={play}
         playLender={playLender}
+        usual={way}
+        setUsual={setWay}
       />
+      {view.phase === "lender" && view.why && <p className="why">{view.why}</p>}
     </section>
   );
 }

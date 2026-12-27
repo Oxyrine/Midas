@@ -9,6 +9,11 @@ export default function PlanPane({ view }: { view: View }) {
   const fees = plus.filter((p) => p.topic.endsWith("_fee"));
   const closing = plus.filter((p) => p.topic === "payoff").map((p) => p.loan);
   const days = plus.filter((p) => !isRupees(p.topic));
+  const toCheck = [
+    ...(closing.length > 0 ? [`${loansText(closing, "Lender")} must close for what is owed`] : []),
+    ...(view.watch ? [view.watch] : []),
+    ...days.map((p) => `Lender ${p.loan}'s ${NUMBER[p.topic]}`),
+  ];
   return (
     <section className="plan" aria-labelledby="plan-title">
       <div className="cash-now">
@@ -26,11 +31,6 @@ export default function PlanPane({ view }: { view: View }) {
               plus lender {p.loan}'s {NUMBER[p.topic]}
             </p>
           ))}
-          {closing.length > 0 && (
-            <p>
-              if {loansText(closing, "lender")} {closing.length === 1 ? "closes" : "close"} for what is owed
-            </p>
-          )}
           <p>The family has {rupees(view.cash)}.</p>
           {plan.unfixed.length > 0 && (
             <p className="bad-text">
@@ -73,14 +73,18 @@ export default function PlanPane({ view }: { view: View }) {
           ))}
           {!plan.join && !plan.close.length && !plan.moves.length && !Object.keys(plan.pay).length && <li>Nothing to pay or move</li>}
         </ul>
-        {view.watch && <p>{view.watch}.</p>}
       </div>
 
-      <div className="reason">
-        <h3>Why this step</h3>
-        <p>{view.why}</p>
-        {days.length > 0 && <p className="soft">Still unknown: {days.map((p) => `lender ${p.loan}'s ${NUMBER[p.topic]}`).join(", ")}.</p>}
-      </div>
+      {toCheck.length > 0 && (
+        <div className="checks">
+          <h3>Still to check</h3>
+          <ul>
+            {toCheck.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

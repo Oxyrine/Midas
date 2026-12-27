@@ -157,6 +157,8 @@ input[type="file"]::file-selector-button {
 .links a:hover { text-decoration: underline; }
 .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
 .top:not(.wide) .tools { margin-left: auto; }
+.tools .sound { color: var(--soft); }
+.tools .sound:hover { color: var(--fg); }
 .tools button { min-height: 2.75rem; padding: 0.25rem 0.75rem; border-color: transparent; background: transparent; font-size: 1.0625rem; }
 .note { position: sticky; top: 0; z-index: 2; padding: 0.75rem clamp(1rem, 3vw, 2.5rem); background: #0b241c; color: #fff; font-weight: 600; }
 .foot { display: flex; flex-wrap: wrap; gap: 0.125rem 1.5rem; padding: 0.375rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--soft); }
@@ -335,24 +337,39 @@ button.bubble:hover:not(:disabled) { background: var(--gold); }
 
 .household header .says { --king: 5rem; }
 .letters .says { max-width: 34rem; }
-.call-head { display: grid; gap: 0.5rem; padding: 0.75rem 1.5rem 0.625rem; border-bottom: 1px solid var(--line); }
+.call-head { position: relative; padding: 0.875rem 1.5rem; border-bottom: 1px solid var(--line); }
+.call-head h2 { padding-left: 5rem; } /* beside Midas, who stands as tall as both lines */
+.call-head .says { align-items: end; margin-top: -1.75rem; gap: 1rem; }
+.call-head .says svg { width: 4rem; }
+.call-head .says > div { align-self: start; padding-top: 2rem; }
 
 /* ---- the rescue: the call beside the work ---- */
 .desk { display: grid; grid-template-columns: clamp(22rem, 31vw, 30rem) minmax(0, 1fr); min-height: 0; }
 
-.call { display: grid; grid-template-rows: auto minmax(11rem, 1fr) auto; min-width: 0; min-height: 0; transition: background-color 250ms var(--ease); }
-.log { position: relative; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.5rem 1.25rem; }
+.call { display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: background-color 250ms var(--ease); }
+.call > * { flex: none; }
+.earlier { position: relative; z-index: 1; align-self: end; margin: 0.4375rem 1rem -2.8125rem; font-size: 0.9375rem; font-weight: 500; color: var(--soft); }
+.log:is(.whole, :not(:has(> :not(.hidden)))) { margin-top: 2.5rem; }
+.why { padding: 0.25rem 1.5rem 1.25rem; color: var(--soft); }
+.log { position: relative; display: flex; flex-direction: column; gap: 1rem; padding: 0.75rem 1.5rem 0.75rem; }
+.log.whole { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+.log:not(.whole) .midas { padding: 0; background: none; }
+.log:not(:has(> :not(.hidden))) { padding: 0; }
 .log li { max-width: 34rem; }
 .log .who { font-size: 0.9375rem; font-weight: 600; color: var(--soft); }
 .log .midas, .log .person { padding: 0.5rem 0.875rem 0.625rem; background: var(--fill); }
 .log .midas { align-self: flex-start; border-radius: 3px; }
 .log .person { align-self: flex-end; border-radius: 3px; }
 .green .log .person { --soft: #45594f; background: #fff; color: #0b241c; }
-.log .newest > p:not(.meaning) { font-size: 1.25rem; line-height: 1.4; font-weight: 550; }
+.log .newest > p:not(.meaning) { font-size: 1.375rem; line-height: 1.35; font-weight: 600; }
 
 .dock { display: grid; align-content: start; gap: 0.875rem; padding: 1rem 1.5rem 0.5rem; border-top: 1px solid var(--line); }
-.log, .dock, .work { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
-.dock .thinking { min-height: 1.5rem; color: var(--soft); }
+.ways { display: flex; border: 1.5px solid var(--edge); border-radius: var(--round); }
+.ways button { flex: 1; border: 0; border-radius: 0; background: transparent; }
+.ways button + button { border-left: 1px solid var(--line); }
+.ways button[aria-pressed="true"] { background: var(--fg); }
+.log, .call, .work { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.dock .thinking { color: var(--soft); }
 .mic { display: grid; gap: 0.375rem; }
 .mic .main { min-height: 3.5rem; font-size: 1.1875rem; }
 .talk { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -382,7 +399,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .quote q { color: var(--fg); }
 
 /* ---- the plan ---- */
-.work { min-width: 0; display: grid; align-content: start; }
+.work { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .work > section { padding: 0.875rem clamp(1.25rem, 2.5vw, 2.5rem); }
 .plan { display: grid; grid-template-columns: minmax(16rem, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 1.75rem; border-bottom: 1px solid var(--line); }
 .cash-now { display: grid; align-content: start; gap: 0.375rem; }
@@ -392,35 +409,31 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 @keyframes settle { from { transform: translateY(0.2em); opacity: 0.4; } }
 .terms { color: var(--soft); }
 .cash-now .button { margin-top: 0.375rem; }
-.route, .reason { display: grid; align-content: start; gap: 0.375rem; }
-.route li { padding: 0.25rem 0; font-weight: 600; }
-.route li + li { border-top: 1px solid var(--line); }
-.route p, .soft { color: var(--soft); }
+.route, .checks { display: grid; align-content: start; gap: 0.375rem; }
+.route li, .checks li { padding: 0.25rem 0; text-wrap: pretty; }
+.route li { font-weight: 600; }
+.checks li { color: var(--soft); }
+:is(.route, .checks) li + li { border-top: 1px solid var(--line); }
 
 /* ---- the gold, every loan on one rupee scale ---- */
 .board > h2 { padding-bottom: 0.625rem; }
-.loan { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.625rem 0; border-top: 1px solid var(--line); }
-.loan header { grid-row: 1 / span 2; font-size: 0.9375rem; line-height: 1.35; color: var(--soft); }
-.loan h3 { font-size: 1.375rem; color: var(--fg); }
-.loan .tag { width: fit-content; margin: 0.125rem 0 0.25rem; color: var(--fg); }
-.loan .tag.bad { color: #fff; }
-.loan > * { grid-column: 2; min-width: 0; }
-.loan > header { grid-column: 1; }
-.tray { display: flex; gap: 4px; align-items: stretch; min-height: 5rem; padding: 4px; border-radius: var(--round); background: var(--tray); transition: background-color 250ms var(--ease); }
+.loan { display: grid; gap: 0.375rem; padding: 0.625rem 0; border-top: 1px solid var(--line); }
+.loan header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; }
+.loan h3 { font-size: 1.375rem; }
+.loan .owes { margin-left: auto; color: var(--soft); }
+.tray { display: flex; gap: 4px; align-items: stretch; min-height: 4.25rem; padding: 4px; border-radius: var(--round); background: var(--tray); transition: background-color 250ms var(--ease); }
 .covered .tray { background: var(--tray-covered); }
-.tray:has(> :nth-child(6)) { flex-wrap: wrap; }
 .tray > div { flex: 0 1 var(--wide); min-width: 0; border-radius: 3px; }
-.tray > .jewel, .tray > .hole { min-width: 7.5rem; display: grid; align-content: center; padding: 0.375rem 0.625rem; line-height: 1.25; overflow-wrap: anywhere; }
+.tray > .jewel, .tray > .hole { min-width: 7.75rem; display: grid; align-content: center; padding: 0.375rem 0.625rem; line-height: 1.25; overflow-wrap: anywhere; }
 .jewel { position: relative; }
 .jewel b { display: flex; align-items: center; gap: 0.375rem; font-size: 1.125rem; white-space: nowrap; }
 .jewel b svg { width: 1.5rem; height: 1.5rem; }
 .jewel > span { font-size: 0.9375rem; }
-.jewel .keep { display: inline-flex; align-items: center; gap: 0.25rem; }
 .hole { border: 1.5px dashed var(--edge); font-size: 0.9375rem; color: var(--soft); }
 .cash { background: repeating-linear-gradient(to top, #0b241c 0 8px, transparent 8px 10px); } /* drawn as a stack of notes */
 .lacks { background: var(--red); color: #fff; }
 .tray > .cash, .tray > .lacks { min-width: 6px; }
-.tray > p { align-self: center; padding: 0 0.5rem; line-height: 1.2; }
+.tray > p { align-self: center; padding: 0 0.5rem; line-height: 1.2; white-space: nowrap; }
 .tray > p b { display: block; font-size: 1.125rem; white-space: nowrap; }
 .said { display: flex; flex-wrap: wrap; gap: 0.125rem 1.5rem; }
 .said .no { color: var(--red); }
@@ -445,11 +458,16 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .dock .tamil { font-size: clamp(1.1875rem, 2.9dvh, 1.5rem); line-height: 1.4; }
   .bright .dock, .bright .dock > .row { background: inherit; } /* so both follow the pane while it changes colour */
   .bright .dock > .row { position: sticky; bottom: 0; padding-block: 0.5rem; }
-  .dock { max-height: calc(100dvh - 24rem); overflow-y: auto; }
+  .call { overflow-y: auto; }
+}
+@media (min-width: 64rem) and (max-height: 46rem) {
+  :root { font-size: 1rem; } /* everything a little smaller, so the answers stay in view on a short laptop screen */
 }
 @media (min-width: 64rem) and (max-width: 80rem) {
-  .plan { grid-template-columns: minmax(15rem, 1fr) minmax(0, 1fr); }
-  .reason { grid-column: 1 / -1; }
+  .plan { grid-template-columns: minmax(13rem, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+  .figure b { font-size: 3.5rem; }
+  .tray { flex-wrap: wrap; }
+  .tray > .jewel, .tray > .hole { flex-grow: 1; }
 }
 
 /* ---- tablet and phone: one column, with the cash figure always in view ---- */
@@ -483,17 +501,18 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .figure b { font-size: 2.25rem; }
   .terms { grid-column: 1 / -1; font-size: 0.9375rem; line-height: 1.3; }
   .cash-now .button { grid-column: 1 / -1; min-height: 2.5rem; }
-  .call { display: block; }
   .call-head { padding-inline: 1rem; }
-  .log { max-height: 42dvh; padding-inline: 1rem; }
+  .log, .why { padding-inline: 1rem; }
+  .earlier { margin-inline: 0.5rem; }
+  .tray { flex-wrap: wrap; }
   .dock { padding-inline: 1rem; }
-  .route, .reason { padding: 1rem 1rem 0; }
+  .route, .checks { padding: 1rem 1rem 0; }
   .desk .board, .desk .letters { padding: 1.25rem 1rem; }
   .letters h2 { scroll-margin-top: 9rem; }
 }
 @media (max-width: 40rem) {
   .wide .links { display: none; }
-  .wide .tools span, .top:not(.wide) :is(.brand span, .tools button:first-child span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .top:not(.wide) .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .top { --bar: 3.5rem; column-gap: 0.5rem; }
   .brand { gap: 0.5rem; font-size: 1.625rem; }
   .brand img { width: 2.25rem; height: 2.25rem; }
@@ -509,9 +528,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .pledges header button { margin-left: 0; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .household fieldset { padding: 1rem; }
-  .loan { grid-template-columns: minmax(0, 1fr); }
-  .loan > *, .loan > header { grid-column: 1; grid-row: auto; }
-  .loan header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+  .loan .owes { flex: 1 0 100%; margin: 0; }
   .tray { flex-wrap: wrap; }
 }
 

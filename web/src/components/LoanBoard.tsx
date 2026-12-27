@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { View } from "../api";
 import { ANSWER, jewelName, loansText, QUESTION, rupees } from "../words";
-import { JewelIcon, LockIcon } from "./Icons";
+import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
 function useSlide(key: string) {
@@ -34,7 +34,7 @@ export default function LoanBoard({ view }: { view: View }) {
   const everyJewel = Object.entries(loans).flatMap(([from, l]) => l.items.map((j) => ({ ...j, from, at: goesTo.get(j.name) ?? from })));
   const rows = Object.entries(loans).map(([id, loan]) => {
     const here = everyJewel.filter((j) => j.at === id);
-    const gone = loan.items.filter((j) => goesTo.has(j.name));
+    const gone = plan.join?.takes.includes(id) ? [] : loan.items.filter((j) => goesTo.has(j.name)); // a loan that joins another has no tray
     const cash = plan.pay[id] ?? 0;
     const lacks = !cash && plan.unfixed.includes(id) ? loan.short : 0;
     const length = [...here, ...gone].reduce((n, j) => n + j.value, cash + lacks); // for drawing only
@@ -65,26 +65,22 @@ export default function LoanBoard({ view }: { view: View }) {
             <header>
               <h3>Loan {id}</h3>
               <p className={stays ? "tag bad" : covered || joined ? "tag good" : "tag"}>{state}</p>
-              <p>owes {rupees(loan.owed)}</p>
-              <p>
-                {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
+              <p className="owes">
+                Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left
               </p>
             </header>
-            <div className="tray">
+            {!joined && <div className="tray">
               {here.map((j) => (
                 <div key={j.name} className="gold jewel" data-jewel={j.name} style={wide(j.value, longest)}>
                   <b>
                     <JewelIcon name={j.name} />
                     {jewelName(j.name)}
                   </b>
-                  <span>{rupees(j.value)}</span>
-                  {j.must_keep && (
-                    <span className="keep">
-                      <LockIcon width={13} height={13} />
-                      Must keep
-                    </span>
-                  )}
-                  {j.from !== id && <span>from loan {j.from}</span>}
+                  <span>
+                    {rupees(j.value)}
+                    {j.from !== id && ` from ${j.from}`}
+                    {j.must_keep && ", must keep"}
+                  </span>
                   {closed && <span>back to Meena</span>}
                 </div>
               ))}
@@ -109,7 +105,7 @@ export default function LoanBoard({ view }: { view: View }) {
                   </p>
                 </>
               )}
-            </div>
+            </div>}
             {said.length > 0 && (
               <ul className="said" aria-label={`What lender ${id} said`}>
                 {said.map((a) => (

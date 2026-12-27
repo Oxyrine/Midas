@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { Topic, View } from "../api";
+import type { View } from "../api";
 import type { Load } from "../scale";
 import { rupees } from "../words";
 
@@ -62,17 +62,6 @@ export default function Midas({ mood, needs, children }: { mood: Mood; needs?: n
   );
 }
 
-const ASKED: Record<Topic, string> = {
-  joins: "I asked for all the loans to be put into one.",
-  takes: "I asked if one more piece of gold can go into this loan.",
-  frees: "I asked for one piece of gold back.",
-  payoff: "I asked what it costs to close this loan.",
-  release_fee: "I asked what it costs to get one piece of gold back.",
-  join_fee: "I asked what it costs to put the loans into one.",
-  release_days: "I asked how many days the gold takes to come back.",
-  intake_days: "I asked how many days it takes to test the gold.",
-};
-
 /** What Midas has to say during the calls: who the visitor is now, and what to do next. He only repeats figures the server sent. */
 export function Guide({ view, judge }: { view: View; judge: boolean }) {
   if (view.fallback) return <Midas mood="worried">Sorry, I missed that.</Midas>;
@@ -80,7 +69,7 @@ export function Guide({ view, judge }: { view: View; judge: boolean }) {
     case "lender":
       return (
         <Midas mood="listen">
-          {judge ? "" : ASKED[view.asking!]} You are lender {view.speaking_to} now. Pick an answer below, then watch the cash needed.
+          You are lender {view.speaking_to} now. {judge ? "Try to break the plan." : "Give an answer and watch the cash needed change."}
         </Midas>
       );
     case "readback":

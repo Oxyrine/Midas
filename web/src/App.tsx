@@ -129,9 +129,9 @@ export default function App() {
         Skip to the main part
       </a>
       <Header wide={opening}>
-        <button type="button" className="icon-btn" onClick={speaker.toggle}>
-          {speaker.muted ? <VolumeOffIcon /> : <VolumeIcon />}
-          <span>{speaker.muted ? "Unmute" : "Mute"}</span>
+        <button type="button" className="icon-btn sound" title={speaker.muted ? "Unmute" : "Mute"} onClick={speaker.toggle}>
+          {speaker.muted ? <VolumeOffIcon width={20} height={20} /> : <VolumeIcon width={20} height={20} />}
+          <span className="hidden">{speaker.muted ? "Unmute" : "Mute"}</span>
         </button>
         {(mic.state === "on" || mic.state === "recording") && (
           <button type="button" onClick={mic.turnOff}>
