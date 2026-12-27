@@ -5,11 +5,13 @@ import { openingLoad } from "../scale";
 import { jewelName, rupees } from "../words";
 import HouseholdForm from "./HouseholdForm";
 import { Rupees, Scale } from "./Midas";
+import Story, { storyOf } from "./Story";
 
 type Props = { view: View; busy: boolean; send: Send; turnOffMic: () => void; playLender: () => void };
 
 export default function Opening({ view, busy, send, turnOffMic, playLender }: Props) {
   const [editing, setEditing] = useState(false);
+  const [story, setStory] = useState<"new" | "open" | "told">("new");
   const change = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   // The form takes the place of this screen, so leaving it puts the visitor back on the button they pressed,
@@ -24,13 +26,28 @@ export default function Opening({ view, busy, send, turnOffMic, playLender }: Pr
 
   if (editing) return <HouseholdForm view={view} busy={busy} send={send} done={() => setEditing(false)} />;
 
+  const steps = storyOf(view);
+  if (story === "open" && steps.length)
+    return (
+      <main id="main" className="opening">
+        <Story view={view} steps={steps} busy={busy} start={() => send("/go")} close={() => setStory("told")} />
+      </main>
+    );
+
   const several = Object.keys(view.loans).length > 1;
   const { one_by_one, together } = view.opening;
   return (
     <main id="main" className="opening">
       <section className="stage">
         <Headline {...{ one_by_one, together, several }} />
-        <Scale load={openingLoad(view)} />
+        <div className="weighing">
+          {steps.length > 0 && (
+            <button type="button" className="bubble" autoFocus={story === "told"} onClick={() => setStory("open")}>
+              New here? Tap me and I'll explain.
+            </button>
+          )}
+          <Scale load={openingLoad(view)} />
+        </div>
         <div className="pitch">
           <p className="lead">
             {one_by_one > 0

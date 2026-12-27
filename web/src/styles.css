@@ -179,7 +179,26 @@ input[type="file"]::file-selector-button {
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: clamp(1.5rem, 4vw, 4rem); min-height: calc(100dvh - 6.75rem); align-content: center; padding: 1rem clamp(1rem, 3vw, 2.5rem) 2.5rem; }
 .opening h1 { font-size: clamp(3rem, min(6.2vw, 12.5dvh), 7.5rem); line-height: 1; font-weight: 800; letter-spacing: -0.01em; }
 .opening h1 > span { display: block; }
-.stage .scale { grid-area: 1 / 2 / 3; align-self: center; }
+.weighing, .story .scale { grid-area: 1 / 2 / 3; align-self: center; }
+.weighing { display: grid; }
+
+/* ---- what Midas says: a white bubble whose tail points at him ---- */
+.bubble { position: relative; border: 0; background: #fff; color: #0b241c; }
+.bubble::after { content: ""; position: absolute; width: 1.5rem; height: 1.125rem; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); left: calc(50% - 0.75rem); top: calc(100% - 1px); }
+button.bubble { justify-self: center; min-height: 3rem; margin-bottom: 1.5rem; padding: 0.5rem 1.25rem; font-size: 1.1875rem; font-weight: 700; }
+button.bubble:hover:not(:disabled) { background: var(--gold); }
+.story { align-content: center; row-gap: 1.75rem; }
+.story .bubble { align-self: end; display: grid; align-content: center; gap: 1rem; min-height: 21rem; padding: 2rem; border-radius: var(--round); }
+.story h1 { font-size: clamp(2.25rem, 3.6vw, 3.5rem); line-height: 1.05; }
+.story .bubble p { font-size: 1.3125rem; line-height: 1.45; }
+.story > .row { align-self: start; }
+.story .step { margin-left: auto; color: var(--soft); }
+.midas .reply path { fill: #fff; stroke: var(--ink); stroke-width: 4.5; }
+.midas .reply text { fill: var(--ink); font-size: 27px; font-weight: 500; }
+.midas .reply .loud { font-size: 36px; font-weight: 700; }
+@media (min-width: 64rem) {
+  .story .bubble::after { width: 1.125rem; height: 1.5rem; clip-path: polygon(0 0, 100% 50%, 0 100%); left: calc(100% - 1px); top: calc(50% - 0.75rem); }
+}
 .pitch { display: grid; align-content: start; gap: 1.5rem; max-width: 34rem; padding-top: 1.75rem; }
 .lead { font-size: 1.3125rem; line-height: 1.45; }
 .opening .big { min-height: 3.5rem; font-size: 1.1875rem; font-weight: 700; }
@@ -394,7 +413,12 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .household { grid-template-columns: minmax(0, 1fr); }
   .stage { display: flex; flex-direction: column; min-height: calc(100dvh - 4.5rem); padding: 0.25rem 1rem 1rem; }
   .opening h1 { font-size: clamp(2.75rem, 13vw, 6.5rem); }
-  .stage .scale { flex: 1 1 auto; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-block: 0.75rem; }
+  .weighing, .story .scale { flex: 1 1 auto; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-block: 0.75rem; }
+  button.bubble { align-self: center; margin-bottom: 1.125rem; min-height: 2.75rem; padding: 0.25rem 1rem; font-size: 1.0625rem; }
+  .story { row-gap: 0.75rem; min-height: calc(100dvh - 8rem); }
+  .story .bubble { align-self: stretch; gap: 0.625rem; min-height: 0; padding: 1.125rem; }
+  .story h1 { font-size: clamp(1.75rem, 7.6vw, 3.25rem); }
+  .story .bubble p { font-size: 1.125rem; line-height: 1.4; }
   .midas.big { max-height: 25dvh; }
   .scale figcaption { padding-top: 0.5rem; font-size: 0.9375rem; line-height: 1.25; }
   .pitch { gap: 0.75rem; max-width: none; padding-top: 0; }
@@ -419,11 +443,15 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 @media (max-width: 40rem) {
   .wide .note-left, .wide .tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wide .garland { display: none; }
-  .wide .necklace { width: 15rem; }
+  .wide .necklace { width: min(15rem, calc(100vw - 9.5rem)); } /* leaves room for the mute button */
   .wide .tools { padding-top: 0; }
   .top:not(.wide) { grid-template-columns: 1fr; justify-items: center; padding-bottom: 0.5rem; }
   .top:not(.wide) > * { grid-column: 1; }
-  .opening .row button { flex: 1 1 100%; }
+  .opening .pitch .row button { flex: 1 1 100%; }
+  .story > .row { gap: 0.5rem; }
+  .story > .row .main { flex: 1 1 auto; padding-inline: 0.75rem; }
+  .story > .row .big:not(.main) { padding-inline: 0.875rem; }
+  .story .step { flex: 1 0 100%; margin: 0; text-align: center; }
   .pledges header button { margin-left: 0; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .household fieldset { padding: 1rem; }

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { View } from "../api";
+import type { Topic, View } from "../api";
 import type { Load } from "../scale";
 import { rupees } from "../words";
 
@@ -62,28 +62,39 @@ export default function Midas({ mood, needs, children }: { mood: Mood; needs?: n
   );
 }
 
-/** What Midas has to say during the calls. He only repeats figures the server sent. */
+const ASKED: Record<Topic, string> = {
+  joins: "I asked for all the loans to be put into one.",
+  takes: "I asked if one more piece of gold can go into this loan.",
+  frees: "I asked for one piece of gold back.",
+  payoff: "I asked what it costs to close this loan.",
+  release_fee: "I asked what it costs to get one piece of gold back.",
+  join_fee: "I asked what it costs to put the loans into one.",
+  release_days: "I asked how many days the gold takes to come back.",
+  intake_days: "I asked how many days it takes to test the gold.",
+};
+
+/** What Midas has to say during the calls: who the visitor is now, and what to do next. He only repeats figures the server sent. */
 export function Guide({ view, judge }: { view: View; judge: boolean }) {
   if (view.fallback) return <Midas mood="worried">Sorry, I missed that.</Midas>;
   switch (view.phase) {
     case "lender":
       return (
         <Midas mood="listen">
-          {judge
-            ? `You're lender ${view.speaking_to} now. Say yes, no or name a fee, and watch the plan.`
-            : `I'm on the line with lender ${view.speaking_to}. You answer for them.`}
+          {judge ? "" : ASKED[view.asking!]} You are lender {view.speaking_to} now. Pick an answer below, then watch the cash needed.
         </Midas>
       );
     case "readback":
-      return <Midas mood="explain">I repeat every amount before I use it.</Midas>;
+      return <Midas mood="explain">I say every number back, in case I heard it wrong. Did I get it right?</Midas>;
     case "accept":
-      return <Midas mood="explain">Meena, check this number. Nothing counts until you accept it.</Midas>;
+      return <Midas mood="explain">Now you are Meena, from the family. If this number looks right, press Accept. I won't use it until you do.</Midas>;
     case "pause":
-      return <Midas mood="explain">I'm telling Meena what changed, in Tamil. She decides.</Midas>;
+      return <Midas mood="explain">The lender is waiting. Now you are Meena, from the family. Should I carry on?</Midas>;
     case "done":
       return (
         <Midas mood="cheer" needs={view.plan.cash_now}>
-          Done.
+          {view.plan.unfixed.length > 0
+            ? "The calls are done. The family's cash can't fix every loan, so it can ask for more time on the rest."
+            : "The calls are done. This is the least cash that keeps the gold, going by these answers."}
         </Midas>
       );
     default:
@@ -178,13 +189,40 @@ function Side({ x, children }: { x: number; children: ReactNode }) {
   );
 }
 
+const REPLIES = ["Yes", "No", "I must ask"];
+const SEATS = [[4, 72], [4, 218], [446, 268]] as const;
+
+/** Midas on the telephone, with the three things a lender can say. */
+export function Caller({ lenders }: { lenders: string[] }) {
+  return (
+    <figure className="scale">
+      <svg className="midas big explain" viewBox="0 48 640 440" aria-hidden="true" focusable="false">
+        <path className="edge arm" d="M284 236L226 330M356 236L436 262L402 196" />
+        <path className="arm-fill" d="M284 236L226 330M356 236L436 262L402 196" />
+        <King foot={482} />
+        <path className="edge arm" d="M384 134Q432 172 384 214" />
+        <path className="arm-fill" d="M384 134Q432 172 384 214" />
+        <circle className="hand" cx="408" cy="182" r="14" />
+        <circle className="hand" cx="226" cy="330" r="14" />
+        {lenders.map((id, i) => (
+          <g key={id} className="reply" transform={`translate(${SEATS[i]![0]} ${SEATS[i]![1]})`}>
+            <path d="M5 0H185Q190 0 190 5V91Q190 96 185 96H62L34 122V96H5Q0 96 0 91V5Q0 0 5 0Z" />
+            <text x="14" y="36">Lender {id}</text>
+            <text className="loud" x="14" y="78">{REPLIES[i]}</text>
+          </g>
+        ))}
+      </svg>
+    </figure>
+  );
+}
+
 /** The headline acted out: weights for what the loans lack, then the gold lands and the beam comes up. */
 export function Scale({ load }: { load: Load }) {
   const { weights, gold, room, apart, together } = load;
   const most = Math.max(1, ...weights.map((w) => w.amount));
   const wide = weights.length > 2 ? 0.66 : 0.92;
-  const shrink = gold.length > 6 ? 0.6 : gold.length > 3 ? 0.75 : 1;
-  const step = gold.length > 1 ? Math.min(66, 112 / (gold.length - 1)) : 0;
+  const shrink = gold.length > 3 ? 0.6 : 1;
+  const step = gold.length > 1 ? Math.min(66, (gold.length > 3 ? 150 : 112) / (gold.length - 1)) : 0;
   const lands = 0.7 + Math.max(0, gold.length - 1) * 0.16 + 0.42;
   const turn = { "--from": `${-apart * TILT}deg`, "--to": `${-together * TILT}deg`, "--lands": `${lands}s` } as CSSProperties;
   return (
