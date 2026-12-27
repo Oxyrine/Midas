@@ -25,5 +25,5 @@ assert.ok(spare.together < 0, "more room than lack leans to the gold");
 const fine = openingLoad({ loans: { A: loan(0, 9_000, "ring") }, opening: { one_by_one: 0, together: 9_000 } });
 assert.equal(fine.weights.length, 0);
 assert.equal(fine.apart, 0);
-assert.equal(fine.together, -1);
+assert.equal(fine.together, -0.5, "gold to spare never lifts the empty pan into the headline");
 console.log("scale: ok");
