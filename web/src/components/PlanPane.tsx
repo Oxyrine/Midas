@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { View } from "../api";
-import { capital, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { capital, conditionText, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 import { Rupees } from "./Midas";
 
 const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "state good", partly_fixed: "state bad" };
@@ -15,7 +15,7 @@ export default function PlanPane({ view }: { view: View }) {
     <section className="plan" aria-labelledby="plan-title">
       <div className="cash-now">
         <h2 id="plan-title">
-          Cash needed now <span className={TONE[view.status] ?? "state"}>{STATUS[view.status]}</span>
+          Cash needed now <span className={TONE[view.status] ?? "state"}>{view.status === "estimate" && view.conditions.length > 0 ? "Estimate. A condition is still open" : STATUS[view.status]}</span>
         </h2>
         <p className="figure" aria-live="polite">
           <b key={plan.cash_now}>
@@ -72,6 +72,15 @@ export default function PlanPane({ view }: { view: View }) {
           ))}
           {!plan.join && !plan.close.length && !plan.moves.length && !Object.keys(plan.pay).length && <li>Nothing to pay or move</li>}
         </ul>
+        {view.conditions.length > 0 && (
+          <ul className="alert" aria-label="Settle this first">
+            {view.conditions.map((c) => (
+              <li key={c.loan + c.topic}>
+                <b>Not yet.</b> {capital(loansText(view, [c.loan], "lender"))} said: {conditionText(c.text)}.
+              </li>
+            ))}
+          </ul>
+        )}
         {view.own && (
           <p className="small">
             Worked out with a loan limit of {[...new Set(Object.values(loans).map((l) => `${l.limit}%`))].join(" and ")} of the gold's value. Your lender may use another.

@@ -271,7 +271,7 @@ def test_any_family_reaches_an_end_and_comes_back():
                              [{"topic": topic, "answer": answer, "amount": amount}], typed=True)
         kept = Saved(**json.loads(json.dumps(call.view()["saved"])))
         back = Call()
-        back.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label) for x in kept.answers],
+        back.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label, x.condition) for x in kept.answers],
                      [(x.loan, x.topic, x.amount) for x in kept.numbers], [])
         assert back.view()["plan"] == call.view()["plan"] and back.view()["saved"] == call.view()["saved"]
 
@@ -376,3 +376,86 @@ def test_a_plan_with_nothing_but_paper_comes_back_where_it_was(http):
     page.send("/written", loan="A", what="exact amount due", amount=22_500)
     back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
     assert back["phase"] == "done" and back["loans"] == page.now["loans"] and back["letters"][0]["confirmed"] is True
+
+
+def with_a_condition(http, condition="they test the bangle first"):
+    """Lender A takes a bangle, but only on a condition. Lender C lets one go."""
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="no")
+    page.send("/answer", answer="yes_if", **({"condition": condition} if condition else {}))
+    ask_around(page, SAYS | {("C", "frees"): "yes", ("C", "release_fee"): 1_500})
+    return page
+
+
+def test_a_yes_with_a_condition_is_not_a_plain_yes(http):
+    page = with_a_condition(http)
+    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": "they test the bangle first"}]
+    assert firm(page)["A"] == "condition" and page.now["plan"]["cash_now"] == 10_500
+    assert page.now["say"][0]["meaning"] == "The sum so far is ₹10,500. The necklace lender still has to give one detail."
+    assert any("they test the bangle first" in line["text"] for line in page.now["log"])
+    back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
+    assert back["conditions"] == page.now["conditions"] and back["loans"] == page.now["loans"]
+
+
+def test_a_condition_nobody_wrote_down_still_holds_the_plan_back(http):
+    page = with_a_condition(http, None)
+    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": None}] and firm(page)["A"] == "condition"
+
+
+def test_a_condition_is_settled_by_a_plain_yes(http):
+    page = with_a_condition(http)
+    page.send("/ask", loan="A", topic="takes")
+    assert asked(page) == ("lender", "A", "takes")
+    page.send("/answer", answer="yes")
+    assert page.now["phase"] == "done" and page.now["conditions"] == [] and firm(page)["A"] == "said"
+    assert "is enough now" in page.now["say"][0]["meaning"]
+
+
+def test_a_condition_is_settled_by_the_lenders_paper(http):
+    page = with_a_condition(http)
+    while page.now["next"]["action"] == "get_written":
+        due = page.now["plan"]["pay"].get(page.now["next"]["loan"])
+        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due)
+    assert page.now["conditions"] == [] and firm(page)["A"] == "written" and page.now["status"] == "ready_to_start"
+    assert "is enough now" in page.now["say"][0]["meaning"]
+
+
+def test_a_no_after_a_condition_ends_it(http):
+    page = with_a_condition(http)
+    page.send("/ask", loan="A", topic="takes")
+    page.send("/answer", answer="no")
+    assert page.now["conditions"] == [] and ["bangle2", "C", "A"] not in page.now["plan"]["moves"]
+
+
+def test_the_condition_in_a_lenders_own_words_is_kept(http):
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="no")
+    page.send("/text", text="Haan, checking ke baad le sakte hain.")
+    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": "checking ke baad le sakte hain."}]
+
+
+def test_a_number_of_days_is_never_written_as_money(http):
+    page = until_c_must_ask(http)
+    said = [line["text"] for line in page.now["log"] if line["who"] == "C"]
+    assert "2 days" in said and "₹2" not in said and "₹20,400" in said
+
+
+def test_a_manager_elsewhere_does_not_cut_this_call_short(http):
+    """Lender A must ask a manager. Lender C has just said yes, so its fee and days are asked in the same call."""
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="needs_approval")
+    page.send("/answer", answer="yes")
+    page.send("/answer", answer="yes")
+    assert asked(page) == ("lender", "C", "release_fee")
+
+
+def test_a_numbered_jewel_keeps_one_space_in_a_letter(http):
+    page = mine(http, loans=[OWN["loans"][0], OWN["loans"][1], OWN["loans"][2] | {"jewels": [
+        {"name": "Bangle", "value": 30_000}, {"name": "Bangle 2", "value": 30_000}]}])
+    page.send("/go")
+    ask_around(page, SAYS | {("C", "frees"): "yes", ("C", "release_fee"): 499})
+    letter = http.post(f"/api/sessions/{page.now['id']}/letter", json={"loan": "A", "language": "ta-IN"}).json()
+    assert "Bangle 2" in letter["english"] and "Bangle  2" not in letter["english"] + letter["translated"]

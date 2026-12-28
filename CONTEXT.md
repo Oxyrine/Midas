@@ -48,6 +48,9 @@ A lender's position on one question: yes, yes if, needs approval, no or unclear.
 Needs approval or unclear. It counts as no until settled, and gets one follow-up.
 _Avoid_: Maybe, soft yes
 
+**Condition**:
+What a "yes if" hangs on, in the lender's words. The plan may count on that yes, but it stays an estimate until the lender gives a plain yes or confirms in writing.
+
 **Aside**:
 A reply that is not an answer, such as "who is this?". Midas replies in one fixed line and asks the same question again.
 _Avoid_: Unclear (that is an answer, and it is written down)

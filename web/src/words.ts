@@ -1,3 +1,4 @@
+import lines from "../../data/lines.json";
 import type { Label, Line, Loan, Topic, View } from "./api";
 
 const indian = new Intl.NumberFormat("en-IN");
@@ -5,7 +6,7 @@ const indian = new Intl.NumberFormat("en-IN");
 export const rupees = (n: number) => `₹${indian.format(n)}`;
 
 /** bangle2 is shown as Bangle 2 */
-export const jewelName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/(\D)(\d+)$/, "$1 $2");
+export const jewelName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/([^\d\s])(\d+)$/, "$1 $2");
 
 export const isRupees = (topic: Topic) => topic === "payoff" || topic.endsWith("_fee");
 
@@ -41,9 +42,17 @@ export const STATUS: Record<View["status"], string> = {
 /** What still stands between a loan and its part of the plan. */
 export const FIRM: Record<NonNullable<Loan["firm"]>, string> = {
   hoped: " if agreed",
+  condition: ", if a condition is met",
   said: ", but not in writing yet",
   written: ". You marked it confirmed",
 };
+
+/** A condition in the lender's own words, or in English when they are one of the example answers. */
+export function conditionText(text: string | null) {
+  if (!text) return "Yes, with a condition. Ask what it is";
+  const words = lines.demo.find((x) => x.say.includes(text))?.meaning ?? text;
+  return `Yes, with a condition: “${words.replace(/[.\s]+$/, "")}”`;
+}
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);
 
@@ -51,7 +60,7 @@ export const capital = (words: string) => words.charAt(0).toUpperCase() + words.
 
 /** "the bangle loan", "the chain and necklace lenders": people know a loan by the gold it holds. */
 export const loansText = ({ loans }: Pick<View, "loans">, ids: string[], word: "loan" | "lender" = "loan") =>
-  `the ${ids.map((id) => loans[id]!.name).join(" and ")} ${word}${ids.length === 1 ? "" : "s"}`;
+  `the ${new Intl.ListFormat("en-GB").format(ids.map((id) => loans[id]!.name))} ${word}${ids.length === 1 ? "" : "s"}`;
 
 /** Each letter language as its own readers write it. */
 const OWN_NAMES: Record<string, string> = {

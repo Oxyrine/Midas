@@ -236,7 +236,12 @@ export default function App() {
       ) : (
         <footer className="foot">
           {view.own ? (
-            <span>Midas rings nobody and sends nothing. This is a sum, not financial advice.</span>
+            <>
+              <span>Midas rings nobody and sends nothing. This is a sum, not financial advice.</span>
+              <button type="button" className="plain" disabled={busy} onClick={forget}>
+                Delete my plan
+              </button>
+            </>
           ) : (
             <span>Lenders are simulated in this version. This is not financial advice.</span>
           )}

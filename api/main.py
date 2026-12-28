@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api import store
-from api.call import LINES, Call, NotNow
+from api.call import LINES, RUPEES, Call, NotNow
 from api.models import TURN_ID, Answer, Ask, Change, Decision, Go, Household, LetterAsk, LetterLanguage, Start, Text, Written
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
@@ -234,7 +234,7 @@ def start(body: Start, request: Request):
     except TooMany:
         raise HTTPException(429, "too many calls from here in the last hour") from None
     if kept := body.saved:
-        s.call.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label) for x in kept.answers],
+        s.call.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label, x.condition) for x in kept.answers],
                        [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written])
     return page(s)
 
@@ -263,10 +263,13 @@ def answer(sid: str, body: Answer):
     """The answer buttons and the amount box beside them."""
     def move(s):
         topic, facts = s.call.topic, []
-        words = ", ".join(filter(None, [(body.answer or "").replace("_", " "), "" if body.amount is None else rupees(body.amount)]))
-        if topic in QUESTIONS and body.answer:
-            facts.append({"topic": topic, "answer": body.answer, "amount": None, "quote": words})
         number = FEE_OF.get(topic) if topic in QUESTIONS else topic
+        condition = body.condition if body.answer == "yes_if" else None
+        label = "yes, with a condition" if body.answer == "yes_if" else (body.answer or "").replace("_", " ")
+        amount = "" if body.amount is None else rupees(body.amount) if number in RUPEES else f"{body.amount} day{'' if body.amount == 1 else 's'}"
+        words = ", ".join(filter(None, [f"{label}: {condition}" if condition else label, amount]))
+        if topic in QUESTIONS and body.answer:
+            facts.append({"topic": topic, "answer": body.answer, "amount": None, "quote": words, "condition": condition})
         if number and body.amount is not None:
             facts.append({"topic": number, "answer": "info", "amount": body.amount, "quote": words})
         s.call.lender_says(words, facts, typed=True)

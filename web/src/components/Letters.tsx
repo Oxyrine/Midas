@@ -3,7 +3,7 @@ import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
 import Midas from "./Midas";
-import { capital, ownName, rupees } from "../words";
+import { capital, conditionText, ownName, rupees } from "../words";
 
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
@@ -119,6 +119,11 @@ export default function Letters({ view, items, busy, send, language, setLanguage
         {current.title}
         {current.confirmed && <span className="tag good">You marked this confirmed</span>}
       </h3>
+      {view.conditions.filter((c) => c.loan === current.loan).map((c) => (
+        <p className="alert" key={c.topic}>
+          This lender said: {conditionText(c.text)}. Its reply must settle that too.
+        </p>
+      ))}
       {error && (
         <p className="alert" role="alert">
           {error}

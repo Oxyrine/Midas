@@ -8,6 +8,7 @@ from collections import deque
 from functools import wraps
 from pathlib import Path
 
+from api.models import CONDITION
 from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
 from sarvam.letter import NAMES_A_SUM
@@ -99,6 +100,7 @@ class Call:
         self.asides, self.told = {}, None       # (phase, loan, topic, kind) -> how many so far; what Meena was last told and asked
         self.due = {}                           # loan: the amount to pay when its lender confirmed it
         self.quoted = {}                        # loan: an amount its lender wrote that the plan can't use
+        self.conditions = {}                    # (loan, question): what a "yes, if" hangs on, or None if nobody said
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
         self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
@@ -130,7 +132,8 @@ class Call:
     @change("done")
     def ask(self, loan, topic):
         """The visitor picks something a lender still has to answer: the manager has decided, or the fee is known now."""
-        left = {k for k, a in self.rescue.said.items() if a in OPEN} | {row[:2] for row in self.rescue.not_heard()}
+        left = ({k for k, a in self.rescue.said.items() if a in OPEN} | {row[:2] for row in self.rescue.not_heard()}
+                | {(c["loan"], c["topic"]) for c in self._conditions()})
         if not self.own or (loan, topic) not in left:
             raise NotNow("nobody is waiting for that answer")
         self.gave_up.discard((loan, topic))
@@ -145,6 +148,12 @@ class Call:
         reading = self.topic if self.phase == "readback" else None
         answers = [f for f in facts if f["topic"] in QUESTIONS]
         self.rescue.hear(self.loan, answers, text)
+        for f in answers:
+            key = self.loan, f["topic"]
+            if self.rescue.said[key] != "yes_if":
+                self.conditions.pop(key, None)
+            elif f["answer"] == "yes_if":
+                self.conditions[key] = ((f["condition"] if "condition" in f else f.get("quote") or text) or "")[:CONDITION] or None
         for f in facts:
             if f["topic"] in NUMBERS and f["answer"] not in OPEN | {"no"} and f["amount"] is not None and 0 <= f["amount"] <= MOST:
                 self._hold(f["topic"], f["amount"], f.get("quote") or text, text)
@@ -256,8 +265,11 @@ class Call:
                 return
         if what == "exact amount due":
             self.due[loan] = self.rescue.best_plan()["pay"][loan]
+        before = self._conditions()
         self.rescue.written.add((what, loan))
         self.now = self._next()
+        if self.own and self._conditions() != before:  # the paper settled one, so the plan reads differently
+            self._finish()
 
     def undo(self):
         if not self.past:
@@ -279,8 +291,10 @@ class Call:
         self._begin(loans, cash, True, ask_in)
         for loan, topic, amount in numbers:
             self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
-        for loan, topic, label in answers:
+        for loan, topic, label, condition in answers:
             self.rescue.hear(loan, [{"topic": topic, "answer": label, "amount": None}])
+            if label == "yes_if":
+                self.conditions[loan, topic] = condition
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
         self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
         self.now = self._next()
@@ -296,7 +310,7 @@ class Call:
             self.rescue.written.discard(("exact amount due", loan))
             del self.due[loan]
         action, loan, topic, why = self.rescue.next()
-        if self.own and action in ("ask", "get_detail") and (better := self._fewer_calls(action)):
+        if self.own and action in ("ask", "get_detail", "follow_up") and (better := self._fewer_calls(action)):
             return better
         if action == "get_detail" and (loan, topic) in self.gave_up:
             left = [row for row in self.rescue.not_heard() if row[:2] not in self.gave_up]
@@ -421,6 +435,8 @@ class Call:
             self._tell("partly", cash=cash, jewel=jewel(covered[0])) if covered else self._tell("too_little")
         elif unknown:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
+        elif self.own and (hangs := self._conditions()):
+            self._tell("so_far", cash=cash, lender=hangs[0]["loan"])
         elif freed:
             fee = rupees(r.loans[freed[1]]["release_fee"])
             self._tell("new_plan", lender=freed[1], cash=cash, fee=fee, jewel=jewel(freed[0]))
@@ -506,6 +522,7 @@ class Call:
             "answers": [{"loan": i, "topic": t, "label": a} for (i, t), a in r.said.items()],
             "plan": screen | {"unfixed": list(p["unfixed"]), "moves": [list(m) for m in p["moves"]], "pay": p["pay"],
                               "close": list(p["close"]), "join": p.get("join")},
+            "conditions": self._conditions(),
             "plus": [{"loan": i, "topic": t} for i, t, _ in r.not_heard()],
             "watch": self._watch(p),
             "next": {"action": action, "loan": loan, "topic": topic} | self._stakes(),
@@ -513,18 +530,34 @@ class Call:
             "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
             "status": r.status(), "say": list(self.say), "log": list(self.log)}
 
-    def _firm(self, p, i):
-        """How sure this loan's part of the plan is: "hoped" until every lender it rests on has said yes, then "said", and "written" once
-        all of it is on paper. None: the plan does nothing for this loan."""
-        r, join, close = self.rescue, p.get("join"), p["close"]
-        yes, paper = [], set()  # what must have been said, and what must be written
-        if join and i in (join["to"], *join["takes"]):
-            yes += [r.said.get((join["to"], "joins")) in YES]
-            paper |= {("written refinance offer", join["to"])} | {("payoff quote", x) for x in join["takes"]}
+    def _yeses(self, p):
+        """(the loan it helps, the yes it needs, the paper that settles it), for every yes this plan counts on."""
+        join, out = p.get("join"), []
+        if join:
+            out += [(i, (join["to"], "joins"), ("written refinance offer", join["to"])) for i in (join["to"], *join["takes"])]
         for name, src, to in p["moves"]:
-            if to == i and ("accept " + name, to) in needs(p, r.loans):  # gold that travels with a combined loan needs no yes of its own
-                yes += [r.said.get((to, "takes")) in YES, (src, "payoff") in r.known if src in close else r.said.get((src, "frees")) in YES]
-                paper |= {("accept " + name, to), ("release date" if src in close else "part-release terms", src)}
+            if ("accept " + name, to) in needs(p, self.rescue.loans):  # gold that travels with a combined loan needs no yes of its own
+                out += [(to, (to, "takes"), ("accept " + name, to))]
+                out += [] if src in p["close"] else [(to, (src, "frees"), ("part-release terms", src))]
+        return out
+
+    def _conditions(self):
+        """Each condition the plan still hangs on. A plain yes or that lender's paper settles it."""
+        r = self.rescue
+        open_ = {key: None for _, key, paper in self._yeses(r.best_plan()) if r.said.get(key) == "yes_if" and paper not in r.written}
+        return [{"loan": i, "topic": t, "text": self.conditions.get((i, t))} for i, t in open_]
+
+    def _firm(self, p, i):
+        """How sure this loan's part of the plan is: "hoped" until every lender it rests on has said yes, "condition" while one of them set a
+        condition, then "said", and "written" once all of it is on paper. None: the plan does nothing for this loan."""
+        r, join, close = self.rescue, p.get("join"), p["close"]
+        keys = [(key, paper) for x, key, paper in self._yeses(p) if x == i]
+        yes, paper = [r.said.get(key) in YES for key, _ in keys], {x for _, x in keys}  # what must have been said, and what must be written
+        if join and i in (join["to"], *join["takes"]):
+            paper |= {("payoff quote", x) for x in join["takes"]}
+        for src in {src for name, src, to in p["moves"] if to == i and src in close and ("accept " + name, to) in needs(p, r.loans)}:
+            yes += [(src, "payoff") in r.known]
+            paper |= {("release date", src)}
         if i in close:
             yes += [(i, "payoff") in r.known]
             paper |= {("payoff quote", i)}
@@ -533,7 +566,10 @@ class Call:
             paper |= {("exact amount due", i)}
         if not paper or i in p["unfixed"]:
             return None
-        return "written" if paper <= r.written else "said" if all(yes) else "hoped"
+        if paper <= r.written:
+            return "written"
+        hangs = any(r.said.get(key) == "yes_if" and x not in r.written for key, x in keys)
+        return "hoped" if not all(yes) else "condition" if hangs else "said"
 
     def _saved(self):
         """Everything restore() needs, in the shape api/models.py checks."""
@@ -542,7 +578,7 @@ class Call:
                 "loans": [{"owed": l["owed"], "deadline": l["deadline"], "limit": l["limit"],
                            "jewels": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                           for l in r.loans.values()],
-                "answers": [{"loan": i, "topic": t, "label": a} for (i, t), a in r.said.items()],
+                "answers": [{"loan": i, "topic": t, "label": a, "condition": self.conditions.get((i, t))} for (i, t), a in r.said.items()],
                 "numbers": [{"loan": i, "topic": t, "amount": r.loans[i][t]} for i, t in sorted(r.known)],
                 "written": [{"loan": i, "what": w} for w, i in sorted(r.written)]}
 

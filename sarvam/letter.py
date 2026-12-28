@@ -169,7 +169,7 @@ def _fill(template: str, values: list[str]) -> str:
 
 
 def _display_jewel(name: str) -> str:
-    return re.sub(r"(\D)(\d+)$", r"\1 \2", name.strip())
+    return re.sub(r"([^\d\s])(\d+)$", r"\1 \2", name.strip())
 
 
 def _join_names(names: list[str], *, english: bool = True) -> str:

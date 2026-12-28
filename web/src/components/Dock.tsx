@@ -5,7 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import Midas, { moodOf, Rupees } from "./Midas";
-import { amountText, ANSWER, capital, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
+import { amountText, ANSWER, capital, conditionText, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
@@ -231,8 +231,34 @@ const LABELS: Label[] = ["yes", "yes_if", "needs_approval", "no"];
 
 function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
   const [amount, setAmount] = useState("");
+  const [iffy, setIffy] = useState(false); // "Yes, with a condition" was pressed, so what is it?
+  const [condition, setCondition] = useState("");
   const topic = view.asking!;
   const question = QUESTION[topic];
+  if (iffy)
+    return (
+      <form
+        className="typed"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send("/answer", { answer: "yes_if", condition });
+        }}
+      >
+        <label>
+          What is the condition?
+          <input autoFocus required maxLength={200} pattern=".*\S.*" autoComplete="off" value={condition} onChange={(e) => setCondition(e.target.value)} />
+        </label>
+        <button className="main" disabled={busy}>
+          Save the condition
+        </button>
+        <button type="button" disabled={busy} onClick={() => send("/answer", { answer: "yes_if" })}>
+          {view.own ? "They didn't say" : "Leave it open"}
+        </button>
+        <button type="button" className="plain" onClick={() => setIffy(false)}>
+          Back
+        </button>
+      </form>
+    );
   return (
     <form
       className="answers"
@@ -250,7 +276,7 @@ function AnswerButtons({ view, busy, send }: { view: View; busy: boolean; send: 
       {question ? (
         <div className="row" role="group" aria-label={question}>
           {LABELS.map((answer) => (
-            <button key={answer} type="button" disabled={busy} onClick={() => send("/answer", { answer })}>
+            <button key={answer} type="button" disabled={busy} onClick={() => (answer === "yes_if" ? setIffy(true) : send("/answer", { answer }))}>
               {ANSWER[answer] === "Refused" ? "No" : ANSWER[answer]}
             </button>
           ))}
@@ -437,8 +463,11 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
   const more = next.action === "ask" || next.action === "get_detail";
   const open = [
     ...view.answers.filter((a) => a.label === "needs_approval" || a.label === "unclear").map((a) => ({ ...a, what: QUESTION[a.topic]!, now: ANSWER[a.label] })),
+    ...view.conditions.map((c) => ({ ...c, what: QUESTION[c.topic]!, now: conditionText(c.text) })),
     ...(more ? [] : view.plus).map((p) => ({ ...p, what: capital(NUMBER[p.topic]!), now: "Not known yet" })),
   ];
+  const unsent = (kind: string) => view.letters.filter((l) => l.kind === kind && !l.confirmed).map((l) => l.loan);
+  const [toSend, moreTime] = [unsent("plan"), unsent("more_time")];
   return (
     <>
       <ToMeena view={view} play={play} />
@@ -447,26 +476,9 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
           Ask {loansText(view, [next.loan!], "lender")}
         </button>
       )}
-      {!more && view.letters.some((l) => !l.confirmed) && (
-        <div className="next-steps">
-          <h2>What to do next</h2>
-          <ol>
-            {view.letters
-              .filter((l) => !l.confirmed)
-              .map((l) => (
-                <li key={l.loan}>
-                  {l.kind === "plan"
-                    ? `Send ${loansText(view, [l.loan], "lender")} its letter. When it writes back, mark the letter as confirmed.`
-                    : `Send ${loansText(view, [l.loan], "lender")} the letter asking for more time. If it agrees, change the days left in My loans.`}
-                </li>
-              ))}
-            <li>Pay or move gold only after they confirm in writing.</li>
-          </ol>
-        </div>
-      )}
       {open.length > 0 && (
         <div className="still-open">
-          <h2>Waiting for an answer</h2>
+          <h2>Still to settle</h2>
           <ul>
             {open.map(({ loan, topic, what, now }) => (
               <li key={loan + topic}>
@@ -482,6 +494,24 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {!more && (toSend.length > 0 || moreTime.length > 0) && (
+        <div className="next-steps">
+          <h2>What to do next</h2>
+          <ol>
+            {toSend.length > 0 && (
+              <li>
+                Send {loansText(view, toSend, "lender")} {toSend.length === 1 ? "its letter" : "their letters"}. When {toSend.length === 1 ? "it" : "each"} writes back, mark {toSend.length === 1 ? "the" : "its"} letter as confirmed.
+              </li>
+            )}
+            {moreTime.length > 0 && (
+              <li>
+                Ask {loansText(view, moreTime, "lender")} for more time with {moreTime.length === 1 ? "its letter" : "their letters"}. If {moreTime.length === 1 ? "it agrees" : "one agrees"}, change the days left in My loans.
+              </li>
+            )}
+            <li>Pay or move gold only after they confirm in writing.</li>
+          </ol>
         </div>
       )}
     </>

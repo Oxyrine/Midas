@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import type { Send } from "../App";
 import { describeLoan, readSampleNotice, uploadNotice, type AskIn, type Family, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
@@ -15,7 +15,7 @@ const MOST = 10_000_000;
 const PLACE = ["First", "Second", "Third"];
 const noJewel: Jewel = { name: "", value: "", grams: "", must_keep: false };
 const noLoan: Loan = { owed: "", deadline: "", limit: "", jewels: [noJewel] };
-const READ: [keyof NoticeFields, string][] = [["jewel", "the gold"], ["gold_value", "its value"], ["owed", "what you owe"], ["deadline_days", "the days left"], ["limit", "the lender's limit"]];
+const NEEDED: [keyof NoticeFields, string][] = [["jewel", "the gold"], ["gold_value", "its value"], ["owed", "what you owe"]];
 const listed = (words: string[]) => new Intl.ListFormat("en-GB").format(words);
 const numStr = (n: number | null) => (n === null ? "" : String(n));
 
@@ -38,7 +38,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const [madeUp, setMadeUp] = useState(false);
   const [noticesLeft, setNoticesLeft] = useState<number>(view.notices_left ?? 2);
   const [noticeError, setNoticeError] = useState("");
-  const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null; heard?: string; read: string[]; missing: string[] } | null>(null);
+  const [checked, setChecked] = useState<{ index: number; lender: string | null; demand: number | null; heard?: string; data: NoticeFields; missing: string[] } | null>(null);
   const [voice, setVoice] = useState(view.voice);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -80,8 +80,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     );
     if (data.gold_value !== null) setKnow("value");
     setChecked({ index, lender: data.lender, demand: data.demand, heard: data.heard,
-      read: READ.filter(([k]) => data[k] !== null).map(([, name]) => name),
-      missing: READ.filter(([k]) => data[k] === null && k !== "limit" && k !== "deadline_days").map(([, name]) => name), // those two may stay empty
+      data, missing: NEEDED.filter(([k]) => data[k] === null).map(([, name]) => name),
     });
   }
 
@@ -153,9 +152,14 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     if (await send("/household", body, "PUT")) done();
   }
 
-  const number = (label: string, value: string, set: (v: string) => void, min: number, max: number, required = true) => (
+  /** Beside a value Midas read and nobody has changed since. */
+  const origin = (i: number, field: keyof NoticeFields, value: string) =>
+    checked?.index === i && checked.data[field] !== null && String(checked.data[field]) === value && (
+      <span className="origin">{checked.heard ? "Midas heard this" : "Read from the notice"}</span>
+    );
+  const number = (label: string, value: string, set: (v: string) => void, min: number, max: number, required = true, from: ReactNode = null) => (
     <label>
-      {label}
+      {label} {from}
       <input type="number" inputMode="numeric" min={min} max={max} step={1} required={required} value={value} onChange={(e) => set(e.target.value)} />
     </label>
   );
@@ -201,14 +205,13 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                   {checked.heard ? ` Midas heard: “${checked.heard}”` : ""}
                   {checked.lender ? ` Read from ${checked.lender}.` : ""}
                   {checked.demand !== null ? ` It asks for ${rupees(checked.demand)} now.` : ""}
-                  {checked.read.length > 0 && ` Midas filled in ${listed(checked.read)}.`}
                   {checked.missing.length > 0 && ` It did not find ${listed(checked.missing)}, so please type that in.`}
                 </p>
               )}
               {loan.jewels.map((j, n) => (
                 <div className="fields jewels" key={n}>
                   <label>
-                    Gold you pledged
+                    Gold you pledged {n === 0 && origin(i, "jewel", j.name)}
                     <input required maxLength={30} list="jewels" placeholder="Bangle, chain, ring" value={j.name} onChange={(e) => setJewel(i, n, { name: e.target.value })} />
                   </label>
                   {byWeight ? (
@@ -217,7 +220,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                       <input type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} required value={j.grams} onChange={(e) => setJewel(i, n, { grams: e.target.value })} />
                     </label>
                   ) : (
-                    number("Its value today, ₹", j.value, (value) => setJewel(i, n, { value }), 1, MOST)
+                    number("Its value today, ₹", j.value, (value) => setJewel(i, n, { value }), 1, MOST, true, n === 0 && origin(i, "gold_value", j.value))
                   )}
                   <div className="row">
                     <label className="check">
@@ -238,14 +241,14 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                 </button>
               )}
               <div className="fields">
-                {number("What you still owe, ₹", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST)}
-                {number("Working days left to pay", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365, false)}
+                {number("What you still owe, ₹", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST, true, origin(i, "owed", loan.owed))}
+                {number("Working days left to pay", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365, false, origin(i, "deadline_days", loan.deadline))}
               </div>
               <p className="small">Leave the days empty if you don't know. Midas then uses 14.</p>
               <div className="row between">
-                <details>
+                <details open={checked?.index === i && checked.data.limit !== null ? true : undefined}>
                   <summary>My lender's limit is different</summary>
-                  {number("Limit, % of the gold's value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false)}
+                  {number("Limit, % of the gold's value", loan.limit, (limit) => setLoan(i, { limit }), 1, 85, false, origin(i, "limit", loan.limit))}
                   <p className="small">A loan may be up to 85% of the gold's value if you owe ₹2,50,000 or less in total, 80% up to ₹5,00,000, and 75% above that. Midas uses this unless you change it.</p>
                 </details>
                 {loans.length > 1 && (
@@ -280,6 +283,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
               </div>
             </fieldset>
           </div>
+          <p className="small">This browser keeps your plan until you delete it. Anyone who uses this phone can open it.</p>
           <div className="row">
             <button className="main big" disabled={busy || reading}>
               See what I need to pay

@@ -8,7 +8,11 @@ from engine.planner import band, gold_value, loan
 
 Rupees = Annotated[int, Field(strict=True, ge=0, le=10_000_000)]  # up to ₹1 crore; the planner counts on sums below 10**9
 Value = Annotated[int, Field(strict=True, ge=1, le=10_000_000)]
+CONDITION = 200  # letters of a lender's condition
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+Condition = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=CONDITION)]
 
 
 class Strict(BaseModel):
@@ -35,6 +39,7 @@ class Text(Change):
 class Answer(Change):
     answer: Literal["yes", "yes_if", "needs_approval", "no", "unclear"] | None = None
     amount: Rupees | None = None
+    condition: Condition | None = None  # what a "yes_if" hangs on, when the person knows
 
 
 class Decision(Change):
@@ -119,6 +124,7 @@ class SavedAnswer(Strict):
     loan: Lender
     topic: Question
     label: Literal["yes", "yes_if", "needs_approval", "no", "unclear"]
+    condition: Condition | None = None
 
 
 class SavedNumber(Strict):

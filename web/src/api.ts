@@ -12,7 +12,7 @@ export type Loan = {
   short: number;
   room: number;
   /** How sure this loan's part of the plan is. null: the plan does nothing for it. */
-  firm: "hoped" | "said" | "written" | null;
+  firm: "hoped" | "condition" | "said" | "written" | null;
   items: { name: string; value: number; must_keep: boolean }[];
 };
 
@@ -50,7 +50,7 @@ export type AskIn = "hi-IN" | "ta-IN";
 
 /** A plan of the visitor's own, as the server wants it back. The page only keeps it. */
 export type Saved = Family & {
-  answers: { loan: string; topic: Topic; label: Label }[];
+  answers: { loan: string; topic: Topic; label: Label; condition?: string | null }[];
   numbers: { loan: string; topic: Topic; amount: number }[];
   written: { loan: string; what: string }[];
 };
@@ -82,6 +82,8 @@ export type View = {
     close: string[];
     join: { to: string; takes: string[]; fee: number; new_loan: number } | null;
   };
+  /** What the plan still hangs on: each "yes, with a condition" it counts on. text: null when nobody said what the condition is. */
+  conditions: { loan: string; topic: Topic; text: string | null }[];
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
   next: { action: string; loan: string | null; topic: string | null };
