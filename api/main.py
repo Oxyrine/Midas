@@ -294,7 +294,8 @@ def ask(sid: str, body: Ask):
 
 @app.post("/api/sessions/{sid}/written")
 def written(sid: str, body: Written):
-    return change(sid, body, lambda s: s.call.confirm_written(body.loan, body.what, body.amount))
+    return change(sid, body, lambda s: s.call.confirm_written(
+        body.loan, body.what, body.amount, body.condition_result, body.fee, body.days, body.value))
 
 
 @app.post("/api/sessions/{sid}/undo")
@@ -321,7 +322,7 @@ def letter(sid: str, body: LetterAsk):
             raise HTTPException(409, "finish the calls before drafting letters")
         if not any(item["loan"] == body.loan for item in letters_for(s.call)):
             raise HTTPException(404, "no letter is needed for that lender")
-        return draft_letter(sarvam, s.call.rescue, body.loan, body.language)
+        return draft_letter(sarvam, s.call.rescue, body.loan, body.language, s.call._conditions())
 
 
 @app.get("/api/sample-letter")

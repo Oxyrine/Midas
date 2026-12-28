@@ -51,6 +51,10 @@ class Written(Change):
     loan: Annotated[str, StringConstraints(max_length=10)]
     what: Annotated[str, StringConstraints(max_length=80)]
     amount: Rupees | None = None  # what the lender wrote, when the paper names a sum
+    condition_result: Literal["met", "refused"] | None = None
+    fee: Rupees | None = None
+    days: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None
+    value: Value | None = None
 
 
 LetterLanguage = Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]

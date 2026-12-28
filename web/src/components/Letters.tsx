@@ -16,6 +16,10 @@ export default function Letters({ view, items, busy, send, language, setLanguage
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [wrote, setWrote] = useState(""); // the amount on the lender's paper
+  const [result, setResult] = useState<"" | "met" | "refused">("");
+  const [fee, setFee] = useState("");
+  const [days, setDays] = useState("");
+  const [value, setValue] = useState("");
   // What only the family knows. It goes into the letter here, in the browser, and nowhere else.
   const [blanks, setBlanks] = useState<Record<string, string>>({});
   const blank = (name: string) => (name === "Borrower name" ? name : `${selectedLoan} ${name}`);
@@ -42,6 +46,10 @@ export default function Letters({ view, items, busy, send, language, setLanguage
     setError("");
     setCopied(false);
     setWrote("");
+    setResult("");
+    setFee("");
+    setDays("");
+    setValue("");
     fetchLetter(view, current.loan, language)
       .then((d) => {
         if (alive) setDraft(d);
@@ -172,7 +180,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
             <button type="button" disabled={old} onClick={() => print()}>
               Print
             </button>
-            {current.next_topic && !current.asks_amount && (
+            {current.next_topic && !current.asks_amount && !current.condition_required && current.fields.length === 0 && (
               <button
                 type="button"
                 className="main"
@@ -183,18 +191,50 @@ export default function Letters({ view, items, busy, send, language, setLanguage
               </button>
             )}
           </div>
-          {current.asks_amount && (
+          {current.kind === "more_time" && <form className="wrote" onSubmit={(e) => {
+            e.preventDefault();
+            void send("/written", { loan: current.loan, what: "more time", days: Number(days) });
+          }}>
+            <label>
+              New deadline in working days from today, if the lender agrees
+              <input type="number" required min={view.loans[current.loan]!.deadline + 1} max={365} value={days} onChange={(e) => setDays(e.target.value)} />
+            </label>
+            <button className="main" disabled={busy || old}>Update deadline</button>
+          </form>}
+          {current.next_topic && (current.asks_amount || current.condition_required || current.fields.length > 0) && (
             <form
               className="wrote"
               onSubmit={(e) => {
                 e.preventDefault();
-                void send("/written", { loan: current.loan, what: current.next_topic, amount: Number(wrote) });
+                void send("/written", { loan: current.loan, what: current.next_topic,
+                  amount: wrote ? Number(wrote) : undefined, condition_result: result || undefined,
+                  fee: fee ? Number(fee) : undefined, days: days ? Number(days) : undefined, value: value ? Number(value) : undefined });
               }}
             >
-              <label>
+              {current.asks_amount && <label>
                 {current.next_topic === "payoff quote" ? "Amount to close the loan, as the lender wrote it, ₹" : "Amount due, as the lender wrote it, ₹"}
                 <input type="number" inputMode="numeric" min={1} max={10_000_000} step={1} required value={wrote} onChange={(e) => setWrote(e.target.value)} />
-              </label>
+              </label>}
+              {current.condition_required && <label>
+                What does the lender's written reply say about the condition?
+                <select required value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
+                  <option value="">Choose the written outcome</option>
+                  <option value="met">Condition met</option>
+                  <option value="refused">Refused or condition not met</option>
+                </select>
+              </label>}
+              {current.fields.includes("fee") && <label>
+                Different fee on the paper, ₹ (optional)
+                <input type="number" min={0} max={10000000} value={fee} onChange={(e) => setFee(e.target.value)} />
+              </label>}
+              {current.fields.includes("days") && <label>
+                Different working days on the paper (optional)
+                <input type="number" min={0} max={365} value={days} onChange={(e) => setDays(e.target.value)} />
+              </label>}
+              {current.fields.includes("value") && <label>
+                Different jewel value on the paper, ₹ (optional)
+                <input type="number" min={1} max={10000000} value={value} onChange={(e) => setValue(e.target.value)} />
+              </label>}
               <button className="main" disabled={busy || old}>
                 Mark as confirmed in writing
               </button>

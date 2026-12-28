@@ -254,7 +254,7 @@ def test_written_yeses_reach_ready():
     while (n := call.view()["next"])["action"] == "get_written":
         assert call.view()["status"] == "estimate"
         whys.append(call.view()["why"])
-        call.confirm_written(n["loan"], n["topic"])
+        call.confirm_written(n["loan"], n["topic"], condition_result="met")
         asked.append((n["loan"], n["topic"]))
     assert ("C", "part-release terms") in asked and len(asked) == 3
     assert whys == ["Next: ask the necklace lender to confirm in writing that it will take the extra bangle.",

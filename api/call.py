@@ -11,7 +11,7 @@ from pathlib import Path
 from api.models import CONDITION
 from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
-from sarvam.letter import NAMES_A_SUM
+from sarvam.letter import paper_fields
 from sarvam.wording import (
     ASIDE,
     ASIDE_ENGLISH,
@@ -241,10 +241,45 @@ class Call:
         self._failed(topic)
 
     @change("done")
-    def confirm_written(self, loan, what, amount=None):
+    def confirm_written(self, loan, what, amount=None, condition_result=None, fee=None, days=None, value=None):
+        if what == "more time" and loan in self.rescue.best_plan()["unfixed"]:
+            if days is None or days <= self.rescue.loans[loan]["deadline"]:
+                raise NotNow("enter the later deadline in working days")
+            self.rescue.loans[loan] = dict(self.rescue.loans[loan], deadline=days)
+            self.now = self._next()
+            return self._finish()
         if self.now[:3] != ("get_written", loan, what):
             raise NotNow("that is not what is waiting to be written")
-        if self.own and what in NAMES_A_SUM:
+        conditional = self._paper_conditions(loan, what)
+        if conditional and condition_result not in ("met", "refused"):
+            raise NotNow("say whether the lender confirmed the condition or refused")
+        if conditional and condition_result == "refused":
+            for _, topic in conditional:
+                self.rescue.hear(loan, [{"topic": topic, "answer": "no", "written": True}])
+            self.rescue.written.discard((what, loan))
+            self.now = self._next()
+            return self._finish()
+        changed = False
+        for topic, number in (({"part-release terms": "release_fee", "written refinance offer": "join_fee"}.get(what), fee),
+                              ({"part-release terms": "release_days", "release date": "release_days",
+                                "written refinance offer": "intake_days"}.get(what), days)):
+            if topic is not None and number is not None:
+                changed |= self.rescue.loans[loan][topic] != number
+                if self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": number, "written": True}]):
+                    raise NotNow("the written figure could not be used")
+        if value is not None and what.startswith("accept "):
+            name = what[7:]
+            for info in self.rescue.loans.values():
+                if name in info["items"]:
+                    old, keep = info["items"][name]
+                    changed |= old != value
+                    info["items"][name] = (value, keep)
+                    break
+        if changed:
+            self.rescue.written.discard((what, loan))
+            self.now = self._next()
+            return self._finish()
+        if self.own and "amount" in paper_fields(what):
             if amount is None:
                 raise NotNow("the amount on the paper is missing")
             self.quoted.pop(loan, None)
@@ -268,6 +303,10 @@ class Call:
         self.now = self._next()
         if self.own and self._conditions() != before:  # the paper settled one, so the plan reads differently
             self._finish()
+
+    def _paper_conditions(self, loan, what):
+        return [key for _, key, paper in self._yeses(self.rescue.best_plan())
+                if paper == (what, loan) and self.rescue.said.get(key) == "yes_if"]
 
     def undo(self):
         if not self.past:

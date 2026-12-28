@@ -61,7 +61,8 @@ def letters(page):
         assert letter["translated"] and "[Loan number]" in letter["english"], letter
     offered = [(x["loan"], x["kind"]) for x in page["letters"]]
     while todo := [x for x in page["letters"] if x["next_topic"]]:
-        page = move(page, "written", loan=todo[0]["loan"], what=todo[0]["next_topic"])
+        page = move(page, "written", loan=todo[0]["loan"], what=todo[0]["next_topic"],
+                    **({"condition_result": "met"} if todo[0]["condition_required"] else {}))
     return offered, page["status"]
 
 

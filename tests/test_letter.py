@@ -202,7 +202,7 @@ def test_api_letters_reach_ready_to_start(monkeypatch):
 
     while page.now["next"]["action"] == "get_written":
         n = page.now["next"]
-        page.send("/written", loan=n["loan"], what=n["topic"])
+        page.send("/written", loan=n["loan"], what=n["topic"], condition_result="met")
     assert page.now["status"] == "ready_to_start"
     assert all(x["confirmed"] for x in page.now["letters"])
     assert letters_for(main.sessions.get(page.now["id"]).call)[0]["confirmed"] is True

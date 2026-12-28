@@ -28,6 +28,8 @@ export type LetterItem = {
   next_topic: string | null;
   /** The visitor marks this one as confirmed by typing the amount the lender wrote. */
   asks_amount: boolean;
+  condition_required: boolean;
+  fields: ("amount" | "fee" | "days" | "value")[];
   /** An amount the lender wrote that the plan can't use. */
   quoted: number | null;
 };

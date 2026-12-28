@@ -12,7 +12,19 @@ from engine.session import family_cover
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.wording import rupees
 
-NAMES_A_SUM = {"exact amount due", "payoff quote"}  # papers a visitor marks as confirmed by typing the amount on them
+PAPER_FIELDS = {
+    "exact amount due": ("amount",),
+    "payoff quote": ("amount",),
+    "part-release terms": ("fee", "days"),
+    "release date": ("days",),
+    "written refinance offer": ("fee", "days"),
+}
+
+
+def paper_fields(what: str) -> tuple[str, ...]:
+    return ("value",) if what.startswith("accept ") else PAPER_FIELDS.get(what, ())
+CONDITION_EN = 'You told us that your yes depends on the condition “{1}”. Please tell us in writing whether this condition has been met.'
+CONDITION_TA = "இந்த ஒப்புதலுக்கு “{1}” என்ற நிபந்தனை இருப்பதாக நீங்கள் தெரிவித்தீர்கள். அந்த நிபந்தனை நிறைவேறியுள்ளதா என்பதை எழுத்துப்பூர்வமாகத் தெரிவிக்கவும்."
 BLANK = re.compile(r"\{\d+\}")
 
 LANGUAGES = {
@@ -289,7 +301,9 @@ def letters_for(call) -> list[dict]:
             "title": _title_for(keys),
             "confirmed": confirmed,
             "next_topic": next_topic,
-            "asks_amount": call.own and next_topic in NAMES_A_SUM,
+            "asks_amount": bool(call.own and next_topic and "amount" in paper_fields(next_topic)),
+            "fields": list(paper_fields(next_topic)) if next_topic else [],
+            "condition_required": bool(next_topic and call._paper_conditions(loan, next_topic)),
             "quoted": call.quoted.get(loan),
         })
     for loan in rescue.best_plan()["unfixed"]:
@@ -301,12 +315,14 @@ def letters_for(call) -> list[dict]:
                 "confirmed": False,
                 "next_topic": None,
                 "asks_amount": False,
+                "fields": [],
+                "condition_required": False,
                 "quoted": None,
             })
     return out
 
 
-def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
+def draft_letter(client, rescue, loan: str, language: str = "ta-IN", conditions=()) -> dict:
     """Build English and translated confirmation letter text for one lender."""
     p = rescue.best_plan()
     grouped = dict(_grouped_needs(rescue))
@@ -336,12 +352,23 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
                 tr_para = _translated(client, key, language)
             except Exception:  # noqa: BLE001 - fall back to English only on any translation failure
                 translated_parts = None
+            else:
+                if not check_paragraph(en_para, tr_para, language):
+                    translated_parts = None
+                else:
+                    tr_values = _values_for(key, rescue, loan, topics, english=False)
+                    translated_parts.append(_fill(tr_para, tr_values))
+        topic_for = {"take_jewel": "takes", "part_release": "frees", "combine": "joins"}.get(key)
+        for c in conditions:
+            if c["loan"] != loan or c["topic"] != topic_for or c["state"] not in ("unknown", "pending"):
                 continue
-            if not check_paragraph(en_para, tr_para, language):
-                translated_parts = None
-                continue
-            tr_values = _values_for(key, rescue, loan, topics, english=False)
-            translated_parts.append(_fill(tr_para, tr_values))
+            text = c["text"] or "[what the condition is]"
+            english_parts.append(_fill(CONDITION_EN, [text]))
+            if translated_parts is not None:
+                if language == "ta-IN":
+                    translated_parts.append(_fill(CONDITION_TA, [text]))
+                else:
+                    translated_parts = None  # no purchased translation of the new paragraph yet
 
     lang_name, html_lang = (LANGUAGES[language][0], LANGUAGES[language][1]) if language in LANGUAGES else ("English", "en")
     english_only = translated_parts is None

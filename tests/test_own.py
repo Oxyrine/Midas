@@ -298,7 +298,8 @@ def test_the_page_can_tell_a_hope_from_a_yes_and_a_yes_from_paper(http):
     assert firm(page) == {"A": "said", "B": "hoped", "C": None}  # B is covered by cash, and nobody has said how much is due
     while page.now["next"]["action"] == "get_written":
         due = page.now["plan"]["pay"].get(page.now["next"]["loan"])
-        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due)
+        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due,
+                  condition_result="met")
     assert firm(page) == {"A": "written", "B": "written", "C": None} and page.now["status"] == "ready_to_start"
 
 
@@ -414,11 +415,29 @@ def test_a_condition_is_settled_by_a_plain_yes(http):
     assert "is enough now" in page.now["say"][0]["meaning"]
 
 
+def test_written_condition_requires_an_outcome_and_refusal_replans(http):
+    page = with_a_condition(http, "Manager must approve the bangle valuation")
+    draft = http.post(page.url + "/letter", json={"loan": "A"}).json()
+    assert "Manager must approve the bangle valuation" in draft["english"]
+    assert "Manager must approve the bangle valuation" in draft["translated"]
+    while page.now["next"]["action"] == "get_written":
+        loan, what = page.now["next"]["loan"], page.now["next"]["topic"]
+        item = next(x for x in page.now["letters"] if x["loan"] == loan)
+        if item["condition_required"]:
+            page.send("/written", ok=409, loan=loan, what=what)
+            page.send("/written", loan=loan, what=what, condition_result="refused")
+            break
+        page.send("/written", loan=loan, what=what, amount=page.now["plan"]["pay"].get(loan))
+    assert page.now["conditions"][0]["state"] == "refused"
+    assert ["bangle2", "C", "A"] not in page.now["plan"]["moves"]
+
+
 def test_a_condition_is_settled_by_the_lenders_paper(http):
     page = with_a_condition(http)
     while page.now["next"]["action"] == "get_written":
         due = page.now["plan"]["pay"].get(page.now["next"]["loan"])
-        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due)
+        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due,
+                  condition_result="met")
     assert page.now["conditions"][0]["state"] == "written" and firm(page)["A"] == "written" and page.now["status"] == "ready_to_start"
     assert "is enough now" in page.now["say"][0]["meaning"]
 
