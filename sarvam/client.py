@@ -136,17 +136,17 @@ class Sarvam:
         return self._sdk
 
     # ---- the products --------------------------------------------------
-    def hear(self, audio, seconds, language=None, mime="audio/webm", mode="codemix"):
-        """Saaras v4. One clip, 30 seconds at most. language=None lets Sarvam detect it."""
+    def hear(self, audio, seconds, language=None, mime="audio/webm", mode="codemix", keyterms=KEYTERMS):
+        """Saaras v4. One clip, 30 seconds at most. language=None lets Sarvam detect it. keyterms: words it should listen for."""
         file = clip(audio, seconds, mime)
-        extra = {"language_code": language} if language else {}
+        extra = ({"language_code": language} if language else {}) | ({"keyterms": keyterms} if keyterms else {})
 
         def run():
             r = self.sdk.speech_to_text.transcribe(file=file, model="saaras:v4", mode=mode,
-                                                   keyterms=KEYTERMS, request_options=FAST, **extra)
+                                                   request_options=FAST, **extra)
             return {"text": r.transcript, "language": r.language_code, "request_id": getattr(r, "request_id", None)}
         cost = seconds / 60 * PRICE["stt_min"]
-        return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, KEYTERMS], cost, run, lambda _: cost)
+        return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, keyterms], cost, run, lambda _: cost)
 
     def chat(self, messages, schema=None, model="sarvam-105b", max_tokens=400, cache=False, quick=False):
         """Sarvam 105B, through Token Factory (/v2). With a schema the answer is a dict; check it again with Pydantic."""

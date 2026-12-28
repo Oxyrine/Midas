@@ -3,6 +3,7 @@
 The report, from saved results (free):  uv run python -X utf8 scripts/speech.py
 What is not bought yet, and its price:  uv run python -X utf8 scripts/speech.py price
 Buy it (say the price and ask first):   SARVAM_MODE=record uv run --with miniaudio --env-file .env python -X utf8 scripts/speech.py buy
+The very noisy clips once more, without the list of words Saaras is asked to listen for: the same with "without".
 
 The voices are Bulbul's, not people's, and the noise is mixed in by code, so real calls will score lower. Each call's request ID is saved
 with its answer and in the local ledger, so Sarvam's support can trace it. The milliseconds are the whole round trip from our machine: Sarvam reports no time of its own.
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from api.main import EXAMPLE, TO_MEENA
-from sarvam.client import PRICE, NotRecorded, Sarvam
+from sarvam.client import KEYTERMS, PRICE, NotRecorded, Sarvam
 from sarvam.wording import spoken
 from scripts.hearing_test import READING, _average, _word_score
 from scripts.score import mark, midas
@@ -32,6 +33,7 @@ LINES = {  # language: (code, voice, {set of lines: their ids}). Most hold an am
 NOISE = {"clean": None, "noisy, 10 dB": 10, "very noisy, 0 dB": 0}  # how much louder the lender is than the people behind
 RATE = 16_000
 RESULTS = ROOT / "data/speech_scores.json"
+WITHOUT = ROOT / "data/speech_without_list.json"
 LETTERS_A_SECOND = 8
 
 
@@ -83,7 +85,7 @@ def price(client):
     return speech, hearing, READING * len(NOISE) * len(list(rows()))
 
 
-def buy(client):
+def buy(client, noises=tuple(NOISE), keyterms=KEYTERMS, results=None):
     import miniaudio  # only here: the results are read without it
     lines, clips, out = list(rows()), {}, []
     for r in lines:
@@ -93,15 +95,16 @@ def buy(client):
         voice = clips[r["language"], r["line"]]
         # people speaking the other language, so that no word of theirs could belong to the line
         others = [clips[x["language"], x["line"]] for x in lines if x["language"] != r["language"]]
-        for noise, db in NOISE.items():
+        for noise in noises:
+            db = NOISE[noise]
             samples = voice if db is None else mix(voice, random.Random(r["line"]).sample(others, 4), db, r["line"])
             seconds = len(samples) / RATE
-            heard = client.hear(wav(samples), seconds, mime="audio/wav")
+            heard = client.hear(wav(samples), seconds, mime="audio/wav", keyterms=keyterms)
             midas(client, r["question"], heard["text"])  # saved, so that the report is free
             paid = next(x for x in map(json.loads, client.book.read_text(encoding="utf-8").splitlines()) if x.get("request_id") == heard["request_id"])
             out.append({"language": r["language"], "line": r["line"], "noise": noise, "seconds": round(seconds, 2), "ms": paid["ms"],
                         "credits": paid["credits"], "at": paid["at"], "heard": heard["text"], "as": heard["language"]})
-    RESULTS.write_text(json.dumps(out, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    (results or RESULTS).write_text(json.dumps(out, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
 
 
 def report(results, client):
@@ -111,6 +114,8 @@ def report(results, client):
     for language in LINES:
         for noise in NOISE:
             of = [x for x in results if (x["language"], x["noise"]) == (language, noise)]
+            if not of:
+                continue
             tally, scores = Counter(), []
             for x in of:
                 r = lines[language, x["line"]]
@@ -134,7 +139,10 @@ def main(job="report"):
         before = client.spent()
         buy(client)
         print(f"{client.spent() - before:.2f} credits spent by our own count.")
-    print("\n".join(report(json.loads(RESULTS.read_text(encoding="utf-8")), Sarvam(client.dir, mode="replay"))))
+    if job == "without":
+        client.limit = min(client.limit, client.spent() + 0.8)
+        buy(client, list(NOISE)[-1:], [], WITHOUT)
+    print("\n".join(report(json.loads((WITHOUT if job == "without" else RESULTS).read_text(encoding="utf-8")), Sarvam(client.dir, mode="replay"))))
 
 
 if __name__ == "__main__":

@@ -171,17 +171,30 @@ are Bulbul's and code mixed in the noise, so this is synthetic speech. People on
 - Tamil held up at 10 dB and broke at 0 dB: four of 11 answers were wrong, three of them because of the noise. No refusal or "I must ask" became a yes.
 - **The worst miss:** at 0 dB "we can take it after a check" in Tamil came back as "after a release", so the condition was lost and Midas heard a plain yes.
   The page shows what was heard, and the letter still asks for written confirmation, but nothing flagged the condition.
-- In that noise Saaras wrote "part-release", "release" or "loan close" five times where nobody had said it, and once in clean speech too. They are on the list of words we ask it to
-  listen for, which may be why. We haven't tested it without the list.
+- In that noise Saaras wrote "part-release", "release" or "loan close" five times where nobody had said it, and once in clean speech too. They are on
+  the list of words we ask it to listen for, and the list is why: see below.
 - The table scores facts, not every word. At 0 dB "the jewel will come in two days" in Tamil came back as "in 2 days ... it won't", and still counts as right
   because Midas had asked only for the days.
 - Saaras named the language correctly on all 66 clips. Hindi lines hold nine amounts and Tamil lines only four, so the amount scores aren't comparable.
+
+**Without the word list.** The 22 very noisy clips were heard once more the same day, without the list and with nothing else changed:
+
+| Speech | Clips | Words heard | Amounts right | Answers right | Wrong yes used | Conditions taken as a plain yes | Wrong amounts | Median | Slowest |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hindi, very noisy, 0 dB | 11 | 93% | 9 of 9 | 10 of 11 | 0 | 0 | 0 | 138 ms | 593 ms |
+| Tamil, very noisy, 0 dB | 11 | 62% | 2 of 4 | 7 of 11 | 0 | 1 | 1 | 158 ms | 178 ms |
+
+- All five invented words went away, so the list put them there.
+- It made no difference to what Midas decided: 17 of 22 answers right both times, and the same five wrong. The lost condition stayed lost, because
+  "check" was then heard as "link". The noise hid the word, not the list.
+- One amount fewer counts as right, because Midas blocked that reply and opened the answer buttons. The fee itself was heard correctly.
+- We kept the list. Clean and mildly noisy speech without it haven't been measured, and 22 clips heard once are too few to change it on.
 
 **Time.** The round trip from our machine took 166 ms at the median, 268 ms at the slowest 5% and 584 ms at the slowest, one clip at a time. Sarvam's
 documentation offers no server time, so none is confirmed by them. Its request ID is saved with each of the 66 answers.
 
 **Cost.** By our own count the run took 3.44 credits: 1.63 to hear 199 seconds, 1.38 to make the voices and 0.42 to read the replies. That is Sarvam's
-published ₹0.49 a minute times the clips' length. If each clip is rounded up to a whole second, hearing comes to 1.91. Speech to text returns no charge, and
+published ₹0.49 a minute times the clips' length. If each clip is rounded up to a whole second, hearing comes to 1.91. The 22 clips without the list took 0.67 more. Speech to text returns no charge, and
 we haven't yet checked this against the dashboard.
 
 ## Not measured

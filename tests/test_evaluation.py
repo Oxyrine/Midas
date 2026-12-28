@@ -48,5 +48,6 @@ def test_the_made_up_notices():
 
 
 def test_the_speech_scores_are_as_written():
-    results = json.loads(speech.RESULTS.read_text(encoding="utf-8"))
-    assert "\n".join(speech.report(results, Sarvam(speech.ROOT / "recordings", mode="replay"))) in DOC
+    for scores in (speech.RESULTS, speech.WITHOUT):
+        results = json.loads(scores.read_text(encoding="utf-8"))
+        assert "\n".join(speech.report(results, Sarvam(speech.ROOT / "recordings", mode="replay"))) in DOC
