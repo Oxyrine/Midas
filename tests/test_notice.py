@@ -24,9 +24,21 @@ class FakeNoticeClient(Sarvam):
         return {"fields": self.fields}
 
 
+def figures(result):
+    return {k: v for k, v in result.items() if k not in ("lines", "check")}
+
+
 def test_sample_notice_replay():
     result = from_notice(Sarvam(mode="replay"), SAMPLE.read_bytes(), "image/png")
-    assert result == {
+    assert result["lines"] == {
+        "gold_value": "Present value of gold Rs 1,50,000",  # the same figure as the balance, told apart by its words
+        "owed": "Amount owed today Rs 1,50,000",
+        "demand": "Amount to be paid now Rs 22,500",
+        "deadline_days": "Pay within 14 working days",
+        "limit": "Loan-to-value limit 85%",
+    }
+    assert result["check"] == {}  # nothing in the sample is doubtful
+    assert figures(result) == {
         "lender": "Lender A Gold Loans",
         "jewel": "necklace",
         "gold_value": 150_000,
@@ -48,7 +60,7 @@ def test_numbers_not_in_text_are_dropped():
         "deadline_days": 14,
         "limit": 85,
     })
-    assert from_notice(fake, PNG, "image/png") == {
+    assert figures(from_notice(fake, PNG, "image/png")) == {
         "lender": "Demo Lender",
         "jewel": "ring",
         "gold_value": None,
@@ -61,7 +73,7 @@ def test_numbers_not_in_text_are_dropped():
 
 def test_missing_fields_stay_empty():
     fake = FakeNoticeClient({"text": "Short notice with no figures."})
-    assert from_notice(fake, PNG, "image/png") == {
+    assert figures(from_notice(fake, PNG, "image/png")) == {
         "lender": None,
         "jewel": None,
         "gold_value": None,
@@ -70,6 +82,43 @@ def test_missing_fields_stay_empty():
         "deadline_days": None,
         "limit": None,
     }
+
+
+def read(text, **fields):
+    return from_notice(FakeNoticeClient({"text": text} | fields), PNG, "image/png")
+
+
+def test_a_payment_asked_for_is_not_the_balance():
+    got = read("Pay Rs 22,500 now to regularise your account.", demand=22_500)
+    assert got["owed"] is None and "does not say what you still owe" in got["check"]["owed"]
+    got = read("Pay Rs 22,500 now to regularise your account.", demand=22_500, owed=22_500)  # the reader used it twice
+    assert "only the payment" in got["check"]["owed"]
+    # a lender that calls in the whole loan prints the figure twice, and that is no mistake
+    got = read("Balance Rs 60,000. Pay Rs 60,000 now.", demand=60_000, owed=60_000)
+    assert "owed" not in got["check"]
+
+
+def test_two_day_counts_or_two_dates_need_a_look():
+    got = read("Pay within 14 working days. Auction after 7 working days.", deadline_days=14)
+    assert got["lines"]["deadline_days"] == "Pay within 14 working days"
+    assert "14" in got["check"]["deadline_days"] and "7" in got["check"]["deadline_days"]
+    got = read("Notice date 25 December 2026. Pay by 08/01/2027.")
+    assert "25 December 2026" in got["check"]["deadline_days"] and "08/01/2027" in got["check"]["deadline_days"]
+    assert read("Notice date 25 December 2026. Pay within 14 working days.", deadline_days=14)["check"] == {}
+    assert "working days" in read("Pay within 14 days.", deadline_days=14)["check"]["deadline_days"]
+
+
+def test_a_figure_that_looks_ten_times_too_big_needs_a_look():
+    text = "Value of gold Rs {}. Amount owed Rs {}. Pay Rs {} now."
+    assert "gold_value" in read(text.format("15,00,000", "1,50,000", "22,500"), gold_value=1_500_000, owed=150_000, demand=22_500)["check"]
+    assert "owed" in read(text.format("1,50,000", "15,00,000", "22,500"), gold_value=150_000, owed=1_500_000, demand=22_500)["check"]
+    assert "demand" in read(text.format("1,50,000", "1,50,000", "2,25,000"), gold_value=150_000, owed=150_000, demand=225_000)["check"]
+    assert read(text.format("1,50,000", "1,50,000", "22,500"), gold_value=150_000, owed=150_000, demand=22_500)["check"] == {}
+
+
+def test_the_source_line_is_short_even_without_capitals():
+    got = read("dear sir we write to tell you about the loan and that the balance still owed is rs 60,000 today", owed=60_000)
+    assert got["lines"]["owed"].endswith("owed is rs 60,000") and len(got["lines"]["owed"].split()) <= 8
 
 
 def test_sample_notice_endpoint_does_not_change_session(monkeypatch):

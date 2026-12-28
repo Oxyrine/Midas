@@ -7,6 +7,7 @@ import json
 import re
 
 from engine.session import heard_numbers
+from engine.trace import odd
 
 LEAST_IMAGE = 64
 IMAGE_EXTS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
@@ -100,7 +101,59 @@ def from_notice(client, data: bytes, mime: str = "image/png") -> dict:
     fields = raw.get("fields") if isinstance(raw, dict) else None
     if not isinstance(fields, dict):
         fields = {}
-    return _checked(fields, fields.get("text") if isinstance(fields.get("text"), str) else "")
+    text = fields.get("text") if isinstance(fields.get("text"), str) else ""
+    out = _checked(fields, text)
+    return out | {"lines": _lines(out, text), "check": _doubts(out, text)}
+
+
+# the words a notice prints beside each figure, to tell two equal figures apart
+BESIDE = {
+    "gold_value": r"value|worth|gold",
+    "owed": r"owed|owing|outstanding|balance|loan amount|total due",
+    "demand": r"pay|paid|remit|deposit|now",
+    "deadline_days": r"within|pay|days",
+    "limit": r"limit|ltv|loan.to.value",
+}
+FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?(?:\s*%|\s+(?:(?:working|business|calendar)\s+)?days)?", re.IGNORECASE)
+DAYS = re.compile(r"(\d+)\s+((?:working|business)\s+)?days", re.IGNORECASE)
+DATE = re.compile(r"\b\d{1,2}(?:[/.-]\d{1,2}[/.-]|(?:st|nd|rd|th)?\s+[A-Za-z]{3,9},?\s+)\d{2,4}\b")
+
+
+def _lines(out: dict, text: str) -> dict:
+    """The few words of the notice that each figure was read from, so a visitor can find it on the paper."""
+    places, end = [], 0
+    for m in FIGURE.finditer(text):
+        before = re.split(r"[.;:|\n]\s", text[end:m.start()])[-1].split()[-7:]
+        starts = [n for n, w in enumerate(before) if w[0].isupper() and not re.match(r"(?:Rs|INR)\b", w)]
+        places.append((int(re.match(r"[\d,]+", m[0])[0].replace(",", "")), " ".join([*before[starts[-1] if starts else 0:], m[0]])))
+        end = m.end()
+    lines = {}
+    for name, beside in BESIDE.items():
+        found = [line for number, line in places if number == out[name] and out[name] is not None]
+        if found:
+            lines[name] = max(found, key=lambda line: len(re.findall(beside, line, re.IGNORECASE)))
+    return lines
+
+
+def _doubts(out: dict, text: str) -> dict:
+    """Why a visitor should look at a box again. Never changes a figure."""
+    doubts = {}
+    if out["demand"] and out["owed"] is None:
+        doubts["owed"] = "The notice asks for a payment but does not say what you still owe. Ask the lender for the full amount."
+    elif out["demand"] and out["owed"] == out["demand"] and heard_numbers(text).count(out["owed"]) < 2:
+        doubts["owed"] = "This may be only the payment asked for, and not all you owe. Ask the lender for the full amount."
+    days = DAYS.findall(text)
+    counts, dates = list(dict.fromkeys(n for n, _ in days)), list(dict.fromkeys(DATE.findall(text)))
+    if len(counts) > 1:
+        doubts["deadline_days"] = f"The notice gives more than one number of days: {' and '.join(counts)}. Check which one is for paying."
+    elif out["deadline_days"] is None and len(dates) > 1:
+        doubts["deadline_days"] = f"The notice gives dates: {' and '.join(dates)}. Count the working days left until the last day to pay."
+    elif out["deadline_days"] is not None and days and not days[0][1]:
+        doubts["deadline_days"] = "The notice does not say working days. Leave out Sundays and bank holidays when you count."
+    slipped = odd(out["gold_value"], out["owed"], out["demand"])
+    if slipped:
+        doubts.setdefault(slipped, "This looks out of line with the other figures. Check the number of zeros against the paper.")
+    return doubts
 
 
 def from_voice(client, audio: bytes, seconds: float, mime: str) -> dict:

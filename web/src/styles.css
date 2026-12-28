@@ -388,6 +388,11 @@ input[type="file"]::file-selector-button {
 .household fieldset.choices { gap: 0.25rem; padding: 0; }
 .choices legend { font-size: 1.125rem; }
 .choices .row { gap: 0 1.5rem; }
+.household .origin { display: block; }
+.origin.review { justify-self: start; padding: 0 0.375rem; border-radius: 4px; background: #efe7da; color: #0b241c; font-weight: 700; }
+.source { padding-top: 0.25rem; font-size: 0.9375rem; line-height: 1.35; color: var(--soft); }
+.fields:has(.origin) { align-items: start; }
+.fields:has(.origin) > .row { padding-top: 3rem; }
 .rate { display: grid; gap: 0.375rem; max-width: 24rem; }
 .jewels { grid-template-columns: 1.2fr 1fr auto; }
 .fields + .fields:not(.jewels) { padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -700,6 +705,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .pledges table { font-size: 1.0625rem; }
   .pledges :is(th, td) { padding-right: 0.625rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields:has(.origin) { grid-template-columns: minmax(0, 1fr); }
+  .fields:has(.origin) > .row { padding-top: 0; }
   .jewels > .row { grid-column: 1 / -1; justify-content: space-between; }
   .household fieldset { padding: 1rem; }
   .loan .owes { flex: 1 0 100%; margin: 0; }

@@ -198,3 +198,43 @@ def test_a_refresh_in_the_middle_of_a_question(page):
     asked = page.locator("#call-title").inner_text()
     page.reload()
     expect(page.locator("#call-title")).to_have_text(asked)
+
+
+def test_a_notice_fills_the_form_and_keeps_what_was_typed(page):
+    enter(page, [(140_000, [("Chain", 60_000, False), ("Ring", 20_000, True)], None)], submit=False)
+    press(page, "Try it with a sample notice")
+    loan = page.locator("fieldset.white").first
+    expect(loan.get_by_label("Gold you pledged").first).to_have_value("necklace")
+    expect(loan.get_by_label("What you still owe")).to_have_value("150000")
+    expect(loan).to_contain_text("The notice says “Amount owed today Rs 1,50,000”. You had typed ₹1,40,000.")
+    expect(loan.get_by_label("Gold you pledged").nth(1)).to_have_value("Ring")  # the notice names one jewel, the loan has two
+    owed = loan.locator("label", has_text="What you still owe")
+    expect(owed).to_contain_text("Read from the notice")
+    owed.locator("input").fill("145000")
+    expect(owed).to_contain_text("Entered by you")
+    press(page, "See what I need to pay")
+    expect(page.locator(".pledges")).to_contain_text("₹1,45,000")
+
+
+def test_a_notice_with_no_balance_asks_for_it(page):
+    page.route("**/notice/sample", lambda route: route.fulfill(json={
+        "lender": None, "jewel": None, "gold_value": None, "owed": None, "demand": 22_500, "deadline_days": None, "limit": None,
+        "lines": {"demand": "Pay Rs 22,500"}, "check": {"owed": "The notice asks for a payment but does not say what you still owe."}}))
+    enter(page, [("", [("Chain", 60_000, False)], None)], submit=False)
+    press(page, "Try it with a sample notice")
+    loan = page.locator("fieldset.white").first
+    expect(loan.locator("label", has_text="What you still owe")).to_contain_text("Needs review")
+    expect(loan).to_contain_text("does not say what you still owe")
+    expect(loan.locator("label", has_text="Working days left")).to_contain_text("Assumed")
+    expect(loan.get_by_label("Its value today")).to_have_value("60000")
+    expect(loan.locator("label", has_text="Its value today")).to_contain_text("Entered by you")
+
+
+def test_a_failed_reading_loses_nothing(page):
+    page.route("**/notice/sample", lambda route: route.fulfill(status=503, json={"detail": "down"}))
+    enter(page, LOANS[1:2], submit=False)
+    press(page, "Try it with a sample notice")
+    expect(page.get_by_role("alert")).to_contain_text("Your entered figures are still here.")
+    expect(page.get_by_label("What you still owe")).to_have_value("60000")
+    press(page, "See what I need to pay")
+    expect(page.locator(".pledges")).to_contain_text("₹60,000")

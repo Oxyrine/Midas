@@ -93,3 +93,14 @@ def too_late(loans, cash, p):
         return None
     move = slowest(loans, ideal)
     return move if move and move["left"] < move["needed"] else None
+
+
+def odd(value, owed, demand):
+    """Which figure on a notice looks as if a digit slipped, or None. A lender lends less than the gold is worth."""
+    if owed and demand and demand > owed:
+        return "demand"
+    if value and owed and owed >= 3 * value:
+        return "owed"
+    if value and owed and value >= 8 * owed:
+        return "gold_value"
+    return None

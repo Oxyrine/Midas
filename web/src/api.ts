@@ -166,6 +166,9 @@ export type NoticeFields = {
   demand: number | null;
   deadline_days: number | null;
   limit: number | null;
+  /** From a notice only: the words each figure was read from, and why a box needs another look. */
+  lines?: Partial<Record<keyof NoticeFields, string>>;
+  check?: Partial<Record<keyof NoticeFields, string>>;
 };
 
 /** gone: the call no longer exists. page: the state as it is now, when a click came too late. */
