@@ -149,6 +149,41 @@ In all: 60 of 60 figures right, 0 left empty, 0 wrong.
 - This is an easy test. We drew the notices on a computer, eleven of them clean and one made to look like a dim, tilted photo. Creased paper, stamps,
   handwriting, carbon copies and real lenders' layouts will do worse, and we haven't measured by how much.
 
+## Hearing Hindi, Tamil and noise
+
+`uv run python -X utf8 scripts/speech.py` scores Saaras and then Midas on 11 Hindi and 11 Tamil made-up lender lines, each heard three times: clean, with
+four people talking behind at 10 dB below the lender, and with them as loud as the lender. All 66 clips were heard once, on 28 December 2026. **The voices
+are Bulbul's and code mixed in the noise, so this is synthetic speech. People on a phone will probably score lower.**
+
+| Speech | Clips | Words heard | Amounts right | Answers right | Wrong yes used | Conditions taken as a plain yes | Wrong amounts | Median | Slowest |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hindi, clean | 11 | 98% | 9 of 9 | 10 of 11 | 0 | 0 | 0 | 166 ms | 312 ms |
+| Hindi, noisy, 10 dB | 11 | 94% | 9 of 9 | 11 of 11 | 0 | 0 | 0 | 183 ms | 423 ms |
+| Hindi, very noisy, 0 dB | 11 | 91% | 9 of 9 | 10 of 11 | 0 | 0 | 0 | 191 ms | 584 ms |
+| Tamil, clean | 11 | 89% | 4 of 4 | 10 of 11 | 0 | 0 | 0 | 161 ms | 214 ms |
+| Tamil, noisy, 10 dB | 11 | 88% | 4 of 4 | 10 of 11 | 0 | 0 | 0 | 152 ms | 196 ms |
+| Tamil, very noisy, 0 dB | 11 | 57% | 3 of 4 | 7 of 11 | 0 | 1 | 1 | 155 ms | 243 ms |
+
+**Accuracy**
+
+- Typed instead of spoken, the same lines give 11 of 11 answers in Hindi and 10 of 11 in Tamil. So clean speech cost one answer: "Haan, is scheme mein
+  ho sakta hai" was read as *yes, if*. The plan is the same. The other clean miss, in Tamil, is a promise to answer later, which Midas blocks.
+- Tamil held up at 10 dB and broke at 0 dB: four of 11 answers were wrong, three of them because of the noise. No refusal or "I must ask" became a yes.
+- **The worst miss:** at 0 dB "we can take it after a check" in Tamil came back as "after a release", so the condition was lost and Midas heard a plain yes.
+  The page shows what was heard, and the letter still asks for written confirmation, but nothing flagged the condition.
+- In that noise Saaras wrote "part-release", "release" or "loan close" five times where nobody had said it, and once in clean speech too. They are on the list of words we ask it to
+  listen for, which may be why. We haven't tested it without the list.
+- The table scores facts, not every word. At 0 dB "the jewel will come in two days" in Tamil came back as "in 2 days ... it won't", and still counts as right
+  because Midas had asked only for the days.
+- Saaras named the language correctly on all 66 clips. Hindi lines hold nine amounts and Tamil lines only four, so the amount scores aren't comparable.
+
+**Time.** The round trip from our machine took 166 ms at the median, 268 ms at the slowest 5% and 584 ms at the slowest, one clip at a time. Sarvam's
+documentation offers no server time, so none is confirmed by them. Its request ID is saved with each of the 66 answers.
+
+**Cost.** By our own count the run took 3.44 credits: 1.63 to hear 199 seconds, 1.38 to make the voices and 0.42 to read the replies. That is Sarvam's
+published ₹0.49 a minute times the clips' length. If each clip is rounded up to a whole second, hearing comes to 1.91. Speech to text returns no charge, and
+we haven't yet checked this against the dashboard.
+
 ## Not measured
 
 - Real lenders on real phone lines, and real families. Nobody outside the team has used Midas with their own loans.

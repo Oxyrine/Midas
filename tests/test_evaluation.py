@@ -1,11 +1,12 @@
 """The numbers in docs/evaluation.md are the ones the scripts give today."""
+import json
 from pathlib import Path
 
 import pytest
 
 from engine.planner import demo, plan
-from sarvam.client import NotRecorded
-from scripts import baseline, notices, score
+from sarvam.client import NotRecorded, Sarvam
+from scripts import baseline, notices, score, speech
 
 DOC = Path("docs/evaluation.md").read_text(encoding="utf-8")
 
@@ -44,3 +45,8 @@ def test_the_made_up_notices():
     except NotRecorded:
         pytest.skip("the readings are not bought yet")
     assert "\n".join(notices.report(rows)) in DOC
+
+
+def test_the_speech_scores_are_as_written():
+    results = json.loads(speech.RESULTS.read_text(encoding="utf-8"))
+    assert "\n".join(speech.report(results, Sarvam(speech.ROOT / "recordings", mode="replay"))) in DOC

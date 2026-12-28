@@ -4,8 +4,8 @@ The report, from saved results (free):  uv run python -X utf8 scripts/speech.py
 What is not bought yet, and its price:  uv run python -X utf8 scripts/speech.py price
 Buy it (say the price and ask first):   SARVAM_MODE=record uv run --with miniaudio --env-file .env python -X utf8 scripts/speech.py buy
 
-The voices are Bulbul's, not people's, and the noise is mixed in by code, so real calls will score lower. Each call's request ID is in the
-local ledger, for Sarvam's support or dashboard. The milliseconds are the whole round trip from our machine: Sarvam reports no time of its own.
+The voices are Bulbul's, not people's, and the noise is mixed in by code, so real calls will score lower. Each call's request ID is saved
+with its answer and in the local ledger, so Sarvam's support can trace it. The milliseconds are the whole round trip from our machine: Sarvam reports no time of its own.
 Credits are the clip's length at the published price. Only Settings > Usage on the dashboard shows what was charged."""
 import array
 import io
@@ -106,8 +106,8 @@ def buy(client):
 
 def report(results, client):
     lines = {(r["language"], r["line"]): r for r in rows()}
-    table = ["| Speech | Clips | Words heard | Amounts right | Answers right | Wrong yes used | Wrong amounts | Language named right | Median | Slowest | Credits a minute |",
-             "| --- " * 11 + "|"]
+    table = ["| Speech | Clips | Words heard | Amounts right | Answers right | Wrong yes used | Conditions taken as a plain yes | Wrong amounts | Median | Slowest |",
+             "| --- " * 10 + "|"]
     for language in LINES:
         for noise in NOISE:
             of = [x for x in results if (x["language"], x["noise"]) == (language, noise)]
@@ -117,10 +117,8 @@ def report(results, client):
                 mark([tuple(f) for f in r["facts"]], *midas(client, r["question"], x["heard"]), tally)
                 scores.append(_word_score(r["say"], x["heard"]))
             ms = sorted(x["ms"] for x in of)
-            named = sum(x["as"] == LINES[language][0] for x in of)
-            rate = sum(x["credits"] for x in of) / sum(x["seconds"] for x in of) * 60
             table.append(f"| {language}, {noise} | {len(of)} | {_average(scores):.0%} | {tally['amounts right']} of {tally['amounts']} | {tally['right']} of {len(of)} | "
-                         f"{tally['wrong yes']} | {tally['amounts wrong']} | {named} of {len(of)} | {ms[len(ms) // 2]} ms | {ms[-1]} ms | {rate:.2f} |")
+                         f"{tally['wrong yes']} | {tally['conditions lost']} | {tally['amounts wrong']} | {ms[len(ms) // 2]} ms | {ms[-1]} ms |")
     return table
 
 
@@ -132,7 +130,7 @@ def main(job="report"):
               f"with {client.spent():.2f} in the ledger.")
         return
     if job == "buy":
-        client.limit = min(client.limit, client.spent() + 1.2 * sum(price(client)))
+        client.limit = min(client.limit, client.spent() + sum(price(client)))
         before = client.spent()
         buy(client)
         print(f"{client.spent() - before:.2f} credits spent by our own count.")

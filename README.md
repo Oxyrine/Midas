@@ -203,7 +203,8 @@ The [privacy page](https://midas-gold.onrender.com/privacy/) says this in full.
 
 - Nobody outside the team has tested Midas with real loans, and no real lender has seen a letter.
 - "Confirmed in writing" is what you tell Midas. It never sees the paper.
-- Speech was tested with generated voices, not yet measured with people's.
+- Speech was [measured](docs/evaluation.md#hearing-hindi-tamil-and-noise) with generated voices, not people's. With other people talking as loudly as the lender,
+  four of 11 Tamil answers were misread, and one lost its condition.
 - A yes that depends on a check first is sometimes blocked, and then needs a press.
 - Three loans with three jewels each at most.
 - Your plan comes back only in the browser you used.
