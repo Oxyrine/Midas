@@ -53,7 +53,7 @@ and one real *yes, if*. Fifteen lines are too few to say more.
 Of 30 casual replies with no yes in them ("who gave you my number"), none of the three took one as a yes.
 
 **Time.** From our own record of every paid call: 105B took 0.21 seconds at the median and 0.70 at the slowest 5%, Prism 0.07 and
-0.12, speech to text 0.22 and 0.68, speech 0.54 and 1.43, translation 0.86 and 1.35. The one notice read so far took 5.6 seconds.
+0.12, speech to text 0.22 and 0.68, speech 0.54 and 1.43, translation 0.86 and 1.35. A notice took 5.3 seconds at the median and 10.3 at the slowest, over 13 notices.
 
 ### One failure, in full
 
@@ -120,9 +120,34 @@ Midas covers more loans than both other methods in 167 of 1000 families.
 
 ## Reading notices
 
-One made-up notice has been read so far, all of its figures correctly. Twelve harder ones are drawn in `data/notices/`: running text, no
-balance, two dates, an extra zero, Hindi, a dim tilted photo and more. The expected figures are in `scripts/notices.py`, written down
-before any was read. **They have not been read yet**, so there is no score to report.
+`uv run python -X utf8 scripts/notices.py` scores Document AI and our checks on twelve made-up notices in `data/notices/`. The expected
+figures were written down before any was read, and each notice was read once, on 28 December 2026. Five boxes are scored on each: the gold's value, what
+is owed, the payment asked for, the days and the limit. A box that the notice says nothing about must stay empty.
+
+| Notice | What is hard about it | Right | Left empty | Wrong | Asks for the right review |
+| --- | --- | --- | --- | --- | --- |
+| plain | nothing | 5 | 0 | 0 | yes |
+| letter | running text, no table | 5 | 0 | 0 | yes |
+| no_balance | asks for a payment and never says what is owed | 5 | 0 | 0 | yes |
+| two_dates | two dates and no number of days | 5 | 0 | 0 | yes |
+| extra_zero | a zero too many in the gold's value | 5 | 0 | 0 | yes |
+| two_periods | one time to pay and another to the auction | 5 | 0 | 0 | yes |
+| hindi | in Hindi | 5 | 0 | 0 | yes |
+| photo | a tilted, dim, slightly blurred photo | 5 | 0 | 0 | yes |
+| two_jewels | two jewels, each with a value, and a total | 5 | 0 | 0 | yes |
+| words | amounts written with /- and again in words | 5 | 0 | 0 | yes |
+| calendar_days | days, not working days, and a 75% limit | 5 | 0 | 0 | yes |
+| breakdown | principal, interest and charges before the total | 5 | 0 | 0 | yes |
+
+In all: 60 of 60 figures right, 0 left empty, 0 wrong.
+
+**What this shows, and what it doesn't**
+
+- Midas flagged the missing balance, the two dates, the extra zero, the two time limits and the "20 days" that weren't working days. It raised
+  no false alarm on the other seven.
+- The extra zero was read exactly as printed. Midas doesn't correct a notice, it only asks for another look.
+- This is an easy test. We drew the notices on a computer, eleven of them clean and one made to look like a dim, tilted photo. Creased paper, stamps,
+  handwriting, carbon copies and real lenders' layouts will do worse, and we haven't measured by how much.
 
 ## Not measured
 

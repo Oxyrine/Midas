@@ -126,6 +126,9 @@ Full tables, method and misses: [docs/evaluation.md](docs/evaluation.md). We wro
 The checks cost something: Midas asked for a button press 10 times, and two of those replies were a real "yes, if". It also still loses
 the condition in one Hindi reply. The evaluation shows that failure step by step, and how a visitor corrects it.
 
+**Reading notices.** On twelve made-up notices, one in Hindi and one like a dim, tilted photo, all 60 figures were read correctly, and each of the
+five with something odd in it was flagged for review. We drew them on a computer, so real, creased or handwritten notices will do worse.
+
 **Does Midas decide better?** The same 1,000 made-up families, given to three methods:
 
 | | Pay each alone | Simple sharing | Midas |
@@ -165,7 +168,7 @@ uv run --group browser pytest -q tests/browser      # the page in a real browser
 uv run python -m tests.stress 1000 1                # the planner against a second, separately written search
 ```
 
-On 28 December 2026, 434 tests passed and one was skipped, because it waits for notices that haven't been read yet. They cover:
+On 28 December 2026, all 435 tests passed. They cover:
 
 | Area | What is checked |
 | --- | --- |
