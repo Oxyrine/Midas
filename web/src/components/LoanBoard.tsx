@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
-import { ANSWER, capital, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
+import { ANSWER, capital, FIRM, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
 import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
@@ -62,21 +62,23 @@ export default function LoanBoard({ view }: { view: View }) {
         const closed = plan.close.includes(id);
         const stays = plan.unfixed.includes(id);
         const covered = loan.short > 0 && !stays;
+        const firm = loan.firm ? FIRM[loan.firm] : "";
+        const agreed = loan.firm === "said" || loan.firm === "written"; // green only once a lender has said yes
         const state = joined
-          ? `Moves into ${loansText(view, [plan.join!.to])}`
+          ? `Would move into ${loansText(view, [plan.join!.to])}${firm}`
           : closed
-            ? "Paid off and closed"
+            ? `Would be paid off and closed${firm}`
             : stays
               ? `Stays short by ${rupees(loan.short)}`
               : covered
-                ? "Covered in this plan"
+                ? `Covered${firm}`
                 : `Room for ${rupees(loan.room)}`;
         const said = answers.filter((a) => a.loan === id);
         return (
-          <article key={id} className={covered || joined ? "loan covered" : "loan"}>
+          <article key={id} className={agreed ? "loan covered" : "loan"}>
             <header>
               <h3>{capital(loan.name)} loan</h3>
-              <p className={stays ? "state bad" : covered || joined ? "state good" : "state"}>{state}</p>
+              <p className={stays ? "state bad" : agreed ? "state good" : "state"}>{state}</p>
               {details && (
                 <p className="owes">
                   Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left

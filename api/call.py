@@ -10,6 +10,7 @@ from pathlib import Path
 
 from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
+from sarvam.letter import NAMES_A_SUM
 from sarvam.wording import (
     ASIDE,
     ASIDE_ENGLISH,
@@ -96,6 +97,8 @@ class Call:
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
         self.asides, self.told = {}, None       # (phase, loan, topic, kind) -> how many so far; what Meena was last told and asked
+        self.due = {}                           # loan: the amount to pay when its lender confirmed it
+        self.quoted = {}                        # loan: an amount its lender wrote that the plan can't use
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
         self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
@@ -231,9 +234,28 @@ class Call:
         self._failed(topic)
 
     @change("done")
-    def confirm_written(self, loan, what):
+    def confirm_written(self, loan, what, amount=None):
         if self.now[:3] != ("get_written", loan, what):
             raise NotNow("that is not what is waiting to be written")
+        if self.own and what in NAMES_A_SUM:
+            if amount is None:
+                raise NotNow("the amount on the paper is missing")
+            self.quoted.pop(loan, None)
+            if what == "payoff quote":
+                was = self.rescue.loans[loan]["payoff"]
+                if self.rescue.hear(loan, [{"topic": "payoff", "answer": "info", "amount": amount, "written": True}]):
+                    self.quoted[loan] = amount
+                    return
+                if amount != was:  # a new sum, so perhaps a new plan
+                    if (what, loan) in needs(self.rescue.best_plan(), self.rescue.loans):
+                        self.rescue.written.add((what, loan))
+                    self.now = self._next()
+                    return self._finish()
+            elif amount != self.rescue.best_plan()["pay"][loan]:
+                self.quoted[loan] = amount
+                return
+        if what == "exact amount due":
+            self.due[loan] = self.rescue.best_plan()["pay"][loan]
         self.rescue.written.add((what, loan))
         self.now = self._next()
 
@@ -260,14 +282,19 @@ class Call:
         for loan, topic, label in answers:
             self.rescue.hear(loan, [{"topic": topic, "answer": label, "amount": None}])
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
+        self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
         self.now = self._next()
-        if answers or numbers:
+        if answers or numbers or self.rescue.written:
             self._finish()
         self._start_here()
 
     # ---- what happens next --------------------------------------------------
     def _next(self):
         """rescue.next(), but a number given up on is not asked for again."""
+        pay = self.rescue.best_plan()["pay"]
+        for loan in [i for i, n in self.due.items() if pay.get(i) != n]:  # that paper was about another plan
+            self.rescue.written.discard(("exact amount due", loan))
+            del self.due[loan]
         action, loan, topic, why = self.rescue.next()
         if self.own and action in ("ask", "get_detail") and (better := self._fewer_calls(action)):
             return better
@@ -473,7 +500,7 @@ class Call:
             "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
             "cash": r.cash,
             "loans": {i: {"name": self.names[i][0], "owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
-                          "short": max(0, -cover[i]), "room": max(0, cover[i]),
+                          "short": max(0, -cover[i]), "room": max(0, cover[i]), "firm": self._firm(p, i),
                           "items": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                       for i, l in r.loans.items()},
             "answers": [{"loan": i, "topic": t, "label": a} for (i, t), a in r.said.items()],
@@ -485,6 +512,28 @@ class Call:
             "why": self._why(),
             "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
             "status": r.status(), "say": list(self.say), "log": list(self.log)}
+
+    def _firm(self, p, i):
+        """How sure this loan's part of the plan is: "hoped" until every lender it rests on has said yes, then "said", and "written" once
+        all of it is on paper. None: the plan does nothing for this loan."""
+        r, join, close = self.rescue, p.get("join"), p["close"]
+        yes, paper = [], set()  # what must have been said, and what must be written
+        if join and i in (join["to"], *join["takes"]):
+            yes += [r.said.get((join["to"], "joins")) in YES]
+            paper |= {("written refinance offer", join["to"])} | {("payoff quote", x) for x in join["takes"]}
+        for name, src, to in p["moves"]:
+            if to == i and ("accept " + name, to) in needs(p, r.loans):  # gold that travels with a combined loan needs no yes of its own
+                yes += [r.said.get((to, "takes")) in YES, (src, "payoff") in r.known if src in close else r.said.get((src, "frees")) in YES]
+                paper |= {("accept " + name, to), ("release date" if src in close else "part-release terms", src)}
+        if i in close:
+            yes += [(i, "payoff") in r.known]
+            paper |= {("payoff quote", i)}
+        if i in p["pay"]:
+            yes += [False]  # the sum is Midas's own until the lender writes it down
+            paper |= {("exact amount due", i)}
+        if not paper or i in p["unfixed"]:
+            return None
+        return "written" if paper <= r.written else "said" if all(yes) else "hoped"
 
     def _saved(self):
         """Everything restore() needs, in the shape api/models.py checks."""

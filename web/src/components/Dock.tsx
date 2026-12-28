@@ -447,6 +447,23 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
           Ask {loansText(view, [next.loan!], "lender")}
         </button>
       )}
+      {!more && view.letters.some((l) => !l.confirmed) && (
+        <div className="next-steps">
+          <h2>What to do next</h2>
+          <ol>
+            {view.letters
+              .filter((l) => !l.confirmed)
+              .map((l) => (
+                <li key={l.loan}>
+                  {l.kind === "plan"
+                    ? `Send ${loansText(view, [l.loan], "lender")} its letter. When it writes back, mark the letter as confirmed.`
+                    : `Send ${loansText(view, [l.loan], "lender")} the letter asking for more time. If it agrees, change the days left in My loans.`}
+                </li>
+              ))}
+            <li>Pay or move gold only after they confirm in writing.</li>
+          </ol>
+        </div>
+      )}
       {open.length > 0 && (
         <div className="still-open">
           <h2>Waiting for an answer</h2>

@@ -60,7 +60,8 @@ full scores, including the kind of reply it does worst on.
 ## What is simulated
 
 - The sample family, its lenders and their answers. Midas never phones or contacts any lender: with your own loans, you do.
-- "Confirmed in writing" is a button. Midas sends nothing: you send the letters yourself.
+- "Confirmed in writing" is a button. With your own loans you also type the amount the lender wrote, and Midas checks it against the plan.
+  Midas never sees the paper and sends nothing: you send the letters yourself.
 - The example answers you can click use Sarvam's saved answers, so the demo goes the same way every time. Anything else you type or say
   goes to Sarvam live.
 - With no API key, the demo runs on saved Sarvam answers and saved sound, and new wording opens the answer buttons.

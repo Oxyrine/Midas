@@ -25,6 +25,8 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
       case "done":
         return view.next.action === "ask" || view.next.action === "get_detail"
           ? ["Your plan so far", "Some lenders still have to answer. Your plan is kept in this browser, so you can close the page and come back."]
+          : view.answers.length + view.saved!.numbers.length + view.saved!.written.length === 0
+            ? ["Your plan", "This is a sum from the figures you entered. No lender has agreed to it yet."]
           : ["Your plan", view.plan.unfixed.length > 0 ? "Going by what your lenders have said so far. The letters to send are ready." : "This is the least cash that keeps your gold, going by what your lenders said."];
       default:
         return [`Ask ${lender}`, "Call them or go in. Read this out, or play it with your phone beside you."];

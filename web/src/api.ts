@@ -11,6 +11,8 @@ export type Loan = {
   deadline: number;
   short: number;
   room: number;
+  /** How sure this loan's part of the plan is. null: the plan does nothing for it. */
+  firm: "hoped" | "said" | "written" | null;
   items: { name: string; value: number; must_keep: boolean }[];
 };
 
@@ -24,6 +26,10 @@ export type LetterItem = {
   title: string;
   confirmed: boolean;
   next_topic: string | null;
+  /** The visitor marks this one as confirmed by typing the amount the lender wrote. */
+  asks_amount: boolean;
+  /** An amount the lender wrote that the plan can't use. */
+  quoted: number | null;
 };
 
 export type LetterLanguage = { code: string; name: string };

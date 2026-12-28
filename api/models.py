@@ -45,6 +45,7 @@ class Decision(Change):
 class Written(Change):
     loan: Annotated[str, StringConstraints(max_length=10)]
     what: Annotated[str, StringConstraints(max_length=80)]
+    amount: Rupees | None = None  # what the lender wrote, when the paper names a sum
 
 
 LetterLanguage = Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]

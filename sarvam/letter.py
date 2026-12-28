@@ -12,6 +12,7 @@ from engine.session import family_cover
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.wording import rupees
 
+NAMES_A_SUM = {"exact amount due", "payoff quote"}  # papers a visitor marks as confirmed by typing the amount on them
 BLANK = re.compile(r"\{\d+\}")
 
 LANGUAGES = {
@@ -288,6 +289,8 @@ def letters_for(call) -> list[dict]:
             "title": _title_for(keys),
             "confirmed": confirmed,
             "next_topic": next_topic,
+            "asks_amount": call.own and next_topic in NAMES_A_SUM,
+            "quoted": call.quoted.get(loan),
         })
     for loan in rescue.best_plan()["unfixed"]:
         if loan not in seen:
@@ -297,6 +300,8 @@ def letters_for(call) -> list[dict]:
                 "title": TITLES["more_time"],
                 "confirmed": False,
                 "next_topic": None,
+                "asks_amount": False,
+                "quoted": None,
             })
     return out
 

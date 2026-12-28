@@ -1,4 +1,4 @@
-import type { Label, Line, Topic, View } from "./api";
+import type { Label, Line, Loan, Topic, View } from "./api";
 
 const indian = new Intl.NumberFormat("en-IN");
 
@@ -34,8 +34,15 @@ export const ANSWER: Record<Label, string> = {
 export const STATUS: Record<View["status"], string> = {
   estimate: "Estimate",
   waiting_for_manager: "Waiting for manager",
-  partly_fixed: "Partly fixed",
+  partly_fixed: "Estimate. Some gold stays at risk",
   ready_to_start: "Ready to start",
+};
+
+/** What still stands between a loan and its part of the plan. */
+export const FIRM: Record<NonNullable<Loan["firm"]>, string> = {
+  hoped: " if agreed",
+  said: ", but not in writing yet",
+  written: ". You marked it confirmed",
 };
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);

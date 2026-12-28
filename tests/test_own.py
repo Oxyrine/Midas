@@ -274,3 +274,105 @@ def test_any_family_reaches_an_end_and_comes_back():
         back.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label) for x in kept.answers],
                      [(x.loan, x.topic, x.amount) for x in kept.numbers], [])
         assert back.view()["plan"] == call.view()["plan"] and back.view()["saved"] == call.view()["saved"]
+
+
+def loans_of_two(http, cash=25_000):
+    """Two loans over their limits and no gold to spare, so there is nothing to ask any lender."""
+    return mine(http, cash=cash, loans=[
+        {"owed": 150_000, "deadline": 14, "limit": None, "jewels": [{"name": "necklace", "value": 150_000}]},
+        {"owed": 60_000, "deadline": 14, "limit": None, "jewels": [{"name": "chain", "value": 60_000}]}])
+
+
+def firm(page):
+    return {i: loan["firm"] for i, loan in page.now["loans"].items()}
+
+
+def test_the_page_can_tell_a_hope_from_a_yes_and_a_yes_from_paper(http):
+    page = mine(http)
+    assert firm(page) == {"A": "hoped", "B": "hoped", "C": "hoped"}  # combined into one, and nobody has been asked yet
+    page.send("/go")
+    page.send("/answer", answer="no")
+    page.send("/answer", answer="yes")
+    assert firm(page)["A"] == "hoped"  # lender A will take a bangle, but lender C has not said it will let one go
+    ask_around(page, SAYS | {("C", "frees"): "yes", ("C", "release_fee"): 499})
+    assert firm(page) == {"A": "said", "B": "hoped", "C": None}  # B is covered by cash, and nobody has said how much is due
+    while page.now["next"]["action"] == "get_written":
+        due = page.now["plan"]["pay"].get(page.now["next"]["loan"])
+        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due)
+    assert firm(page) == {"A": "written", "B": "written", "C": None} and page.now["status"] == "ready_to_start"
+
+
+def test_a_loan_that_stays_short_is_never_called_covered(http):
+    page = loans_of_two(http)
+    page.send("/go")
+    assert firm(page) == {"A": "hoped", "B": None} and page.now["plan"]["unfixed"] == ["B"]
+
+
+def test_the_amount_a_lender_wrote_down_is_checked_against_the_plan(http):
+    page = loans_of_two(http)
+    page.send("/go")
+    letter = page.now["letters"][0]
+    assert letter["next_topic"] == "exact amount due" and letter["asks_amount"] is True and letter["quoted"] is None
+    due = {"loan": "A", "what": "exact amount due"}
+    page.send("/written", ok=409, **due)  # a visitor's own plan is not settled by a click alone
+    page.send("/written", amount=24_100, **due)
+    letter = page.now["letters"][0]
+    assert not letter["confirmed"] and letter["quoted"] == 24_100 and firm(page)["A"] == "hoped"
+    page.send("/written", amount=22_500, **due)
+    letter = page.now["letters"][0]
+    assert letter["confirmed"] and letter["quoted"] is None and firm(page)["A"] == "written"
+    page.send("/undo")
+    assert not page.now["letters"][0]["confirmed"]
+
+
+def confirm_until(page, what):
+    """Mark papers as confirmed, each with the amount the plan counts on, until this one is next."""
+    while page.now["next"]["topic"] != what:
+        loan = page.now["next"]["loan"]
+        page.send("/written", loan=loan, what=page.now["next"]["topic"], amount=page.now["plan"]["pay"].get(loan))
+
+
+CLOSE_C = SAYS | {("C", "frees"): "no"}
+
+
+def test_a_closing_amount_on_paper_changes_the_plan(http):
+    page = until_c_must_ask(http, CLOSE_C)
+    confirm_until(page, "payoff quote")
+    assert page.now["plan"]["cash_now"] == 20_400
+    page.send("/written", loan="C", what="payoff quote", amount=21_000)
+    assert page.now["plan"]["cash_now"] == 21_000 and page.now["loans"]["C"]["payoff"] == 21_000
+    assert {"loan": "C", "what": "payoff quote"} in page.now["saved"]["written"] and "₹21,000" in page.now["say"][0]["meaning"]
+
+
+def test_a_closing_amount_below_the_debt_is_not_believed(http):
+    page = until_c_must_ask(http, CLOSE_C)
+    confirm_until(page, "payoff quote")
+    page.send("/written", loan="C", what="payoff quote", amount=2_400)
+    letter = next(x for x in page.now["letters"] if x["loan"] == "C")
+    assert letter["quoted"] == 2_400 and not letter["confirmed"] and page.now["plan"]["cash_now"] == 20_400
+
+
+def test_a_confirmed_amount_stops_counting_when_the_plan_wants_another(http):
+    """The first lender wrote ₹5,500. The second one's paper then asks more to close, so the plan changes and the first amount no longer counts."""
+    page = mine(http, loans=[
+        {"owed": 150_000, "deadline": 14, "limit": None, "jewels": [{"name": "necklace", "value": 150_000}]},
+        {"owed": 16_000, "deadline": 60, "limit": None, "jewels": [{"name": "bangle", "value": 20_000}]}])
+    page.send("/go")
+    ask_around(page, {("A", "takes"): "yes", ("B", "payoff"): 16_000, ("B", "release_days"): 2})
+    assert page.now["plan"]["pay"] == {"A": 5_500} and page.now["plan"]["close"] == ["B"]
+    confirm_until(page, "payoff quote")
+    assert {"loan": "A", "what": "exact amount due"} in page.now["saved"]["written"]
+    page.send("/written", loan="B", what="payoff quote", amount=19_000)
+    assert page.now["plan"]["cash_now"] == 21_500 and page.now["next"]["action"] == "ask"  # combining the loans is worth a question now
+    page.send("/go")
+    page.send("/answer", answer="no")
+    assert page.now["plan"]["pay"] == {"A": 22_500} and page.now["plan"]["close"] == []
+    assert {"loan": "A", "what": "exact amount due"} not in page.now["saved"]["written"] and firm(page)["A"] == "hoped"
+
+
+def test_a_plan_with_nothing_but_paper_comes_back_where_it_was(http):
+    page = loans_of_two(http)
+    page.send("/go")
+    page.send("/written", loan="A", what="exact amount due", amount=22_500)
+    back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
+    assert back["phase"] == "done" and back["loans"] == page.now["loans"] and back["letters"][0]["confirmed"] is True

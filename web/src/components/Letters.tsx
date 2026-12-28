@@ -3,7 +3,7 @@ import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
 import Midas from "./Midas";
-import { capital, ownName } from "../words";
+import { capital, ownName, rupees } from "../words";
 
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
@@ -15,6 +15,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [wrote, setWrote] = useState(""); // the amount on the lender's paper
   // What only the family knows. It goes into the letter here, in the browser, and nowhere else.
   const [blanks, setBlanks] = useState<Record<string, string>>({});
   const blank = (name: string) => (name === "Borrower name" ? name : `${selectedLoan} ${name}`);
@@ -40,6 +41,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
     setLoading(true);
     setError("");
     setCopied(false);
+    setWrote("");
     fetchLetter(view, current.loan, language)
       .then((d) => {
         if (alive) setDraft(d);
@@ -115,7 +117,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
       </div>
       <h3>
         {current.title}
-        {current.confirmed && <span className="tag good">Confirmed in writing</span>}
+        {current.confirmed && <span className="tag good">You marked this confirmed</span>}
       </h3>
       {error && (
         <p className="alert" role="alert">
@@ -165,7 +167,7 @@ export default function Letters({ view, items, busy, send, language, setLanguage
             <button type="button" disabled={old} onClick={() => print()}>
               Print
             </button>
-            {current.next_topic && (
+            {current.next_topic && !current.asks_amount && (
               <button
                 type="button"
                 className="main"
@@ -176,6 +178,30 @@ export default function Letters({ view, items, busy, send, language, setLanguage
               </button>
             )}
           </div>
+          {current.asks_amount && (
+            <form
+              className="wrote"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send("/written", { loan: current.loan, what: current.next_topic, amount: Number(wrote) });
+              }}
+            >
+              <label>
+                {current.next_topic === "payoff quote" ? "Amount to close the loan, as the lender wrote it, ₹" : "Amount due, as the lender wrote it, ₹"}
+                <input type="number" inputMode="numeric" min={1} max={10_000_000} step={1} required value={wrote} onChange={(e) => setWrote(e.target.value)} />
+              </label>
+              <button className="main" disabled={busy || old}>
+                Mark as confirmed in writing
+              </button>
+              {current.quoted !== null && (
+                <p className="alert" role="alert">
+                  {current.next_topic === "payoff quote"
+                    ? `${rupees(current.quoted)} is below what you owe or far above it, so the plan has not used it. Check the paper, or change what you owe in My loans.`
+                    : `The lender wrote ${rupees(current.quoted)}, but this plan counts on ${rupees(view.plan.pay[current.loan] ?? 0)}. Change what you owe or the lender's limit in My loans, and Midas will redo the plan.`}
+                </p>
+              )}
+            </form>
+          )}
         </>
       )}
     </section>

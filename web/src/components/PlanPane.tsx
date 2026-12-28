@@ -72,6 +72,11 @@ export default function PlanPane({ view }: { view: View }) {
           ))}
           {!plan.join && !plan.close.length && !plan.moves.length && !Object.keys(plan.pay).length && <li>Nothing to pay or move</li>}
         </ul>
+        {view.own && (
+          <p className="small">
+            Worked out with a loan limit of {[...new Set(Object.values(loans).map((l) => `${l.limit}%`))].join(" and ")} of the gold's value. Your lender may use another.
+          </p>
+        )}
       </div>
     </section>
   );
