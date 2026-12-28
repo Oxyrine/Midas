@@ -12,7 +12,8 @@ from engine.session import family_cover
 from sarvam.client import NotRecorded, Sarvam
 from sarvam.wording import rupees
 
-NAMES_A_SUM = {"exact amount due", "payoff quote"}  # papers a visitor marks as confirmed by typing the amount on them
+UNKNOWN = "[what the condition is]"
+PART_OF = {"combine": "joins", "part_release": "frees", "take_jewel": "takes"}  # a paragraph that rests on a lender's yes
 BLANK = re.compile(r"\{\d+\}")
 
 LANGUAGES = {
@@ -57,6 +58,10 @@ PARAGRAPHS = {
         "Our loan of {1} is over its limit by {2}. We have {3} working days left to pay. "
         "Please give us more time to arrange this amount. Please do not auction our gold until then."
     ),
+    "condition": (
+        "You told us that your yes depends on the condition “{1}”. "
+        "Please tell us in writing whether this condition has been met."
+    ),
     "sign": "Please reply in writing before we pay or move any gold. Thank you, {1}.",
 }
 
@@ -88,6 +93,10 @@ TAMIL = {
     "more_time": (
         "எங்கள் {1} கடன் அதன் வரம்பைவிட {2} அதிகமாக உள்ளது. செலுத்த இன்னும் {3} வேலை நாட்கள் உள்ளன. "
         "இந்தத் தொகையை ஏற்பாடு செய்ய எங்களுக்குக் கூடுதல் அவகாசம் கொடுங்கள். அதுவரை எங்கள் தங்கத்தை ஏலம் விட வேண்டாம்."
+    ),
+    "condition": (
+        "இந்த ஒப்புதலுக்கு “{1}” என்ற நிபந்தனை இருப்பதாக நீங்கள் தெரிவித்தீர்கள். "
+        "அந்த நிபந்தனை நிறைவேறியுள்ளதா என்பதை எழுத்துப்பூர்வமாகத் தெரிவிக்கவும்."
     ),
     "sign": "நாங்கள் பணம் செலுத்துவதற்கோ தங்கத்தை மாற்றுவதற்கோ முன்பு எழுத்துப்பூர்வமாகப் பதிலளிக்கவும். நன்றி, {1}.",
 }
@@ -136,6 +145,13 @@ CORRECTIONS = {
     ("od-IN", "take_jewel"): [("{1} ଅତିରିକ୍ତ ସୁନା ଦେବାକୁ ପ୍ରତିଜ୍ଞା କରୁଛୁ", "{1} ଅତିରିକ୍ତ ସୁନା ଭାବରେ ବନ୍ଧକ ରଖିବାକୁ ଚାହୁଁଛୁ")],
     ("od-IN", "amount_due"): [("{1} ପଇସା ଦେଉ", "{1} ଦେଉ"), ("{3} ଟଙ୍କା ସୀମା", "{3} ସୀମା")],
     ("od-IN", "closing"): [("ଆପଣ ପୈଠ କରିବାର {2} କାର୍ଯ୍ୟ ଦିବସ ମଧ୍ୟରେ ଆମର", "ଆମେ ପୈଠ କରିବାର {2} କାର୍ଯ୍ୟ ଦିବସ ମଧ୍ୟରେ ଆପଣ ଆମର")],
+    ("hi-IN", "condition"): [("आपकी हाँ शर्त \"{1}\" पर", "आपकी सहमति \"{1}\" शर्त पर")],
+    ("te-IN", "condition"): [("మీ అవును", "మీ అంగీకారం")],
+    ("mr-IN", "condition"): [("तुमची होकार", "तुमचा होकार")],
+    ("bn-IN", "condition"): [("আপনার হ্যাঁ", "আপনার সম্মতি")],
+    ("gu-IN", "condition"): [("તમારી હા \" {1} \"", "તમારી સંમતિ \"{1}\"")],
+    ("pa-IN", "condition"): [("ਤੁਹਾਡੀ ਹਾਂ ਸ਼ਰਤ \"{1}\"", "ਤੁਹਾਡੀ ਸਹਿਮਤੀ \"{1}\" ਸ਼ਰਤ")],
+    ("od-IN", "condition"): [("ତୁମେ ଆମକୁ କହିଥିଲ ଯେ ତୁମର ହଁ", "ଆପଣ ଆମକୁ କହିଥିଲେ ଯେ ଆପଣଙ୍କ ସମ୍ମତି"), ("ଭାବରେ କୁହ", "ଭାବରେ ଜଣାନ୍ତୁ")],
     ("od-IN", "combine"): [
         ("ଆମର ସମସ୍ତ ସୁନା ଋଣକୁ", "ଆମର ସୁନା ଋଣଗୁଡ଼ିକୁ"), ("{2} ଟଙ୍କା ସୀମା", "{2} ସୀମା"), ("{3} ଟଙ୍କା", "{3}")],
 }
@@ -289,7 +305,7 @@ def letters_for(call) -> list[dict]:
             "title": _title_for(keys),
             "confirmed": confirmed,
             "next_topic": next_topic,
-            "asks_amount": call.own and next_topic in NAMES_A_SUM,
+            "asks": call.paper(loan, next_topic) if next_topic else None,
             "quoted": call.quoted.get(loan),
         })
     for loan in rescue.best_plan()["unfixed"]:
@@ -298,16 +314,16 @@ def letters_for(call) -> list[dict]:
                 "loan": loan,
                 "kind": "more_time",
                 "title": TITLES["more_time"],
-                "confirmed": False,
-                "next_topic": None,
-                "asks_amount": False,
+                "confirmed": loan in call.extended,
+                "next_topic": "more time" if call.own else None,  # it can be extended twice
+                "asks": call.paper(loan, "more time") if call.own else None,
                 "quoted": None,
             })
     return out
 
 
-def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
-    """Build English and translated confirmation letter text for one lender."""
+def draft_letter(client, rescue, loan: str, language: str = "ta-IN", conditions: dict | None = None) -> dict:
+    """Build English and translated confirmation letter text for one lender. conditions: {(loan, question): its words, or None if unknown}."""
     p = rescue.best_plan()
     grouped = dict(_grouped_needs(rescue))
     if loan in grouped:
@@ -322,13 +338,17 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
         title = TITLES["more_time"]
     else:
         raise KeyError(loan)
-    keys = ["head", *body_keys, "sign"]
+    hangs = {key: conditions[loan, PART_OF[key]] or UNKNOWN for key in body_keys if (loan, PART_OF.get(key)) in (conditions or {})}
+    keys = [("head", None)]
+    for key in body_keys:
+        keys += [(key, None)] + ([("condition", hangs[key])] if key in hangs else [])
+    keys += [("sign", None)]
 
     english_parts = []
     translated_parts: list[str] | None = [] if language in LANGUAGES else None
-    for key in keys:
+    for key, words in keys:
         en_para = PARAGRAPHS[key]
-        en_values = _values_for(key, rescue, loan, topics, english=True)
+        en_values = [words] if words else _values_for(key, rescue, loan, topics, english=True)
         # said here, because changing the paragraph itself would lose its bought translations
         english_parts.append(re.sub(r"\b1 working days\b", "1 working day", _fill(en_para, en_values)))
         if translated_parts is not None:
@@ -340,7 +360,7 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN") -> dict:
             if not check_paragraph(en_para, tr_para, language):
                 translated_parts = None
                 continue
-            tr_values = _values_for(key, rescue, loan, topics, english=False)
+            tr_values = [words] if words else _values_for(key, rescue, loan, topics, english=False)
             translated_parts.append(_fill(tr_para, tr_values))
 
     lang_name, html_lang = (LANGUAGES[language][0], LANGUAGES[language][1]) if language in LANGUAGES else ("English", "en")

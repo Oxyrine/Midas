@@ -231,7 +231,10 @@ def test_undo_and_written(http):
     play(page, [LINES["demo"][4]])
     plan = page.now["plan"]
     while page.now["next"]["action"] == "get_written":
-        page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"])
+        asked = {"loan": page.now["next"]["loan"], "what": page.now["next"]["topic"]}
+        if asked["loan"] == "A":  # its yes was "after checking", so its paper has to settle that
+            page.send("/written", ok=409, **asked)
+        page.send("/written", **asked, condition_met=asked["loan"] == "A")
     assert page.now["status"] == "ready_to_start"
     page.send("/undo")
     assert page.now["status"] == "estimate" and page.now["plan"] == plan

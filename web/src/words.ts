@@ -1,5 +1,5 @@
 import lines from "../../data/lines.json";
-import type { Label, Line, Loan, Topic, View } from "./api";
+import type { Condition, Label, Line, Loan, Topic, View } from "./api";
 
 const indian = new Intl.NumberFormat("en-IN");
 
@@ -47,12 +47,25 @@ export const FIRM: Record<NonNullable<Loan["firm"]>, string> = {
   written: ". You marked it confirmed",
 };
 
+/** How far a lender's condition is settled. */
+export const CONDITION: Record<Condition["state"], string> = {
+  unknown: "Awaiting lender details",
+  pending: "Pending condition",
+  said: "Awaiting written confirmation",
+  written: "Confirmed by you",
+  refused: "Refused, plan redone",
+};
+
+export const isOpen = (c: Condition) => c.state === "unknown" || c.state === "pending";
+
 /** A condition in the lender's own words, or in English when they are one of the example answers. */
 export function conditionText(text: string | null) {
-  if (!text) return "Yes, with a condition. Ask what it is";
+  if (!text) return "Ask what the condition is";
   const words = lines.demo.find((x) => x.say.includes(text))?.meaning ?? text;
-  return `Yes, with a condition: “${words.replace(/[.\s]+$/, "")}”`;
+  return `“${words.replace(/[.\s]+$/, "")}”`;
 }
+
+export const jewelsText = (names: string[]) => new Intl.ListFormat("en-GB").format(names.map(jewelName));
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);
 

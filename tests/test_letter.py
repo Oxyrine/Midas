@@ -52,6 +52,7 @@ HINDI_PARAGRAPHS = {
         "हमारा {1} का लोन अपनी सीमा से {2} अधिक है। भुगतान के लिए हमारे पास {3} कार्य दिवस बचे हैं। "
         "कृपया इस राशि की व्यवस्था करने के लिए हमें और समय दें। तब तक कृपया हमारे सोने की नीलामी न करें।"
     ),
+    "condition": "आपने बताया था कि आपकी सहमति “{1}” शर्त पर निर्भर है। कृपया लिखित में बताएँ कि यह शर्त पूरी हुई है या नहीं।",
     "sign": "कृपया कोई भी भुगतान करने या सोना ले जाने से पहले लिखित में उत्तर दें। धन्यवाद, {1}।",
 }
 
@@ -202,7 +203,7 @@ def test_api_letters_reach_ready_to_start(monkeypatch):
 
     while page.now["next"]["action"] == "get_written":
         n = page.now["next"]
-        page.send("/written", loan=n["loan"], what=n["topic"])
+        page.send("/written", loan=n["loan"], what=n["topic"], condition_met=n["loan"] == "A")
     assert page.now["status"] == "ready_to_start"
     assert all(x["confirmed"] for x in page.now["letters"])
     assert letters_for(main.sessions.get(page.now["id"]).call)[0]["confirmed"] is True
@@ -254,13 +255,13 @@ def test_available_languages_offers_only_complete_saved_languages(tmp_path):
     client = Sarvam(tmp_path, mode="replay")
     assert available_languages(client) == [{"code": "ta-IN", "name": "Tamil"}]
 
-    # 7 of 8 Hindi paragraphs saved -> Hindi stays hidden
+    # all but one of the Hindi paragraphs saved -> Hindi stays hidden
     items = list(PARAGRAPHS.items())
     for key, en_para in items[:-1]:
         _write_translation(tmp_path, en_para, HINDI_PARAGRAPHS[key], "hi-IN")
     assert available_languages(client) == [{"code": "ta-IN", "name": "Tamil"}]
 
-    # Save the 8th valid Hindi paragraph -> Tamil first, then Hindi
+    # Save the last valid Hindi paragraph -> Tamil first, then Hindi
     last_key, last_en = items[-1]
     _write_translation(tmp_path, last_en, HINDI_PARAGRAPHS[last_key], "hi-IN")
     assert available_languages(client) == [
@@ -353,6 +354,16 @@ def test_a_made_up_family_keeps_its_numbers_in_every_language(code):
         text = draft_letter(Sarvam(mode="replay"), r, loan_id, code)["translated"]
         for token in (*numbers, "bangle 1, bangle 2", "[Loan number]", "[Borrower name]"):
             assert token in text, (loan_id, token, text)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_a_condition_reaches_the_letter_in_every_language(code):
+    r = _all_five_plan_cases()[0][0]
+    draft = draft_letter(Sarvam(mode="replay"), r, "A", code, {("A", "takes"): "Manager must approve the value"})
+    assert not draft["english_only"]
+    for text in (draft["english"], draft["translated"]):
+        assert re.search(r"[“\"]Manager must approve the value[”\"]", text), text
+    assert "Manager" not in draft_letter(Sarvam(mode="replay"), r, "A", code)["translated"]
 
 
 def test_all_ten_languages_are_offered_tamil_first():

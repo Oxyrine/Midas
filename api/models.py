@@ -50,7 +50,13 @@ class Decision(Change):
 class Written(Change):
     loan: Annotated[str, StringConstraints(max_length=10)]
     what: Annotated[str, StringConstraints(max_length=80)]
-    amount: Rupees | None = None  # what the lender wrote, when the paper names a sum
+    # what the lender wrote. Call.paper() says which of these a paper has to settle
+    amount: Rupees | None = None
+    days: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None
+    value: Value | None = None
+    names_jewel: bool = False
+    condition_met: bool = False
+    refused: bool = False
 
 
 LetterLanguage = Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]

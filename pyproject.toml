@@ -11,6 +11,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+browser = [
+    "playwright==1.64.*",
+]
 dev = ["pytest", "ruff"]
 
 [tool.uv]

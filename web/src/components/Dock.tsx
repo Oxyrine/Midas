@@ -5,7 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import Midas, { moodOf, Rupees } from "./Midas";
-import { amountText, ANSWER, capital, conditionText, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
+import { amountText, ANSWER, capital, CONDITION, conditionText, isOpen, isRupees, jewelsText, langOf, loansText, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
@@ -463,11 +463,12 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
   const more = next.action === "ask" || next.action === "get_detail";
   const open = [
     ...view.answers.filter((a) => a.label === "needs_approval" || a.label === "unclear").map((a) => ({ ...a, what: QUESTION[a.topic]!, now: ANSWER[a.label] })),
-    ...view.conditions.map((c) => ({ ...c, what: QUESTION[c.topic]!, now: conditionText(c.text) })),
+    ...view.conditions.filter(isOpen).map((c) => ({ ...c, what: QUESTION[c.topic]!, now: `${CONDITION[c.state]}: ${conditionText(c.text)}` })),
     ...(more ? [] : view.plus).map((p) => ({ ...p, what: capital(NUMBER[p.topic]!), now: "Not known yet" })),
   ];
   const unsent = (kind: string) => view.letters.filter((l) => l.kind === kind && !l.confirmed).map((l) => l.loan);
   const [toSend, moreTime] = [unsent("plan"), unsent("more_time")];
+  const takers = [...new Set(view.plan.moves.map(([, , to]) => to))].filter((to) => toSend.includes(to));
   return (
     <>
       <ToMeena view={view} play={play} />
@@ -507,9 +508,15 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
             )}
             {moreTime.length > 0 && (
               <li>
-                Ask {loansText(view, moreTime, "lender")} for more time with {moreTime.length === 1 ? "its letter" : "their letters"}. If {moreTime.length === 1 ? "it agrees" : "one agrees"}, change the days left in My loans.
+                Ask {loansText(view, moreTime, "lender")} for more time with {moreTime.length === 1 ? "its letter" : "their letters"}. If {moreTime.length === 1 ? "it agrees" : "one agrees"}, put the new number of days beside its letter.
               </li>
             )}
+            {takers.map((to) => (
+              <li key={to}>
+                After {loansText(view, [to], "lender")} confirms in writing that it takes {jewelsText(view.plan.moves.filter((m) => m[2] === to).map(([name]) => name))}
+                {view.conditions.some((c) => c.loan === to && isOpen(c)) && " and that its condition is met"}, review the move.
+              </li>
+            ))}
             <li>Pay or move gold only after they confirm in writing.</li>
           </ol>
         </div>

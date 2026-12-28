@@ -2,6 +2,18 @@
 export type Topic = "joins" | "takes" | "frees" | "payoff" | "release_fee" | "join_fee" | "release_days" | "intake_days";
 export type Label = "yes" | "yes_if" | "needs_approval" | "no" | "unclear";
 
+/** A condition a lender put on its yes, and how far it is settled. text: null when nobody said what it is. jewels: what waits for it. */
+export type Condition = { loan: string; topic: Topic; text: string | null; state: "unknown" | "pending" | "said" | "written" | "refused"; jewels: string[] };
+
+/** What a lender's paper has to settle before it can be marked as confirmed. */
+export type Paper = {
+  numbers: { field: "amount" | "days" | "value"; topic: Topic | "due" | "deadline" | "value"; needed: boolean }[];
+  /** The jewel it must name. */
+  jewel: string | null;
+  condition: { text: string | null } | null;
+  refusable: boolean;
+};
+
 export type Loan = {
   /** What people call it: "bangle", or "second" when the gold would not tell it apart. */
   name: string;
@@ -26,8 +38,7 @@ export type LetterItem = {
   title: string;
   confirmed: boolean;
   next_topic: string | null;
-  /** The visitor marks this one as confirmed by typing the amount the lender wrote. */
-  asks_amount: boolean;
+  asks: Paper | null;
   /** An amount the lender wrote that the plan can't use. */
   quoted: number | null;
 };
@@ -82,8 +93,7 @@ export type View = {
     close: string[];
     join: { to: string; takes: string[]; fee: number; new_loan: number } | null;
   };
-  /** What the plan still hangs on: each "yes, with a condition" it counts on. text: null when nobody said what the condition is. */
-  conditions: { loan: string; topic: Topic; text: string | null }[];
+  conditions: Condition[];
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
   next: { action: string; loan: string | null; topic: string | null };

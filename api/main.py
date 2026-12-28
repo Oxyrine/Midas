@@ -294,7 +294,9 @@ def ask(sid: str, body: Ask):
 
 @app.post("/api/sessions/{sid}/written")
 def written(sid: str, body: Written):
-    return change(sid, body, lambda s: s.call.confirm_written(body.loan, body.what, body.amount))
+    return change(sid, body, lambda s: s.call.confirm_written(
+        body.loan, body.what, amount=body.amount, days=body.days, value=body.value,
+        names_jewel=body.names_jewel, condition_met=body.condition_met, refused=body.refused))
 
 
 @app.post("/api/sessions/{sid}/undo")
@@ -321,14 +323,15 @@ def letter(sid: str, body: LetterAsk):
             raise HTTPException(409, "finish the calls before drafting letters")
         if not any(item["loan"] == body.loan for item in letters_for(s.call)):
             raise HTTPException(404, "no letter is needed for that lender")
-        return draft_letter(sarvam, s.call.rescue, body.loan, body.language)
+        return draft_letter(sarvam, s.call.rescue, body.loan, body.language, s.call.conditions)
 
 
 @app.get("/api/sample-letter")
 @functools.cache
 def sample_letter(language: LetterLanguage = "ta-IN"):
     """The demo family's letter to lender A, for the opening page. Nobody's call is needed, and it reads saved words only."""
-    return draft_letter(saved, Call("judge").rescue, "A", language)
+    call = Call("judge")
+    return draft_letter(saved, call.rescue, "A", language, call.conditions)
 
 
 @app.get("/api/sample-notice.png")

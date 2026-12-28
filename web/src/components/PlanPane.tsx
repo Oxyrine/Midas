@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { View } from "../api";
-import { capital, conditionText, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { capital, isOpen, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import Condition from "./Condition";
 import { Rupees } from "./Midas";
 
 const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "state good", partly_fixed: "state bad" };
@@ -15,7 +16,7 @@ export default function PlanPane({ view }: { view: View }) {
     <section className="plan" aria-labelledby="plan-title">
       <div className="cash-now">
         <h2 id="plan-title">
-          Cash needed now <span className={TONE[view.status] ?? "state"}>{view.status === "estimate" && view.conditions.length > 0 ? "Estimate. A condition is still open" : STATUS[view.status]}</span>
+          Cash needed now <span className={TONE[view.status] ?? "state"}>{view.status === "estimate" && view.conditions.some(isOpen) ? "Estimate. A condition is still open" : STATUS[view.status]}</span>
         </h2>
         <p className="figure" aria-live="polite">
           <b key={plan.cash_now}>
@@ -73,10 +74,10 @@ export default function PlanPane({ view }: { view: View }) {
           {!plan.join && !plan.close.length && !plan.moves.length && !Object.keys(plan.pay).length && <li>Nothing to pay or move</li>}
         </ul>
         {view.conditions.length > 0 && (
-          <ul className="alert" aria-label="Settle this first">
+          <ul aria-label="Conditions the lenders set">
             {view.conditions.map((c) => (
               <li key={c.loan + c.topic}>
-                <b>Not yet.</b> {capital(loansText(view, [c.loan], "lender"))} said: {conditionText(c.text)}.
+                <Condition view={view} of={c} named />
               </li>
             ))}
           </ul>

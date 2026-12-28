@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
 import type { Send } from "../App";
-import { fetchLetter, type LetterDraft, type LetterItem, type View } from "../api";
+import { fetchLetter, type LetterDraft, type LetterItem, type Paper, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
+import Condition from "./Condition";
 import Midas from "./Midas";
-import { capital, conditionText, ownName, rupees } from "../words";
+import { capital, conditionText, isOpen, jewelName, ownName, rupees } from "../words";
+
+/** What a paper can say in numbers, as the label of its box. */
+const WRITTEN: Record<string, string> = {
+  payoff: "Amount to close the loan, ₹",
+  due: "Amount due, ₹",
+  release_fee: "Fee to free the jewel, ₹",
+  join_fee: "Fee to combine the loans, ₹",
+  release_days: "Working days until it returns the jewel",
+  intake_days: "Working days to test the jewel",
+  deadline: "Working days you now have to pay",
+  value: "What it says the jewel is worth, ₹",
+};
 
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
@@ -15,7 +28,6 @@ export default function Letters({ view, items, busy, send, language, setLanguage
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [wrote, setWrote] = useState(""); // the amount on the lender's paper
   // What only the family knows. It goes into the letter here, in the browser, and nowhere else.
   const [blanks, setBlanks] = useState<Record<string, string>>({});
   const blank = (name: string) => (name === "Borrower name" ? name : `${selectedLoan} ${name}`);
@@ -41,7 +53,6 @@ export default function Letters({ view, items, busy, send, language, setLanguage
     setLoading(true);
     setError("");
     setCopied(false);
-    setWrote("");
     fetchLetter(view, current.loan, language)
       .then((d) => {
         if (alive) setDraft(d);
@@ -119,10 +130,8 @@ export default function Letters({ view, items, busy, send, language, setLanguage
         {current.title}
         {current.confirmed && <span className="tag good">You marked this confirmed</span>}
       </h3>
-      {view.conditions.filter((c) => c.loan === current.loan).map((c) => (
-        <p className="alert" key={c.topic}>
-          This lender said: {conditionText(c.text)}. Its reply must settle that too.
-        </p>
+      {view.conditions.filter((c) => c.loan === current.loan && isOpen(c)).map((c) => (
+        <Condition key={c.topic} view={view} of={c} />
       ))}
       {error && (
         <p className="alert" role="alert">
@@ -172,43 +181,93 @@ export default function Letters({ view, items, busy, send, language, setLanguage
             <button type="button" disabled={old} onClick={() => print()}>
               Print
             </button>
-            {current.next_topic && !current.asks_amount && (
-              <button
-                type="button"
-                className="main"
-                disabled={busy || old}
-                onClick={() => void send("/written", { loan: current.loan, what: current.next_topic })}
-              >
-                Mark as confirmed in writing
-              </button>
-            )}
           </div>
-          {current.asks_amount && (
-            <form
-              className="wrote"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send("/written", { loan: current.loan, what: current.next_topic, amount: Number(wrote) });
-              }}
-            >
-              <label>
-                {current.next_topic === "payoff quote" ? "Amount to close the loan, as the lender wrote it, ₹" : "Amount due, as the lender wrote it, ₹"}
-                <input type="number" inputMode="numeric" min={1} max={10_000_000} step={1} required value={wrote} onChange={(e) => setWrote(e.target.value)} />
-              </label>
-              <button className="main" disabled={busy || old}>
-                Mark as confirmed in writing
-              </button>
-              {current.quoted !== null && (
-                <p className="alert" role="alert">
-                  {current.next_topic === "payoff quote"
-                    ? `${rupees(current.quoted)} is below what you owe or far above it, so the plan has not used it. Check the paper, or change what you owe in My loans.`
-                    : `The lender wrote ${rupees(current.quoted)}, but this plan counts on ${rupees(view.plan.pay[current.loan] ?? 0)}. Change what you owe or the lender's limit in My loans, and Midas will redo the plan.`}
-                </p>
-              )}
-            </form>
+          {current.asks && !old && (
+            <Confirm
+              key={`${view.step}-${current.loan}`}
+              asks={current.asks}
+              busy={busy}
+              problem={current.quoted === null ? "" : unused(current.quoted, current.asks, view.plan.pay[current.loan] ?? 0)}
+              send={(paper) => void send("/written", { loan: current.loan, what: current.next_topic, ...paper })}
+            />
           )}
         </>
       )}
     </section>
+  );
+}
+
+/** Why the plan has not used an amount the lender wrote. */
+function unused(wrote: number, asks: Paper, plan: number) {
+  switch (asks.numbers.find((n) => n.field === "amount")?.topic) {
+    case "payoff":
+      return `${rupees(wrote)} is below what you owe or far above it, so the plan has not used it. Check the paper, or change what you owe in My loans.`;
+    case "due":
+      return `The lender wrote ${rupees(wrote)}, but this plan counts on ${rupees(plan)}. Change what you owe or the lender's limit in My loans, and Midas will redo the plan.`;
+    default:
+      return `A fee of ${rupees(wrote)} is more than this could save, so the plan has not used it. Check the paper. If it is right, press “They said no”.`;
+  }
+}
+
+/** The lender's answer on paper. The server refuses it until everything it must settle is here. */
+function Confirm({ asks, busy, problem, send }: { asks: Paper; busy: boolean; problem: string; send: (paper: object) => void }) {
+  const [wrote, setWrote] = useState<Record<string, string>>({});
+  const [named, setNamed] = useState(false);
+  const [met, setMet] = useState(false);
+  const plain = !asks.numbers.length && !asks.jewel && !asks.condition;
+  return (
+    <form
+      className="wrote"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const numbers = Object.fromEntries(Object.entries(wrote).filter(([, n]) => n !== "").map(([field, n]) => [field, Number(n)]));
+        send({ ...numbers, names_jewel: named, condition_met: met });
+      }}
+    >
+      {!plain && <h4>What does the lender's written reply say?</h4>}
+      {asks.jewel && (
+        <label className="check">
+          <input type="checkbox" required checked={named} onChange={(e) => setNamed(e.target.checked)} />
+          It names {jewelName(asks.jewel)} and agrees to take it
+        </label>
+      )}
+      {asks.condition && (
+        <label className="check">
+          <input type="checkbox" required checked={met} onChange={(e) => setMet(e.target.checked)} />
+          <span>It says this condition is met: {asks.condition.text ? conditionText(asks.condition.text) : "the one it spoke of"}</span>
+        </label>
+      )}
+      {asks.numbers.map(({ field, topic, needed }) => (
+        <label key={field}>
+          {WRITTEN[topic]}
+          {!needed && " (if it says)"}
+          <input
+            type="number"
+            inputMode="numeric"
+            min={field === "value" || topic === "deadline" ? 1 : 0}
+            max={field === "days" ? 365 : 10_000_000}
+            step={1}
+            required={needed}
+            value={wrote[field] ?? ""}
+            onChange={(e) => setWrote({ ...wrote, [field]: e.target.value })}
+          />
+        </label>
+      ))}
+      <div className="row">
+        <button className="main" disabled={busy}>
+          Mark as confirmed in writing
+        </button>
+        {asks.refusable && (
+          <button type="button" disabled={busy} onClick={() => send({ refused: true })}>
+            They said no
+          </button>
+        )}
+      </div>
+      {problem && (
+        <p className="alert" role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }

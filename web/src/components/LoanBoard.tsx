@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
 import { ANSWER, capital, FIRM, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
+import Condition from "./Condition";
 import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
@@ -123,6 +124,9 @@ export default function LoanBoard({ view }: { view: View }) {
                 </>
               )}
             </div>}
+            {view.conditions.filter((c) => c.loan === id).map((c) => (
+              <Condition key={c.topic} view={view} of={c} />
+            ))}
             {details && said.length > 0 && (
               <ul className="said" aria-label={`What ${loansText(view, [id], "lender")} said`}>
                 {said.map((a) => (

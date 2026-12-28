@@ -11,7 +11,6 @@ from pathlib import Path
 from api.models import CONDITION
 from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
-from sarvam.letter import NAMES_A_SUM
 from sarvam.wording import (
     ASIDE,
     ASIDE_ENGLISH,
@@ -34,6 +33,15 @@ from sarvam.wording import (
 LINES = json.loads((Path(__file__).parent.parent / "data/lines.json").read_text(encoding="utf-8"))
 RUPEES = {"payoff", "release_fee", "join_fee"}  # read back digit by digit; days go straight to Meena
 MOST = 10_000_000  # ₹1 crore. Anything larger was misheard, and the planner counts on sums below 10**9
+PAPERS = {  # a paper: the yes it rests on, {what it says: the number that is}, and which of those it must say
+    "accept": ("takes", {"value": "value", "days": "intake_days"}, ()),
+    "part-release terms": ("frees", {"amount": "release_fee", "days": "release_days"}, ("amount", "days")),
+    "written refinance offer": ("joins", {"amount": "join_fee", "days": "intake_days"}, ("amount",)),
+    "release date": (None, {"days": "release_days"}, ("days",)),
+    "payoff quote": (None, {"amount": "payoff"}, ("amount",)),
+    "exact amount due": (None, {"amount": "due"}, ("amount",)),
+    "more time": (None, {"days": "deadline"}, ("days",))}
+STATES = ["unknown", "pending", "said", "written"]  # of a condition, the least settled first
 TRIES = 2
 ASIDES = 2  # the same kind of reply to one question. After that the buttons open too
 
@@ -100,7 +108,8 @@ class Call:
         self.asides, self.told = {}, None       # (phase, loan, topic, kind) -> how many so far; what Meena was last told and asked
         self.due = {}                           # loan: the amount to pay when its lender confirmed it
         self.quoted = {}                        # loan: an amount its lender wrote that the plan can't use
-        self.conditions = {}                    # (loan, question): what a "yes, if" hangs on, or None if nobody said
+        self.extended = set()                   # loans whose lender gave more time in writing
+        self.conditions = {}                    # (loan, question): what a "yes, if" hangs on, or None if nobody said. It stays after a yes or a no
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
         self.greeted, self.say, self.log = set(), [], []  # greeted: each lender is on a call of its own
@@ -133,7 +142,7 @@ class Call:
     def ask(self, loan, topic):
         """The visitor picks something a lender still has to answer: the manager has decided, or the fee is known now."""
         left = ({k for k, a in self.rescue.said.items() if a in OPEN} | {row[:2] for row in self.rescue.not_heard()}
-                | {(c["loan"], c["topic"]) for c in self._conditions()})
+                | {(c["loan"], c["topic"]) for c in self._open_conditions()})
         if not self.own or (loan, topic) not in left:
             raise NotNow("nobody is waiting for that answer")
         self.gave_up.discard((loan, topic))
@@ -150,9 +159,9 @@ class Call:
         self.rescue.hear(self.loan, answers, text)
         for f in answers:
             key = self.loan, f["topic"]
-            if self.rescue.said[key] != "yes_if":
-                self.conditions.pop(key, None)
-            elif f["answer"] == "yes_if":
+            if self.rescue.said[key] == "yes" and self.conditions.get(key) is None:
+                self.conditions.pop(key, None)  # nobody ever said what it was, and now there is none
+            elif self.rescue.said[key] == f["answer"] == "yes_if":
                 self.conditions[key] = ((f["condition"] if "condition" in f else f.get("quote") or text) or "")[:CONDITION] or None
         for f in facts:
             if f["topic"] in NUMBERS and f["answer"] not in OPEN | {"no"} and f["amount"] is not None and 0 <= f["amount"] <= MOST:
@@ -242,34 +251,70 @@ class Call:
             return self._onward()
         self._failed(topic)
 
+    def paper(self, loan, what):
+        """What a lender's paper must settle before this can be marked as confirmed. The sample family's papers are simulated, so
+        only a condition has to be settled there. "due" and "deadline" are Midas's own names; the rest are the engine's."""
+        topic, numbers, needed = PAPERS.get(what) or PAPERS["accept"]
+        condition = next((c for c in self._open_conditions() if topic and (c["loan"], c["topic"]) == (loan, topic)), None)
+        return {"numbers": [{"field": field, "topic": t, "needed": field in needed} for field, t in numbers.items()] if self.own else [],
+                "jewel": what[7:] if self.own and what.startswith("accept ") else None,
+                "condition": {"text": condition["text"]} if condition else None,
+                "refusable": topic is not None and (self.own or condition is not None)}
+
     @change("done")
-    def confirm_written(self, loan, what, amount=None):
+    def confirm_written(self, loan, what, amount=None, days=None, value=None, names_jewel=False, condition_met=False, refused=False):
+        """A lender's paper. It counts only once it settles everything paper() asks for, and other terms than the plan's redo the plan."""
+        wrote, r = {"amount": amount, "days": days, "value": value}, self.rescue
+        if what == "more time":
+            return self._more_time(loan, days)
         if self.now[:3] != ("get_written", loan, what):
             raise NotNow("that is not what is waiting to be written")
-        if self.own and what in NAMES_A_SUM:
-            if amount is None:
-                raise NotNow("the amount on the paper is missing")
-            self.quoted.pop(loan, None)
-            if what == "payoff quote":
-                was = self.rescue.loans[loan]["payoff"]
-                if self.rescue.hear(loan, [{"topic": "payoff", "answer": "info", "amount": amount, "written": True}]):
-                    self.quoted[loan] = amount
+        asks, topic = self.paper(loan, what), (PAPERS.get(what) or PAPERS["accept"])[0]
+        if refused and asks["refusable"]:
+            r.hear(loan, [{"topic": topic, "answer": "no", "amount": None, "written": True}])
+            if not self.own:
+                return self._onward()
+            self.now = self._next()
+            return self._finish()
+        if (refused or (asks["jewel"] and not names_jewel) or (asks["condition"] and not condition_met)
+                or any(n["needed"] and wrote[n["field"]] is None for n in asks["numbers"])):
+            raise NotNow("the paper does not settle this yet")
+        self.quoted.pop(loan, None)
+        before = r.best_plan(), self._conditions(), r.loans
+        for n in asks["numbers"]:
+            said = wrote[n["field"]]
+            if n["topic"] == "due":
+                if said != r.best_plan()["pay"][loan]:
+                    self.quoted[loan] = said
                     return
-                if amount != was:  # a new sum, so perhaps a new plan
-                    if (what, loan) in needs(self.rescue.best_plan(), self.rescue.loans):
-                        self.rescue.written.add((what, loan))
-                    self.now = self._next()
-                    return self._finish()
-            elif amount != self.rescue.best_plan()["pay"][loan]:
-                self.quoted[loan] = amount
+            elif said is not None and n["topic"] == "value":
+                self._revalue(what[7:], said)
+            elif said is not None and r.hear(loan, [{"topic": n["topic"], "answer": "info", "amount": said, "written": True}]):
+                self.quoted[loan] = said
                 return
-        if what == "exact amount due":
-            self.due[loan] = self.rescue.best_plan()["pay"][loan]
-        before = self._conditions()
-        self.rescue.written.add((what, loan))
+        p = r.best_plan()
+        if (what, loan) in needs(p, r.loans):  # other terms may mean another plan, which has no use for this paper
+            if what == "exact amount due":
+                self.due[loan] = p["pay"][loan]
+            r.written.add((what, loan))
         self.now = self._next()
-        if self.own and self._conditions() != before:  # the paper settled one, so the plan reads differently
+        if self.own and before != (p, self._conditions(), r.loans):  # the plan reads differently now
             self._finish()
+
+    def _more_time(self, loan, days):
+        if not self.own or days is None or loan not in self.rescue.best_plan()["unfixed"]:
+            raise NotNow("nobody is waiting for more time there")
+        self.rescue.loans[loan] = dict(self.rescue.loans[loan], deadline=days)
+        self.extended.add(loan)
+        self.now = self._next()
+        self._finish()
+
+    def _revalue(self, name, value):
+        """What the lender that takes this jewel says it is worth.
+        ponytail: one value per jewel, so its old lender's sum uses it too. Keep one per lender if they ever differ in a plan."""
+        for i, l in self.rescue.loans.items():
+            if name in l["items"]:
+                self.rescue.loans[i] = dict(l, items=l["items"] | {name: (value, l["items"][name][1])})
 
     def undo(self):
         if not self.past:
@@ -293,9 +338,10 @@ class Call:
             self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
         for loan, topic, label, condition in answers:
             self.rescue.hear(loan, [{"topic": topic, "answer": label, "amount": None}])
-            if label == "yes_if":
+            if label == "yes_if" or condition:
                 self.conditions[loan, topic] = condition
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
+        self.extended = {i for what, i in written if what == "more time"}
         self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
         self.now = self._next()
         if answers or numbers or self.rescue.written:
@@ -435,7 +481,7 @@ class Call:
             self._tell("partly", cash=cash, jewel=jewel(covered[0])) if covered else self._tell("too_little")
         elif unknown:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
-        elif self.own and (hangs := self._conditions()):
+        elif self.own and (hangs := self._open_conditions()):
             self._tell("so_far", cash=cash, lender=hangs[0]["loan"])
         elif freed:
             fee = rupees(r.loans[freed[1]]["release_fee"])
@@ -542,10 +588,20 @@ class Call:
         return out
 
     def _conditions(self):
-        """Each condition the plan still hangs on. A plain yes or that lender's paper settles it."""
-        r = self.rescue
-        open_ = {key: None for _, key, paper in self._yeses(r.best_plan()) if r.said.get(key) == "yes_if" and paper not in r.written}
-        return [{"loan": i, "topic": t, "text": self.conditions.get((i, t))} for i, t in open_]
+        """Each condition the plan rests on, and how far it is settled: "unknown" (nobody said what it is), "pending", "said" (a plain yes
+        since) or "written". One that ended in a no is "refused": the plan no longer counts on it. jewels: what waits for it."""
+        r, p, found = self.rescue, self.rescue.best_plan(), {}
+        for _, key, paper in self._yeses(p):
+            if key in self.conditions:
+                state = "written" if paper in r.written else "said" if r.said[key] == "yes" else "pending" if self.conditions[key] else "unknown"
+                found[key] = min(state, found.get(key, state), key=STATES.index)  # two jewels, two papers: the one further behind
+        refused = {key: "refused" for key in self.conditions if r.said.get(key) == "no"}
+        return [{"loan": i, "topic": t, "text": self.conditions[i, t], "state": state,
+                 "jewels": [n for n, src, to in p["moves"] if state != "refused" and i == (src if t == "frees" else to)]}
+                for (i, t), state in (found | refused).items()]
+
+    def _open_conditions(self):
+        return [c for c in self._conditions() if c["state"] in ("unknown", "pending")]
 
     def _firm(self, p, i):
         """How sure this loan's part of the plan is: "hoped" until every lender it rests on has said yes, "condition" while one of them set a
@@ -580,7 +636,7 @@ class Call:
                           for l in r.loans.values()],
                 "answers": [{"loan": i, "topic": t, "label": a, "condition": self.conditions.get((i, t))} for (i, t), a in r.said.items()],
                 "numbers": [{"loan": i, "topic": t, "amount": r.loans[i][t]} for i, t in sorted(r.known)],
-                "written": [{"loan": i, "what": w} for w, i in sorted(r.written)]}
+                "written": [{"loan": i, "what": w} for w, i in sorted(r.written | {("more time", i) for i in self.extended})]}
 
     def _heard(self):
         """The spoken words the last move came from. Undo takes back exactly that move."""
@@ -615,7 +671,8 @@ class Call:
             return f"{lender.capitalize()} has not given the {number}, so this plan is not complete."
         if action == "get_written":
             what = f"that it will take the extra {plain(topic[7:])}" if topic.startswith("accept ") else IN_WRITING[topic]
-            return f"Next: ask {lender} to confirm in writing {what}."
+            met = ", and that its condition is met" if self.paper(loan, topic)["condition"] else ""
+            return f"Next: ask {lender} to confirm in writing {what}{met}."
         return "Every yes this plan needs is in writing."
 
     def _watch(self, p):
