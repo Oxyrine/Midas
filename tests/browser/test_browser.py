@@ -31,13 +31,17 @@ def serve(port):
     raise RuntimeError("the server did not start")
 
 
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 @pytest.fixture(scope="module")
 def site():
     if not (ROOT / "web/dist/index.html").exists():
         pytest.skip("build the page first: npm run build --prefix web")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    port = free_port()
     server = serve(port)
     yield f"http://127.0.0.1:{port}"
     server.kill()
@@ -238,3 +242,146 @@ def test_a_failed_reading_loses_nothing(page):
     expect(page.get_by_label("What you still owe")).to_have_value("60000")
     press(page, "See what I need to pay")
     expect(page.locator(".pledges")).to_contain_text("₹60,000")
+
+
+def say(page, words):
+    """Type what the lender said."""
+    expect(page.locator(".dock")).to_have_attribute("aria-busy", "false")
+    switch = page.get_by_role("button", name="Type", exact=True)
+    if switch.count():
+        switch.click()
+    page.get_by_label("Their answer").fill(words)
+    press(page, "Say it")
+
+
+def test_the_recovery_demo(chromium, site):
+    """The part of the video where things go wrong, on real saved Sarvam answers. docs/evaluation.md describes the second step."""
+    port = free_port()
+    server = serve(port)
+    context = chromium.new_context(viewport={"width": 1440, "height": 900}, base_url=f"http://127.0.0.1:{port}", reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(8_000)
+        page.goto("/")
+        enter(page)
+        press(page, "See what to ask first")
+        press(page, "No", exact=True)  # nobody combines the loans
+        press(page, "Yes", exact=True)  # the necklace lender takes a bangle
+        title = page.locator("#call-title")
+        expect(title).to_have_text("Ask the bangle lender")
+
+        # 1. a yes that only wants money is not a yes
+        say(page, "Yes yes madam, no problem at all, first you transfer the money.")
+        expect(title).to_have_text("Ask the bangle lender")
+        expect(page.locator(".understood")).to_have_count(0)
+        expect(page.get_by_role("alert")).to_contain_text("Press what the lender meant")
+
+        # 2. Midas loses a condition, says what it understood, and the visitor puts it right
+        say(page, "हाँ, valuation के बाद bangle दे देंगे।")
+        expect(page.locator(".understood")).to_contain_text("yes")
+        press(page, "That's wrong")
+        expect(page.locator(".understood")).to_have_count(0)
+
+        # 3. Sarvam cannot be reached: nothing is guessed and the buttons carry on
+        say(page, "Words that no saved answer covers.")
+        expect(page.get_by_role("alert")).to_contain_text("Press what the lender meant")
+        press(page, "Yes, with a condition")
+        page.get_by_label("What is the condition?").fill("After a valuation")
+        press(page, "Save the condition")
+        say(page, "₹1,500")
+        expect(title).to_have_text("Check this number")
+
+        # 4. the server restarts before the fee is accepted. The browser still has the plan, and the condition with it
+        server.kill()
+        server.wait()
+        server = serve(port)
+        press(page, "Accept", exact=True)
+        expect(page.locator(".note")).to_contain_text("Midas had restarted")
+        expect(page.locator(".route")).to_contain_text("After a valuation")
+        press(page, "Ask the bangle lender")
+        for words in ("₹1,500", "2"):
+            expect(title).to_have_text("Ask the bangle lender")
+            say(page, words)
+            expect(title).to_have_text("Check this number")
+            press(page, "Accept", exact=True)
+        expect(page.locator(".figure")).to_have_text("₹10,500")
+        expect(page.locator(".route")).to_contain_text("After a valuation")
+
+        # 5. the bangle lender's paper says less than it must, then gives another fee: the plan is redone, not confirmed as it was
+        letters = page.locator(".letters")
+        press(letters, "Bangle lender")
+        expect(letters).to_contain_text("Next is the necklace lender's")
+        press(letters, "Necklace lender")
+        page.get_by_label(re.compile("It names Bangle 2")).check()
+        press(page, "Mark as confirmed in writing")
+        page.get_by_label("Amount due").fill("9000")  # the chain lender's paper comes next
+        press(page, "Mark as confirmed in writing")
+        page.get_by_label("Fee to free the jewel").fill("2500")
+        page.get_by_label("Working days until it returns").fill("2")
+        press(page, "Mark as confirmed in writing")
+        expect(page.locator(".route")).to_contain_text("Pending condition")  # nobody has said that it is met
+        page.get_by_label(re.compile("this condition is met")).check()
+        press(page, "Mark as confirmed in writing")
+        expect(page.locator(".figure")).to_have_text("₹11,500")
+
+        # 6. or that paper says no, and Midas finds the next best plan
+        press(page, "Undo")
+        expect(page.locator(".figure")).to_have_text("₹10,500")
+        press(page, "They said no")
+        expect(page.locator(".route")).to_contain_text("Refused, plan redone")
+        expect(page.locator(".figure")).to_have_text("₹20,000")
+    finally:
+        context.close()
+        server.kill()
+
+
+@pytest.mark.parametrize("width", [360, 390, 768])
+def test_nothing_is_cut_off_on_a_small_screen(page, width):
+    page.set_viewport_size({"width": width, "height": 740})
+
+    def fits(where):
+        over = page.evaluate("""() => [...document.querySelectorAll('main *')].filter((e) => {
+            const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+            const hidden = e.closest('svg, .hidden, .languages, [aria-hidden=true]') || !r.width || s.visibility === 'hidden';
+            return !hidden && (r.right > innerWidth + 1 || r.left < -1);
+        }).map((e) => e.outerHTML.slice(0, 120))""")
+        assert not over, f"{where} at {width}: {over[:3]}"
+    enter(page, submit=False)
+    fits("the form")
+    press(page, "See what I need to pay")
+    expect(page.locator(".pledges")).to_be_visible()
+    fits("the estimate")
+    reply(page, SAYS)
+    fits("the plan")
+    page.locator(".still-open").get_by_role("button", name="What if they say no?").first.click()
+    expect(page.locator(".preview")).to_be_visible()
+    fits("the preview")
+    press(page, "Close plan")
+    expect(page.locator(".kept")).to_be_visible()
+    fits("the summary")
+
+
+def test_with_the_keyboard_only(page):
+    def tab_to(name):
+        for _ in range(80):
+            page.keyboard.press("Tab")
+            here = page.evaluate("(e => (e.labels?.[0]?.innerText || e.innerText || '').trim())(document.activeElement)")
+            if here.startswith(name):
+                ring = page.evaluate("(s => s.outlineStyle !== 'none' || s.boxShadow !== 'none')(getComputedStyle(document.activeElement))")
+                assert ring, f"nothing shows that {name} has the focus"
+                return
+        raise AssertionError(f"the Tab key never reached {name}")
+
+    tab_to("Enter my loans")
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_be_focused()
+    for label, text in (("Gold you pledged", "Chain"), ("Its value today", "60000"), ("What you still owe", "60000"), ("Cash you can pay now", "9000")):
+        tab_to(label)
+        page.keyboard.type(text)
+    tab_to("See what I need to pay")
+    page.keyboard.press("Enter")
+    expect(page.locator(".pledges")).to_contain_text("₹60,000")
+    tab_to("See my plan")
+    page.keyboard.press("Enter")
+    expect(page.locator("#call-title")).to_be_focused()
+    expect(page.locator(".figure")).to_have_text("₹9,000")

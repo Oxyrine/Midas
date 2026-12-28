@@ -27,6 +27,21 @@ jobs:
       # only what the live site installs
       - run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o requirements.txt
       - run: uvx pip-audit -r requirements.txt --disable-pip
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      SARVAM_MODE: replay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: uv sync --locked --group browser
+      - run: uv run --group browser playwright install --with-deps chromium
+      - run: uv run --group browser pytest -q tests/browser
   image:
     runs-on: ubuntu-latest
     steps:

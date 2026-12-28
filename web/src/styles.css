@@ -102,7 +102,7 @@ button.main:hover:not(:disabled) { background: var(--main-hover); border-color: 
 button.plain { padding-inline: 0.5rem; border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 0.2em; }
 button.plain:hover:not(:disabled) { background: var(--fill-hover); }
 button.big { min-height: 3.25rem; padding-inline: 1.375rem; font-size: 1.1875rem; }
-button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+button[aria-pressed="true"], button[aria-pressed="true"]:hover:not(:disabled) { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -233,7 +233,7 @@ input[type="file"]::file-selector-button {
 .choice button + button { margin-left: -1.5px; }
 .choice .rupees { font: 400 clamp(1.75rem, 3vw, 2.75rem)/1 var(--head); }
 .choice button[aria-pressed="false"] .rupees { color: var(--soft); }
-.choice button[aria-pressed="true"] { background: #c6e0d3; border-color: var(--fg); color: var(--fg); }
+.choice button[aria-pressed="true"], .choice button[aria-pressed="true"]:hover:not(:disabled) { background: #c6e0d3; border-color: var(--fg); color: var(--fg); }
 .sum { font: 400 1.75rem/1.15 var(--head); }
 .kept { display: grid; gap: 0.5rem; justify-items: center; }
 .kept h2 { font-size: 1.125rem; }

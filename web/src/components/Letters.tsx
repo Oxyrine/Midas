@@ -21,7 +21,8 @@ const WRITTEN: Record<string, string> = {
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
 export default function Letters({ view, items, busy, send, language, setLanguage }: Props) {
-  const nextLoan = items.find((i) => i.next_topic !== null)?.loan ?? items[0]!.loan;
+  const turn = items.find((i) => i.next_topic !== null); // whose paper Midas is waiting for
+  const nextLoan = turn?.loan ?? items[0]!.loan;
   const languages = view.letter_languages.length > 0 ? view.letter_languages : [{ code: "ta-IN", name: "Tamil" }];
   const [selectedLoan, setSelectedLoan] = useState(nextLoan);
   const [draft, setDraft] = useState<LetterDraft | null>(null);
@@ -190,6 +191,9 @@ export default function Letters({ view, items, busy, send, language, setLanguage
               problem={current.quoted === null ? "" : unused(current.quoted, current.asks, view.plan.pay[current.loan] ?? 0)}
               send={(paper) => void send("/written", { loan: current.loan, what: current.next_topic, ...paper })}
             />
+          )}
+          {!current.asks && !current.confirmed && turn && !old && (
+            <p>Midas settles one letter at a time. Next is the {view.loans[turn.loan]!.name} lender's.</p>
           )}
         </>
       )}
