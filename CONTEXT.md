@@ -49,7 +49,7 @@ Needs approval or unclear. It counts as no until settled, and gets one follow-up
 _Avoid_: Maybe, soft yes
 
 **Condition**:
-What a "yes if" hangs on, in the lender's words. The plan may count on that yes, but it stays an estimate until the lender gives a plain yes or confirms in writing.
+What a "yes if" hangs on, in the lender's words. The plan may count on that yes, but it stays an estimate until the lender gives a plain yes or confirms in writing. On screen it is awaiting details, pending, awaiting writing, confirmed or refused.
 
 **Aside**:
 A reply that is not an answer, such as "who is this?". Midas replies in one fixed line and asks the same question again.
@@ -104,6 +104,17 @@ What the family must pay today for the plan to work.
 
 **Estimate**:
 A plan that still lacks a written confirmation.
+
+**Assumption**:
+A figure nobody has given, such as 14 working days to pay. Midas uses its own and lists it on the plan.
+_Avoid_: Default (on screen)
+
+**What if**:
+A preview of the plan after one lender's no. It changes nothing; recording a real refusal is a separate step.
+_Avoid_: Scenario, simulation
+
+**Next best**:
+The best plan Midas could make without one of the things this plan relies on.
 
 **Ready to start**:
 A plan whose every needed yes is in writing. It is never called safe, approved or guaranteed.

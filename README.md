@@ -1,85 +1,147 @@
 # Midas
 
-A family with gold loans at several lenders can often keep its gold for far less cash than it thinks. Enter your loans and Midas
-finds the least you need to pay, gives you the question to ask each lender, reworks the plan after every answer and writes the
-letters. The AI hears and speaks; plain Python does every sum.
-
-In the sample family, fixing three loans one by one takes ₹31,500. Taken together they are over by only ₹500, and after the lenders
-have answered, ₹9,499 is enough.
-
-**Try it: https://midas-gold.onrender.com** (the first visit can take a minute while the free server wakes)
-
-**The sample family is made up and its lenders are simulated. Midas contacts nobody, and its sums are not financial advice.**
+Midas helps families understand which gold-loan moves are possible, what they cost, and what must be confirmed before acting. It
+explains its calculations and revises the plan when a lender refuses.
 
 Built for the Sarvam Year-End Hackathon, 25 to 29 December 2026. Track: Save More Money.
 
-## With your own loans
+## Problem
 
-1. Enter up to three loans: what you pledged (by value, or by weight and today's gold rate), what you owe and the cash you have. You can
-   also describe a loan aloud, or take it from a photo of the lender's notice.
-2. Midas shows what each loan lacks on its own, and what they lack together.
-3. It gives you one question at a time, in Hindi or Tamil, to read out or play aloud, and finishes with one lender before the next.
-4. You tell it what the lender said, by button, by typing or aloud. "I must ask my manager" never counts as a yes: that question waits
-   until they have answered, and you can come back to it days later, because the plan is kept in your own browser.
-5. You get a letter for each lender in ten languages, to copy, share or print. Names and loan numbers are filled in on your device.
+When the price of gold falls, a gold loan can end up above the share of the gold's value that a lender may lend. The lender then asks for
+cash, and if none comes, the gold can be auctioned. A family with loans at two or three lenders gets two or three such demands, and tends
+to pay them one at a time.
 
-## With the sample family
+Often one loan has gold to spare while another is short. Moving a bangle, closing a small loan or combining two can cost far less than
+paying each demand. But each of those needs a lender's yes, lenders answer with "after checking" or "I must ask my manager", and one no
+changes the whole sum.
 
-You answer for the lenders, so you can see how Midas copes with them.
+In our made-up sample family, paying each loan on its own takes ₹31,500. Together the three loans are over by only ₹500, and once the
+lenders have answered, ₹9,499 is enough.
 
-1. Midas greets each lender in Hindi and asks one question at a time. You answer as the lender: aloud, by typing or with buttons.
-2. It turns the reply into facts. A second model can block a yes that was not really one, and "I must ask my manager" never counts as a yes.
-3. It repeats every rupee amount to the lender, and Meena accepts it before it enters the plan.
-4. It explains each change to Meena in Tamil and waits for her yes. If she says no, it stops there.
-5. At the end she gets a letter for each lender the plan depends on, and one asking for more time for any loan left short.
+## Live demo
 
-"Play their lender yourself" starts just before the last question. Invent a fee, refuse, or say you must ask, and watch the plan change.
+**https://midas-gold.onrender.com**
 
-## Sarvam products
+The server is on a free plan and sleeps when nobody visits, so the first load can take up to a minute.
+
+**Every family, lender, notice and amount in the demo is made up, and the sample family's lenders are simulated. Midas contacts nobody, and
+its sums are not financial advice.**
+
+## User journey
+
+**1. Enter your loans, or let Midas read the lender's notice.** Each box says where its figure came from, quotes the line it was read
+from, and says "Needs review" when something looks off: a payment asked for but no balance, two dates, or a zero too many.
+
+![The loan form after reading the sample notice. Under each box is the line of the notice it came from.](docs/images/notice.webp)
+
+**2. Ask each lender one question at a time**, in Hindi or Tamil, read out or played aloud. Tell Midas what they said by button, by typing
+or by voice. It shows what it understood, beside "That's wrong".
+
+**3. See the plan, and what it hangs on.** A condition stays on the plan, on the loan and in the letter until the lender settles it in writing.
+"Why this plan?" gives the reason it won, the next best plan, what could change it and what to check first. "How was this calculated?"
+shows every sum.
+
+![A plan that needs ₹10,500 now, with a pending condition: the manager must approve the bangle valuation.](docs/images/plan.webp)
+
+**4. Look at a refusal before it happens.** "What if they say no?" puts the plan beside the one you'd be left with: loans covered, cash, jewel
+moves, time, and who to ask next. It changes nothing.
+
+![A preview of the necklace lender refusing. It needs ₹12,000 more, and the chain loan would join the bangle loan.](docs/images/whatif.webp)
+
+**5. Get it in writing.** Each lender gets a letter that names the condition. Its reply counts only when it settles everything the
+letter asked, and a different fee, value or number of days redoes the plan.
+
+<img src="docs/images/letter.webp" width="620" alt="A letter in Tamil and English that asks whether the condition is met, and the form for the lender's written reply.">
+
+**6. Come back days later.** The plan is kept in your own browser, with what is still open. Change a loan and Midas keeps the answers that
+still hold and lists the ones to ask again.
+
+New here? "Try a sample family" lets you play the lenders yourself, and "Play their lender yourself" starts just before the question that
+matters most.
+
+## Why Sarvam
+
+Lenders and families here switch between Hindi, Tamil and English in one sentence, and say "twenty thousand four hundred" as often as 20,400.
+Each product does one job:
 
 | Product | What it does here | Where |
 | --- | --- | --- |
+| Document AI | Reads a notice into the loan form | [`sarvam/intake.py`](sarvam/intake.py) |
+| Dictate | Fills in a loan described aloud, without the numbers the speaker took back | [`sarvam/intake.py`](sarvam/intake.py) |
 | Saaras v4 | Turns a spoken answer into text, in Hindi, Tamil, English or a mix | [`api/main.py`](api/main.py), `hear()` |
 | Sarvam 105B | Lists the facts in a lender's reply | [`sarvam/understand.py`](sarvam/understand.py) |
 | Prism | Checks each yes, spots pressure to pay now, and can block an answer | [`sarvam/understand.py`](sarvam/understand.py) |
-| Bulbul v4 Flash | Speaks Hindi or Tamil to lenders and Tamil to the family | [`api/main.py`](api/main.py), `audio()` |
-| Sarvam Translate | Translates the fixed paragraphs of the letters into nine languages. We corrected the mistakes we found. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
-| Document AI | Reads a notice into the loan form | [`sarvam/intake.py`](sarvam/intake.py) |
-| Dictate | Fills the loan form from a spoken description, without the numbers the speaker took back | [`sarvam/intake.py`](sarvam/intake.py) |
+| Bulbul v4 Flash | Speaks the questions in Hindi or Tamil | [`api/main.py`](api/main.py), `audio()` |
+| Sarvam Translate | Translates the fixed paragraphs of the letters into nine languages. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
 
-Every call goes through [`sarvam/client.py`](sarvam/client.py), which saves answers, records what each one cost and stops at a
-credit limit. [docs/first-calls.md](docs/first-calls.md) lists what we learned from the first calls.
+Every call goes through [`sarvam/client.py`](sarvam/client.py), which saves answers, records what each one cost and stops at a credit limit.
 
-## How well it understands
+## Architecture
 
-On 40 typed lender lines, which also guided the work, it got 38 exactly right, 39 led to the same plan, and no wrong yes got
-through. On 20 blind lines it got 17 exactly right, but one wrong yes got through. A check added afterwards blocks that one, and
-it was tuned on the same kind of reply. We wrote all the lines ourselves. [docs/understanding.md](docs/understanding.md) has the
-full scores, including the kind of reply it does worst on.
+The AI reads and speaks. Plain Python does every sum, and no figure reaches the plan until a person has accepted it.
 
-## What is simulated
+```mermaid
+flowchart TD
+    N["Photo of a notice<br/>Document AI"] --> R
+    V["A loan described aloud<br/>Dictate"] --> R
+    M["Typed figures"] --> R
+    R["Review: every box can be changed<br/>and says where it came from"] --> P
+    P["Planner in plain Python<br/>tries every payment, move, closure and combination"] --> Q
+    Q["The question whose no would hurt most<br/>Bulbul speaks it"] --> L
+    L["The lender's answer<br/>button, text, or voice through Saaras"] --> U
+    U["105B lists the facts<br/>code checks quotes and numbers<br/>Prism can block a yes"] --> A
+    A["A person accepts each amount"] --> P
+    P --> W["Plan, conditions and what-if"]
+    W --> T["Letters in ten languages<br/>Sarvam Translate, Tamil by hand"]
+    T --> C["The lender's written reply"] --> P
+```
 
-- The sample family, its lenders and their answers. Midas never phones or contacts any lender: with your own loans, you do.
-- "Confirmed in writing" is a button. With your own loans you also type the amount the lender wrote, and Midas checks it against the plan.
-  Midas never sees the paper and sends nothing: you send the letters yourself.
-- The example answers you can click use Sarvam's saved answers, so the demo goes the same way every time. Anything else you type or say
-  goes to Sarvam live.
-- With no API key, the demo runs on saved Sarvam answers and saved sound, and new wording opens the answer buttons.
+## Planning assumptions
 
-## Known limits
+- **Limits.** Midas uses the limits for personal (consumption) gold loans in the
+  [RBI Directions of 2025](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12859): 85% of the gold's value when the borrower's total is
+  up to ₹2.5 lakh, 80% up to ₹5 lakh and 75% above that. You can type your lender's own limit. Farm and business loans, and older loans, may differ.
+- **Value.** Under those Directions a lender counts the gold only, without stones, at the lower of the 30-day average and the previous day's price. Your
+  figure may be higher than theirs, so the plan shows the lowest value it can bear.
+- **What nobody has said.** Until a lender answers, Midas assumes 14 working days to pay, 7 to return a jewel, 1 to test one, and that closing
+  a loan costs what is owed. The plan lists each assumption it uses.
+- **Order.** Of all plans within your cash, Midas prefers the one that protects must-keep gold, then the most gold, then needs the least cash,
+  then moves the fewest jewels.
+- **An estimate stays an estimate** until every yes it needs is in writing.
 
-- Conversation is in Tamil, Hindi and English only. Letters come in ten languages, always beside the English.
-- Only the Tamil letters were checked by someone who speaks the language. We found and fixed mistakes in the other nine, such as an 85% limit
-  that became "85% rupees", so expect more. The page marks them as machine translated.
-- Speech has been tested with generated voices, not yet measured with people's.
-- A yes that depends on a check first is sometimes blocked, and then needs a click.
-- The server forgets a rescue after an hour without use, or when it restarts. Your own plan comes back from your browser, but not on another device.
-- Three loans with three jewels each at most. Midas uses the limits for personal gold loans, so farm or business loans may differ.
-- A visitor's words, recordings and notices go to Sarvam, and Document AI keeps files for 45 days. Leave out personal details.
+No gold-loan professional has checked these assumptions yet.
 
-## Run it
+## Evaluation
 
-Needs [uv](https://docs.astral.sh/uv/) and Node 24. No API key is needed.
+Full tables, method and misses: [docs/evaluation.md](docs/evaluation.md). We wrote and labelled all the test material ourselves.
+
+**What Sarvam adds.** The same 103 made-up lender replies, read three ways:
+
+| Reader | Exactly right | Amounts exact | Refusals heard | Wrong yes used |
+| --- | --- | --- | --- | --- |
+| Keyword rules | 66 of 103 | 37 of 46 | 19 of 27 | 3 |
+| Sarvam 105B alone | 80 of 103 | 41 of 46 | 25 of 27 | 8 |
+| Midas: 105B, our checks and Prism | 86 of 103 | 46 of 46 | 27 of 27 | 0 |
+
+The checks cost something: Midas asked for a button press 10 times, and two of those replies were a real "yes, if". It also still loses
+the condition in one Hindi reply. The evaluation shows that failure step by step, and how a visitor corrects it.
+
+**Does Midas decide better?** The same 1,000 made-up families, given to three methods:
+
+| | Pay each alone | Simple sharing | Midas |
+| --- | --- | --- | --- |
+| Every loan covered | 28% | 33% | 49% |
+| Median cash, where all three cover every loan | ₹10,423 | ₹9,548 | ₹6,372 |
+| Average jewel moves | 0.00 | 0.07 | 0.50 |
+| Plans that break if a new lender values the jewel 5% lower | 0% | 1% | 9% |
+
+Midas tries every option, so winning is expected. In 64% of families it does no better than simply paying, and where it does, it needs more
+moves, more lenders and more care over the gold's value.
+
+## Run locally
+
+Needs [uv](https://docs.astral.sh/uv/) and Node 24. No API key is needed: without one, Midas runs on saved Sarvam answers, and
+anything new opens the answer buttons.
 
 ```sh
 git clone https://github.com/Oxyrine/Midas && cd Midas
@@ -94,11 +156,52 @@ Then open http://127.0.0.1:8000.
 To use Sarvam itself, copy `.env.example` to `.env`, add your key, set `SARVAM_MODE=live`, and start it with
 `uv run --env-file .env uvicorn api.main:app --port 8000`.
 
-## Test it
+## Tests
 
 ```sh
-uv run pytest -q
-uv run python -m tests.stress 1000 1
+uv run pytest -q                                    # the rules, the sums, the API
+uv run --group browser playwright install chromium  # once
+uv run --group browser pytest -q tests/browser      # the page in a real browser
+uv run python -m tests.stress 1000 1                # the planner against a second, separately written search
 ```
 
-The second command checks the planner against a separately written search on 1,000 made-up families.
+On 28 December 2026, 434 tests passed and one was skipped, because it waits for notices that haven't been read yet. They cover:
+
+| Area | What is checked |
+| --- | --- |
+| Sums | One to three loans, no cash, exactly enough cash, no possible plan, rounding, limits at their edges. On random families, the explanation always adds up to the cash shown |
+| Answers | A vague reply never becomes a yes, a refusal removes what depended on it, an unaccepted number is never used |
+| What-if | The preview equals what happens when that no is recorded, and leaves the plan untouched |
+| Written replies | A different fee redoes the plan, and an open condition can't be confirmed by accident |
+| The page | Notice import, corrections, copied letter, refresh, a changed loan, keyboard only, and 360, 390 and 768 pixels wide |
+| Recovery | One run in which the lender pushes for money, Midas mishears, Sarvam can't be reached, the server restarts and a lender refuses |
+
+## Languages
+
+| | Tamil | Hindi | English | Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia |
+| --- | --- | --- | --- | --- |
+| Questions, spoken and shown | Yes | Yes | Meaning shown | No |
+| Understands a lender's reply | Yes | Yes | Yes | No |
+| Letters | Written by hand | Machine translated | Yes | Machine translated |
+
+A Tamil speaker checked the Tamil letters. We fixed the mistakes we found in the other nine, but no speaker of those languages has checked
+them, and the page says they are machine translated.
+
+## Privacy and data handling
+
+- Midas needs amounts and the kind of jewel. It asks for no name, phone number, loan number, OTP or payment.
+- What you type or say as an answer, the lines it reads aloud and photos of notices go to Sarvam. Document AI keeps files for 45 days.
+- The server keeps a rescue in memory for up to an hour. Your own plan stays in your browser until you delete it.
+- Names and loan numbers for the letters are filled in on your device and never sent.
+
+The [privacy page](https://midas-gold.onrender.com/privacy/) says this in full.
+
+## Limitations
+
+- Nobody outside the team has tested Midas with real loans, and no real lender has seen a letter.
+- "Confirmed in writing" is what you tell Midas. It never sees the paper.
+- Speech was tested with generated voices, not yet measured with people's.
+- A yes that depends on a check first is sometimes blocked, and then needs a press.
+- Three loans with three jewels each at most.
+- Your plan comes back only in the browser you used.
+- Midas can't know whether a lender will agree. It helps you ask, and shows what a no would cost.
