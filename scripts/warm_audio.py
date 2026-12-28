@@ -12,7 +12,7 @@ import sys
 from api import main
 from api.call import LINES, Call, rehearse
 from engine.session import heard_numbers
-from sarvam.client import PRICE, NotRecorded, Sarvam
+from sarvam.client import KEYTERMS, PRICE, NotRecorded, Sarvam
 from sarvam.understand import DOING
 from sarvam.wording import spoken
 
@@ -100,12 +100,12 @@ def run():
             voiced = False
             sound = s.say(text, language, voice)
             voiced = True
-            heard = s.hear(sound, seconds, language, "audio/mpeg")["text"]
+            heard = s.hear(sound, seconds, language, "audio/mpeg", keyterms=KEYTERMS)["text"]
             lost = amounts(meaning) - set(heard_numbers(heard))
             again = None
             if lost:
                 seconds /= 2  # what this one costs, and what is printed if it is not saved
-                again = s.hear(ending(sound), seconds, language, "audio/mpeg")["text"]
+                again = s.hear(ending(sound), seconds, language, "audio/mpeg", keyterms=KEYTERMS)["text"]
                 heard, lost = f"{heard}\n  its ending again: {again}", lost - set(heard_numbers(again))
         except NotRecorded:
             cost = (0 if voiced else len(text) / 1000 * PRICE["tts_1k"]) + seconds / 60 * PRICE["stt_min"]

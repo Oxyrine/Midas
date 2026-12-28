@@ -72,6 +72,12 @@ def said(page):
     return page.now["heard"] and {k: page.now["heard"][k] for k in ("who", "text")}
 
 
+def test_no_word_is_suggested_to_sarvam(ears):
+    """Given a list of words to listen for, Saaras wrote "part-release" where a visitor had said something else."""
+    speak(Page(ears.http, "judge"), clip("हाँ, कर सकते हैं।"))
+    assert ears.heard and "keyterms" not in ears.heard[0][1]
+
+
 def test_speaking_is_the_same_as_typing(ears):
     lines = [x["say"] for x in LINES["demo"]]
     typed, spoken = Page(ears.http), Page(ears.http)

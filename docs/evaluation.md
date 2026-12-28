@@ -188,7 +188,9 @@ are Bulbul's and code mixed in the noise, so this is synthetic speech. People on
 - It made no difference to what Midas decided: 17 of 22 answers right both times, and the same five wrong. The lost condition stayed lost, because
   "check" was then heard as "link". The noise hid the word, not the list.
 - One amount fewer counts as right, because Midas blocked that reply and opened the answer buttons. The fee itself was heard correctly.
-- We kept the list. Clean and mildly noisy speech without it haven't been measured, and 22 clips heard once are too few to change it on.
+- We first kept the list, then dropped it the same day. On the live site a spoken answer to "can you combine her loans?" came back as
+  "part-release कर सकते हैं", and Midas had to ask again. The clean clips had shown the same thing: "loans hum nahi lete" was written "loan close हम नहीं लेते".
+- So the first table was measured with the list, and the site now runs without it. Clean and mildly noisy speech without it haven't been measured.
 
 **Time.** The round trip from our machine took 166 ms at the median, 268 ms at the slowest 5% and 584 ms at the slowest, one clip at a time. Sarvam's
 documentation offers no server time, so none is confirmed by them. Its request ID is saved with each of the 66 answers.

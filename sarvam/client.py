@@ -22,6 +22,7 @@ import httpx
 
 PRICE = {"stt_min": 0.49, "tts_1k": 2.0, "in_1m": 10.0, "out_1m": 25.0, "translate_1k": 2.0, "page": 1.0,
          "prism_1m": 4.0, "dictate_min": 0.5}
+# Not sent with a visitor's voice: Saaras writes these where nobody said them (docs/evaluation.md). Kept for answers saved with them
 KEYTERMS = ["part-release", "bangle", "necklace", "chain", "gold loan", "loan close", "scheme",
             "manager", "valuation", "charges"]
 
@@ -136,8 +137,8 @@ class Sarvam:
         return self._sdk
 
     # ---- the products --------------------------------------------------
-    def hear(self, audio, seconds, language=None, mime="audio/webm", mode="codemix", keyterms=KEYTERMS):
-        """Saaras v4. One clip, 30 seconds at most. language=None lets Sarvam detect it. keyterms: words it should listen for."""
+    def hear(self, audio, seconds, language=None, mime="audio/webm", mode="codemix", keyterms=()):
+        """Saaras v4. One clip, 30 seconds at most. language=None lets Sarvam detect it. keyterms: words it should listen for, and will also invent."""
         file = clip(audio, seconds, mime)
         extra = ({"language_code": language} if language else {}) | ({"keyterms": keyterms} if keyterms else {})
 
@@ -146,7 +147,7 @@ class Sarvam:
                                                    request_options=FAST, **extra)
             return {"text": r.transcript, "language": r.language_code, "request_id": getattr(r, "request_id", None)}
         cost = seconds / 60 * PRICE["stt_min"]
-        return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, keyterms], cost, run, lambda _: cost)
+        return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, list(keyterms)], cost, run, lambda _: cost)
 
     def chat(self, messages, schema=None, model="sarvam-105b", max_tokens=400, cache=False, quick=False):
         """Sarvam 105B, through Token Factory (/v2). With a schema the answer is a dict; check it again with Pydantic."""
