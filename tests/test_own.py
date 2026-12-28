@@ -390,7 +390,9 @@ def with_a_condition(http, condition="they test the bangle first"):
 
 def test_a_yes_with_a_condition_is_not_a_plain_yes(http):
     page = with_a_condition(http)
-    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": "they test the bangle first"}]
+    c = page.now["conditions"][0]
+    assert (c["loan"], c["topic"], c["text"], c["state"]) == ("A", "takes", "they test the bangle first", "pending")
+    assert c["holds"] == [{"loan": "A", "jewel": "bangle2"}]
     assert firm(page)["A"] == "condition" and page.now["plan"]["cash_now"] == 10_500
     assert page.now["say"][0]["meaning"] == "The sum so far is ₹10,500. The necklace lender still has to give one detail."
     assert any("they test the bangle first" in line["text"] for line in page.now["log"])
@@ -400,7 +402,7 @@ def test_a_yes_with_a_condition_is_not_a_plain_yes(http):
 
 def test_a_condition_nobody_wrote_down_still_holds_the_plan_back(http):
     page = with_a_condition(http, None)
-    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": None}] and firm(page)["A"] == "condition"
+    assert page.now["conditions"][0]["state"] == "unknown" and firm(page)["A"] == "condition"
 
 
 def test_a_condition_is_settled_by_a_plain_yes(http):
@@ -408,7 +410,7 @@ def test_a_condition_is_settled_by_a_plain_yes(http):
     page.send("/ask", loan="A", topic="takes")
     assert asked(page) == ("lender", "A", "takes")
     page.send("/answer", answer="yes")
-    assert page.now["phase"] == "done" and page.now["conditions"] == [] and firm(page)["A"] == "said"
+    assert page.now["phase"] == "done" and page.now["conditions"][0]["state"] == "said" and firm(page)["A"] == "said"
     assert "is enough now" in page.now["say"][0]["meaning"]
 
 
@@ -417,7 +419,7 @@ def test_a_condition_is_settled_by_the_lenders_paper(http):
     while page.now["next"]["action"] == "get_written":
         due = page.now["plan"]["pay"].get(page.now["next"]["loan"])
         page.send("/written", loan=page.now["next"]["loan"], what=page.now["next"]["topic"], amount=due)
-    assert page.now["conditions"] == [] and firm(page)["A"] == "written" and page.now["status"] == "ready_to_start"
+    assert page.now["conditions"][0]["state"] == "written" and firm(page)["A"] == "written" and page.now["status"] == "ready_to_start"
     assert "is enough now" in page.now["say"][0]["meaning"]
 
 
@@ -425,7 +427,7 @@ def test_a_no_after_a_condition_ends_it(http):
     page = with_a_condition(http)
     page.send("/ask", loan="A", topic="takes")
     page.send("/answer", answer="no")
-    assert page.now["conditions"] == [] and ["bangle2", "C", "A"] not in page.now["plan"]["moves"]
+    assert page.now["conditions"][0]["state"] == "refused" and ["bangle2", "C", "A"] not in page.now["plan"]["moves"]
 
 
 def test_the_condition_in_a_lenders_own_words_is_kept(http):
@@ -433,7 +435,7 @@ def test_the_condition_in_a_lenders_own_words_is_kept(http):
     page.send("/go")
     page.send("/answer", answer="no")
     page.send("/text", text="Haan, checking ke baad le sakte hain.")
-    assert page.now["conditions"] == [{"loan": "A", "topic": "takes", "text": "checking ke baad le sakte hain."}]
+    assert page.now["conditions"][0]["text"] == "checking ke baad le sakte hain."
 
 
 def test_a_number_of_days_is_never_written_as_money(http):

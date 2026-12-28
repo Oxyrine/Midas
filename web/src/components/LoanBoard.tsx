@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
-import { ANSWER, capital, FIRM, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
+import { ANSWER, capital, CONDITION_STATE, conditionText, FIRM, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
 import { JewelIcon } from "./Icons";
 
 /** Slides a jewel from the tray it left to the tray it joined. */
@@ -79,6 +79,9 @@ export default function LoanBoard({ view }: { view: View }) {
             <header>
               <h3>{capital(loan.name)} loan</h3>
               <p className={stays ? "state bad" : agreed ? "state good" : "state"}>{state}</p>
+              {view.conditions.filter((c) => c.loan === id || c.holds.some((h) => h.loan === id)).map((c) => (
+                <p className="small" key={c.loan + c.topic}>{CONDITION_STATE[c.state]} · {conditionText(c.text)}</p>
+              ))}
               {details && (
                 <p className="owes">
                   Owes {rupees(loan.owed)}, {loan.deadline} working {loan.deadline === 1 ? "day" : "days"} left

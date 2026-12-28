@@ -82,8 +82,7 @@ export type View = {
     close: string[];
     join: { to: string; takes: string[]; fee: number; new_loan: number } | null;
   };
-  /** What the plan still hangs on: each "yes, with a condition" it counts on. text: null when nobody said what the condition is. */
-  conditions: { loan: string; topic: Topic; text: string | null }[];
+  conditions: { loan: string; topic: Topic; text: string | null; state: "unknown" | "pending" | "said" | "written" | "refused"; holds: { loan: string; jewel: string | null }[] }[];
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
   next: { action: string; loan: string | null; topic: string | null };

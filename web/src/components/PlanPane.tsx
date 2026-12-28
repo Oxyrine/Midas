@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { View } from "../api";
-import { capital, conditionText, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { capital, CONDITION_STATE, conditionText, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 import { Rupees } from "./Midas";
 
 const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "state good", partly_fixed: "state bad" };
@@ -76,7 +76,7 @@ export default function PlanPane({ view }: { view: View }) {
           <ul className="alert" aria-label="Settle this first">
             {view.conditions.map((c) => (
               <li key={c.loan + c.topic}>
-                <b>Not yet.</b> {capital(loansText(view, [c.loan], "lender"))} said: {conditionText(c.text)}.
+                <b>{CONDITION_STATE[c.state]}.</b> {capital(loansText(view, [c.loan], "lender"))}: {conditionText(c.text)}.
               </li>
             ))}
           </ul>

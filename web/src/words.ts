@@ -54,6 +54,16 @@ export function conditionText(text: string | null) {
   return `Yes, with a condition: “${words.replace(/[.\s]+$/, "")}”`;
 }
 
+export const CONDITION_STATE = {
+  unknown: "Awaiting lender details",
+  pending: "Pending condition",
+  said: "Awaiting written confirmation",
+  written: "Confirmed by you",
+  refused: "Refused, plan redone",
+};
+
+export const conditionOpen = (state: keyof typeof CONDITION_STATE) => state === "unknown" || state === "pending" || state === "said";
+
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);
 
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

@@ -5,7 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import Midas, { moodOf, Rupees } from "./Midas";
-import { amountText, ANSWER, capital, conditionText, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
+import { amountText, ANSWER, capital, CONDITION_STATE, conditionOpen, conditionText, isRupees, langOf, loansText, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 
@@ -463,7 +463,7 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
   const more = next.action === "ask" || next.action === "get_detail";
   const open = [
     ...view.answers.filter((a) => a.label === "needs_approval" || a.label === "unclear").map((a) => ({ ...a, what: QUESTION[a.topic]!, now: ANSWER[a.label] })),
-    ...view.conditions.map((c) => ({ ...c, what: QUESTION[c.topic]!, now: conditionText(c.text) })),
+    ...view.conditions.filter((c) => conditionOpen(c.state)).map((c) => ({ ...c, what: QUESTION[c.topic]!, now: `${CONDITION_STATE[c.state]}. ${conditionText(c.text)}` })),
     ...(more ? [] : view.plus).map((p) => ({ ...p, what: capital(NUMBER[p.topic]!), now: "Not known yet" })),
   ];
   const unsent = (kind: string) => view.letters.filter((l) => l.kind === kind && !l.confirmed).map((l) => l.loan);
@@ -500,6 +500,12 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
         <div className="next-steps">
           <h2>What to do next</h2>
           <ol>
+            {view.conditions.filter((c) => conditionOpen(c.state)).map((c) => (
+              <li key={c.loan + c.topic}>
+                After {loansText(view, [c.loan], "lender")} confirms in writing
+                {c.holds.length ? ` that it takes ${c.holds.map((h) => h.jewel).filter(Boolean).join(" and ") || "the proposed move"} and that its condition is met` : " that its condition is met"}, review the move.
+              </li>
+            ))}
             {toSend.length > 0 && (
               <li>
                 Send {loansText(view, toSend, "lender")} {toSend.length === 1 ? "its letter" : "their letters"}. When {toSend.length === 1 ? "it" : "each"} writes back, mark {toSend.length === 1 ? "the" : "its"} letter as confirmed.

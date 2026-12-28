@@ -133,7 +133,7 @@ class Call:
     def ask(self, loan, topic):
         """The visitor picks something a lender still has to answer: the manager has decided, or the fee is known now."""
         left = ({k for k, a in self.rescue.said.items() if a in OPEN} | {row[:2] for row in self.rescue.not_heard()}
-                | {(c["loan"], c["topic"]) for c in self._conditions()})
+                | {(c["loan"], c["topic"]) for c in self._conditions() if c["state"] in ("unknown", "pending", "said")})
         if not self.own or (loan, topic) not in left:
             raise NotNow("nobody is waiting for that answer")
         self.gave_up.discard((loan, topic))
@@ -150,9 +150,7 @@ class Call:
         self.rescue.hear(self.loan, answers, text)
         for f in answers:
             key = self.loan, f["topic"]
-            if self.rescue.said[key] != "yes_if":
-                self.conditions.pop(key, None)
-            elif f["answer"] == "yes_if":
+            if self.rescue.said[key] == "yes_if":
                 self.conditions[key] = ((f["condition"] if "condition" in f else f.get("quote") or text) or "")[:CONDITION] or None
         for f in facts:
             if f["topic"] in NUMBERS and f["answer"] not in OPEN | {"no"} and f["amount"] is not None and 0 <= f["amount"] <= MOST:
@@ -293,7 +291,7 @@ class Call:
             self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
         for loan, topic, label, condition in answers:
             self.rescue.hear(loan, [{"topic": topic, "answer": label, "amount": None}])
-            if label == "yes_if":
+            if condition is not None or label == "yes_if":
                 self.conditions[loan, topic] = condition
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
         self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
@@ -435,7 +433,7 @@ class Call:
             self._tell("partly", cash=cash, jewel=jewel(covered[0])) if covered else self._tell("too_little")
         elif unknown:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
-        elif self.own and (hangs := self._conditions()):
+        elif self.own and (hangs := [c for c in self._conditions() if c["state"] in ("unknown", "pending") and c["holds"]]):
             self._tell("so_far", cash=cash, lender=hangs[0]["loan"])
         elif freed:
             fee = rupees(r.loans[freed[1]]["release_fee"])
@@ -542,10 +540,23 @@ class Call:
         return out
 
     def _conditions(self):
-        """Each condition the plan still hangs on. A plain yes or that lender's paper settles it."""
+        """Show the condition and the work it affects, including resolved conditions."""
         r = self.rescue
-        open_ = {key: None for _, key, paper in self._yeses(r.best_plan()) if r.said.get(key) == "yes_if" and paper not in r.written}
-        return [{"loan": i, "topic": t, "text": self.conditions.get((i, t))} for i, t in open_]
+        affected = {}
+        for target, key, paper in self._yeses(r.best_plan()):
+            affected.setdefault(key, []).append((target, paper))
+        out = []
+        for key, text in self.conditions.items():
+            answer = r.said.get(key)
+            papers = [paper for _, paper in affected.get(key, [])]
+            state = ("refused" if answer == "no" else
+                     "written" if papers and all(p in r.written for p in papers) else
+                     "said" if answer == "yes" else
+                     "unknown" if not text else "pending")
+            out.append({"loan": key[0], "topic": key[1], "text": text, "state": state,
+                        "holds": [{"loan": target, "jewel": paper[0][7:] if paper[0].startswith("accept ") else None}
+                                  for target, paper in affected.get(key, [])]})
+        return out
 
     def _firm(self, p, i):
         """How sure this loan's part of the plan is: "hoped" until every lender it rests on has said yes, "condition" while one of them set a
