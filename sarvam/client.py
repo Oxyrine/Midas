@@ -113,7 +113,8 @@ class Sarvam:
                 if maybe_billed(e):  # count the estimate, so the limit can only be too careful
                     note(estimate, failed=type(e).__name__)
                 raise
-            note(price(answer))
+            asked = isinstance(answer, dict) and answer.get("request_id")
+            note(price(answer), **({"request_id": asked} if asked else {}))  # Sarvam's own name for the call
             if check:
                 check(answer)
         except Exception:
@@ -143,7 +144,7 @@ class Sarvam:
         def run():
             r = self.sdk.speech_to_text.transcribe(file=file, model="saaras:v4", mode=mode,
                                                    keyterms=KEYTERMS, request_options=FAST, **extra)
-            return {"text": r.transcript, "language": r.language_code}
+            return {"text": r.transcript, "language": r.language_code, "request_id": getattr(r, "request_id", None)}
         cost = seconds / 60 * PRICE["stt_min"]
         return self._call("stt", [hashlib.sha256(audio).hexdigest(), language, mode, KEYTERMS], cost, run, lambda _: cost)
 
