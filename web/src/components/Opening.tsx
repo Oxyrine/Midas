@@ -56,6 +56,7 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
       <Stage
         load={load}
         off={off && swings}
+        className={own || about ? "" : "new"}
         title={own ? ["What your loans", "need now"] : ["Keep the family gold", "for less cash"]}
         left={<Pan view={view} of={load.weights} says="Short by" />}
         right={<Pan view={view} of={load.room} says="To spare" />}
@@ -119,7 +120,7 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
         )}
         {!about && <p className="lead">
           {!own
-            ? "Enter your gold loans. Midas finds the least you need to pay, tells you what to ask each lender, and writes the letters."
+            ? "Enter your gold loans. Midas works out what to pay if your lenders agree, tells you what to ask, and writes the letters."
             : one_by_one === 0
               ? "There is enough gold behind what you owe, so you don't need to pay anything extra now."
               : several

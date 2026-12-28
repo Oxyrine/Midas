@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Send } from "../App";
 import { fetchLetter, type LetterDraft, type LetterItem, type Paper, type View } from "../api";
 import { CheckIcon, CopyIcon } from "./Icons";
@@ -218,44 +218,68 @@ function Confirm({ asks, busy, problem, send }: { asks: Paper; busy: boolean; pr
   const [wrote, setWrote] = useState<Record<string, string>>({});
   const [named, setNamed] = useState(false);
   const [met, setMet] = useState(false);
+  const [missing, setMissing] = useState<Record<string, string>>({});
+  /** What ties a box to the line under it that says why the form was held back. */
+  const tied = (name: string) => ({ name, "aria-invalid": name in missing, "aria-describedby": name in missing ? `missing-${name}` : undefined });
+  const why = (name: string) => missing[name] && <p className="missing" id={`missing-${name}`}>{missing[name]}</p>;
   const plain = !asks.numbers.length && !asks.jewel && !asks.condition;
   return (
     <form
       className="wrote"
+      noValidate // the browser's own bubble is easy to miss, so the page says it
+      onChange={(e) => {
+        const { name } = e.target as unknown as HTMLInputElement;
+        setMissing(({ [name]: _, ...rest }) => rest);
+      }}
       onSubmit={(e) => {
         e.preventDefault();
+        const bad = [...e.currentTarget.querySelectorAll<HTMLInputElement>("input:invalid")];
+        setMissing(Object.fromEntries(bad.map((box) => [box.name, box.type === "checkbox"
+          ? "Not confirmed yet. Tick this if the lender's reply says so. If it doesn't, ask the lender to add it."
+          : box.validity.valueMissing ? "Enter the number from the lender's reply." : box.validationMessage])));
+        if (bad[0]) return bad[0].focus();
         const numbers = Object.fromEntries(Object.entries(wrote).filter(([, n]) => n !== "").map(([field, n]) => [field, Number(n)]));
         send({ ...numbers, names_jewel: named, condition_met: met });
       }}
     >
       {!plain && <h4>What does the lender's written reply say?</h4>}
       {asks.jewel && (
-        <label className="check">
-          <input type="checkbox" required checked={named} onChange={(e) => setNamed(e.target.checked)} />
-          It names {jewelName(asks.jewel)} and agrees to take it
-        </label>
+        <>
+          <label className="check">
+            <input type="checkbox" required {...tied("jewel")} checked={named} onChange={(e) => setNamed(e.target.checked)} />
+            It names {jewelName(asks.jewel)} and agrees to take it
+          </label>
+          {why("jewel")}
+        </>
       )}
       {asks.condition && (
-        <label className="check">
-          <input type="checkbox" required checked={met} onChange={(e) => setMet(e.target.checked)} />
-          <span>It says this condition is met: {asks.condition.text ? conditionText(asks.condition.text) : "the one it spoke of"}</span>
-        </label>
+        <>
+          <label className="check">
+            <input type="checkbox" required {...tied("condition")} checked={met} onChange={(e) => setMet(e.target.checked)} />
+            <span>It says this condition is met: {asks.condition.text ? conditionText(asks.condition.text) : "the one it spoke of"}</span>
+          </label>
+          {why("condition")}
+        </>
       )}
       {asks.numbers.map(({ field, topic, needed }) => (
-        <label key={field}>
-          {WRITTEN[topic]}
-          {!needed && " (if it says)"}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={field === "value" || topic === "deadline" ? 1 : 0}
-            max={field === "days" ? 365 : 10_000_000}
-            step={1}
-            required={needed}
-            value={wrote[field] ?? ""}
-            onChange={(e) => setWrote({ ...wrote, [field]: e.target.value })}
-          />
-        </label>
+        <Fragment key={field}>
+          <label>
+            {WRITTEN[topic]}
+            {!needed && " (if it says)"}
+            <input
+              type="number"
+              {...tied(field)}
+              inputMode="numeric"
+              min={field === "value" || topic === "deadline" ? 1 : 0}
+              max={field === "days" ? 365 : 10_000_000}
+              step={1}
+              required={needed}
+              value={wrote[field] ?? ""}
+              onChange={(e) => setWrote({ ...wrote, [field]: e.target.value })}
+            />
+          </label>
+          {why(field)}
+        </Fragment>
       ))}
       <div className="row">
         <button className="main" disabled={busy}>

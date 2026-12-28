@@ -50,7 +50,7 @@ def test_demo_cash():
     assert ("C", "release_fee") in plus[0] and ("C", "release_fee") in plus[1] and plus[4] == []
     v = call.view()
     assert v["phase"] == "done" and v["status"] == "estimate" and v["next"]["action"] == "get_written"
-    assert v["say"][0]["text"] == "வளையல் கடன் கொடுத்தவங்க ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."
+    assert v["say"][0]["text"] == "வளையல் கடன் கொடுத்தவங்க ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."
 
 
 def test_where_the_demo_stops_for_a_person():
@@ -386,7 +386,7 @@ def test_meaning_is_shown_under_everything_midas_says():
     call = Call("judge")
     rehearse(call, LINES["demo"][4:])
     v = call.view()
-    assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "The bangle lender agreed to give back one bangle. The fee for that is ₹499. In total, ₹9,499 is enough now."
+    assert v["say"][-1]["meaning"] == v["log"][-1]["meaning"] == "The bangle lender agreed to give back one bangle. The fee for that is ₹499. If the lenders confirm it in writing, ₹9,499 in total is enough now."
     assert all(bool(line.get("meaning")) == (line["who"] == "midas") for line in v["log"])
     heard = [line["meaning"] for line in v["log"] if line.get("to") == "C"]
     assert "Is part-release allowed in this scheme? One bangle is worth ₹30,000, and the loan is ₹20,000." in heard
@@ -409,7 +409,7 @@ def test_the_tamil_lines_aakash_approved():
         "ஒரு வளையலை மட்டும் திருப்பித் தர, மேனேஜர்கிட்ட கேட்கணுமாம். கேட்கச் சொல்லட்டுமா?"),
         ("செயின் கடன் கொடுத்தவங்க கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க. "
         "வளையல் கடன் கொடுத்தவங்களோட மேனேஜர் என்ன சொன்னார்னு இன்னும் தெரியல. திரும்பக் கேட்கட்டுமா?"),
-        "வளையல் கடன் கொடுத்தவங்க ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."]
+        "வளையல் கடன் கொடுத்தவங்க ஒரு வளையலைத் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் ₹499. கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, எல்லாம் சேர்த்து இப்போ ₹9,499 கட்டினா போதும்."]
     assert refusal["say"][-1]["text"] == (
-        "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. ₹20,400 கட்டினா நெக்லஸைக் காப்பாத்தலாம். "
+        "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, ₹20,400 கட்டினா நெக்லஸைக் காப்பாத்தலாம். "
         "மத்த கடனுக்கு இன்னும் கொஞ்சம் நேரம் கேட்கலாம்.")

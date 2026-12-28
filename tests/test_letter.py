@@ -366,6 +366,14 @@ def test_a_condition_reaches_the_letter_in_every_language(code):
     assert "Manager" not in draft_letter(Sarvam(mode="replay"), r, "A", code)["translated"]
 
 
+@pytest.mark.parametrize("said, kept", [("checking ke baad le sakte hain.", "checking ke baad le sakte hain"), (" After testing the gold।  ", "After testing the gold"),
+                                        ("Only if you pay ₹1,500 (cash)...", "Only if you pay ₹1,500 (cash)"), ("...", "[what the condition is]")])
+def test_a_quoted_condition_loses_its_own_full_stop(said, kept):
+    r = _all_five_plan_cases()[0][0]
+    draft = draft_letter(Sarvam(mode="replay"), r, "A", "ta-IN", {("A", "takes"): said})
+    assert f"“{kept}”. Please" in draft["english"] and f"“{kept}” என்ற" in draft["translated"]
+
+
 def test_all_ten_languages_are_offered_tamil_first():
     assert [x["code"] for x in available_languages(Sarvam(mode="replay"))] == list(LANGUAGES)
 

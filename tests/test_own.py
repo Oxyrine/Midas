@@ -422,7 +422,7 @@ def test_a_condition_is_settled_by_a_plain_yes(http):
     page.send("/answer", answer="yes")
     assert page.now["phase"] == "done" and firm(page)["A"] == "said"
     assert conditions(page) == [("A", "takes", "they test the bangle first", "said")]  # met, they say, but not on paper
-    assert "is enough now" in page.now["say"][0]["meaning"]
+    assert "If the lenders confirm it in writing, " in page.now["say"][0]["meaning"]
     back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
     assert back["conditions"] == page.now["conditions"]
 
@@ -431,7 +431,7 @@ def test_a_condition_is_settled_by_the_lenders_paper(http):
     page = with_a_condition(http)
     confirm_until(page, None)
     assert [c["state"] for c in page.now["conditions"]] == ["written"] and firm(page)["A"] == "written" and page.now["status"] == "ready_to_start"
-    assert "is enough now" in page.now["say"][0]["meaning"]
+    assert page.now["say"][0]["meaning"].endswith("0 in total is now enough.") and "If the" not in page.now["say"][0]["meaning"]  # every paper is in, so no "if"
 
 
 def test_a_no_after_a_condition_ends_it(http):

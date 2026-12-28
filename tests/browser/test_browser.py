@@ -136,8 +136,15 @@ def test_a_condition_stays_until_the_paper_settles_it(page):
     assert copied.count(CONDITION) == 2  # in Tamil and in English
     confirm = page.get_by_role("button", name="Mark as confirmed in writing")
     confirm.click()
-    page.get_by_label(re.compile("It names Bangle 2")).check()
+    names, met = page.get_by_label(re.compile("It names Bangle 2")), page.get_by_label(re.compile("this condition is met"))
+    missing = page.locator(".wrote .missing")
+    expect(missing).to_have_count(2)  # it says on the page what is missing, and goes to the first
+    expect(names).to_be_focused()
+    expect(names).to_have_accessible_description(re.compile("Not confirmed yet"))
+    names.check()
+    expect(missing).to_have_count(1)
     confirm.click()
+    expect(met).to_be_focused()
     expect(page.locator(".route")).to_contain_text("Pending condition")  # still open: the browser holds the form back
     page.reload()
     expect(page.locator(".route")).to_contain_text(f"Pending condition. The necklace lender: “{CONDITION}”")
@@ -359,6 +366,13 @@ def test_nothing_is_cut_off_on_a_small_screen(page, width):
     press(page, "Close plan")
     expect(page.locator(".kept")).to_be_visible()
     fits("the summary")
+
+
+@pytest.mark.parametrize("width, height", [(320, 568), (360, 640), (390, 740), (768, 1024)])
+def test_the_main_button_is_on_the_first_screen(page, width, height):
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto("/")
+    expect(page.get_by_role("button", name="Enter my loans")).to_be_in_viewport(ratio=1)
 
 
 def test_with_the_keyboard_only(page):

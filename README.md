@@ -16,7 +16,7 @@ paying each demand. But each of those needs a lender's yes, lenders answer with 
 changes the whole sum.
 
 In our made-up sample family, paying each loan on its own takes ₹31,500. Together the three loans are over by only ₹500, and once the
-lenders have answered, ₹9,499 is enough.
+lenders have answered, ₹9,499 is enough if they confirm it in writing.
 
 ## Live demo
 

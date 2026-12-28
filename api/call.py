@@ -313,7 +313,7 @@ class Call:
                 self.due[loan] = p["pay"][loan]
             r.written.add((what, loan))
         self.now = self._next()
-        if self.own and before != (p, self._conditions(), r.loans):  # the plan reads differently now
+        if self.own and (self.now[0] == "ready" or before != (p, self._conditions(), r.loans)):  # the plan reads differently now
             self._finish()
 
     def _more_time(self, loan, days):
@@ -551,6 +551,8 @@ class Call:
             self._tell("so_far", cash=cash, lender=unknown[0][0])
         elif self.own and (hangs := self._open_conditions()):
             self._tell("so_far", cash=cash, lender=hangs[0]["loan"])
+        elif r.status() == "ready_to_start":  # every paper is in, or the plan needs none
+            self._tell("enough_written" if p["cash"] else "nothing_written", cash=cash)
         elif freed:
             fee = rupees(r.loans[freed[1]]["release_fee"])
             self._tell("new_plan", lender=freed[1], cash=cash, fee=fee, jewel=jewel(freed[0]))

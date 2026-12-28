@@ -90,10 +90,12 @@ TAMIL = {  # to Meena. A wrong word here could mislead her, so these are never w
     "refused": "{lender} கடன் கொடுத்தவங்க கூடுதல் நகை வாங்க மாட்டேன்னு சொல்லிட்டாங்க.",
     "still_open": "{lender} கடன் கொடுத்தவங்களோட மேனேஜர் என்ன சொன்னார்னு இன்னும் தெரியல. திரும்பக் கேட்கட்டுமா?",
     "new_plan": "{lender} கடன் கொடுத்தவங்க ஒரு {jewel_obj}த் திருப்பித் தர ஒத்துக்கிட்டாங்க. அதுக்குக் கட்டணம் {fee}. "
-                "எல்லாம் சேர்த்து இப்போ {cash} கட்டினா போதும்.",
-    "enough": "இப்போ மொத்தம் {cash} போதும்.",
-    "nothing": "இப்போ எதுவும் கட்ட வேண்டாம்.",
-    "partly": "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. {cash} கட்டினா {jewel_obj}க் காப்பாத்தலாம். "
+                "கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, எல்லாம் சேர்த்து இப்போ {cash} கட்டினா போதும்.",
+    "enough": "கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, இப்போ மொத்தம் {cash} போதும்.",
+    "nothing": "கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, இப்போ எதுவும் கட்ட வேண்டாம்.",
+    "enough_written": "இப்போ மொத்தம் {cash} போதும்.",  # once every paper is in
+    "nothing_written": "இப்போ எதுவும் கட்ட வேண்டாம்.",
+    "partly": "எல்லா கடனையும் இப்போ சரி பண்ண முடியாது. கடன் கொடுத்தவங்க எழுத்துல உறுதி பண்ணினா, {cash} கட்டினா {jewel_obj}க் காப்பாத்தலாம். "
               "மத்த கடனுக்கு இன்னும் கொஞ்சம் நேரம் கேட்கலாம்.",
     "too_little": "இப்போ இருக்கிற பணத்துல சரி பண்ண முடியாது. நேரம் கேட்கலாம்.",
     "so_far": "இதுவரைக்கும் கணக்கு {cash}. {lender} கடன் கொடுத்தவங்க சொல்ல வேண்டிய விவரம் இன்னும் வரல.",
@@ -112,10 +114,13 @@ ENGLISH = {  # what each Tamil line means, shown under it and never spoken
     "unclear": "The {lender} lender did not give a clear answer. Shall I ask the next question?",
     "refused": "The {lender} lender said they will not take extra jewellery.",
     "still_open": "We still don't know what the {lender} lender's manager said. Shall I ask again?",
-    "new_plan": "The {lender} lender agreed to give back one {jewel}. The fee for that is {fee}. In total, {cash} is enough now.",
-    "enough": "{cash} in total is now enough.",
-    "nothing": "There is nothing to pay now.",
-    "partly": "We can't fix every loan now. Paying {cash} would save the {jewel}. We can ask for a little more time on the rest.",
+    "new_plan": "The {lender} lender agreed to give back one {jewel}. The fee for that is {fee}. "
+                "If the lenders confirm it in writing, {cash} in total is enough now.",
+    "enough": "If the lenders confirm it in writing, {cash} in total is enough now.",
+    "nothing": "If the lenders confirm it in writing, there is nothing to pay now.",
+    "enough_written": "{cash} in total is now enough.",
+    "nothing_written": "There is nothing to pay now.",
+    "partly": "We can't fix every loan now. If the lenders confirm it in writing, paying {cash} can save the {jewel}. We can ask for a little more time on the rest.",
     "too_little": "The cash there is now cannot fix this. We can ask for time.",
     "so_far": "The sum so far is {cash}. The {lender} lender still has to give one detail.",
     "no_answer_yet": "The {lender} lender has not answered yet.",

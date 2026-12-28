@@ -575,7 +575,9 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .origin { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 .wrote { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .wrote label { flex: 0 1 22rem; }
-.wrote :is(.alert, .check, .row, h4) { flex: 1 0 100%; }
+.wrote :is(.alert, .check, .row, .missing, h4) { flex: 1 0 100%; }
+.wrote .missing { margin-top: -0.5rem; font-weight: 600; }
+.wrote [aria-invalid="true"] { outline: 3px solid var(--fg); outline-offset: 2px; }
 .letter-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem; }
 .letter-bar select { min-width: 12rem; }
 .letter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
@@ -630,11 +632,11 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .household { grid-template-columns: minmax(0, 1fr); }
   /* a narrow screen: the headline over his head, his robe narrow between the pans and the whole width below them */
   .hero {
-    --k: min(19dvh, 42vw);
+    --k: min(15dvh, 42vw); /* small enough that the main button is on the first screen */
     --title: calc(2.8 * min(12.4vw, 5rem) + 1rem);
     --arm: calc(var(--title) + 0.75rem + var(--k) * 0.9);
     --hand: 17vw;
-    --pan: min(33vw, 11rem);
+    --pan: min(33vw, 11rem, 17dvh);
     --body: 31vw;
     --sky: calc(var(--arm) + var(--pan) * 0.86 + 4.5rem);
     --floor: 3rem;
@@ -651,11 +653,13 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .robe::before { border-bottom-right-radius: 1.5rem; }
   .robe::after { border-bottom-left-radius: 1.5rem; }
   .hang { font-size: 0.875rem; line-height: 1.25; }
+  .hang ul { margin-inline: calc(-1 * clamp(0px, 16.75vw - var(--pan) / 2, 0.375rem)); } /* a jewel and its amount on one line, inside the screen */
   .on-robe { display: contents; }
   .on-robe > * { order: 3; }
   .on-robe > :is(.choice, .sum, .sample-note, .kept) { order: 1; }
   .hero .kept { color: #0b241c; text-align: center; }
   .on-robe > .main { order: 1; width: 100%; }
+  .new > .on-robe > .main { order: 0; }
   .hero .speaks { order: 2; }
   .hero :is(.sum, .lead, .small) { color: #0b241c; text-align: center; }
   .lead, .tell .on-robe .lead { font-size: 1.0625rem; line-height: 1.35; }

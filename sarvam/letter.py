@@ -338,7 +338,8 @@ def draft_letter(client, rescue, loan: str, language: str = "ta-IN", conditions:
         title = TITLES["more_time"]
     else:
         raise KeyError(loan)
-    hangs = {key: conditions[loan, PART_OF[key]] or UNKNOWN for key in body_keys if (loan, PART_OF.get(key)) in (conditions or {})}
+    # the sentence around the quoted words has its own full stop
+    hangs = {key: re.sub(r"[\s.,;:!?।…]+$", "", conditions[loan, PART_OF[key]] or "").strip() or UNKNOWN for key in body_keys if (loan, PART_OF.get(key)) in (conditions or {})}
     keys = [("head", None)]
     for key in body_keys:
         keys += [(key, None)] + ([("condition", hangs[key])] if key in hangs else [])
