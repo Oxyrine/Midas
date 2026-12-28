@@ -157,3 +157,44 @@ def test_a_no_can_be_looked_at_before_it_happens(page):
     press(page, "They said no")
     expect(page.locator(".figure")).to_have_text("₹22,500")
     expect(page.locator(".route")).to_contain_text("Refused, plan redone")
+
+
+def test_coming_back_days_later(page):
+    enter(page)
+    reply(page, SAYS)
+    press(page, "Close plan")
+    kept = page.locator(".kept")
+    expect(kept).to_contain_text("₹10,500 needed now")
+    expect(kept).to_contain_text("3 letters are not confirmed yet")
+    expect(kept).to_contain_text("1 condition is still open")
+    page.evaluate("""() => { const k = "midas-plan-summary", s = JSON.parse(localStorage[k]);
+        s.changed = "2026-01-05T10:00:00Z"; localStorage[k] = JSON.stringify(s); }""")
+    press(page, "Continue my plan")
+    expect(page.locator(".note")).to_contain_text("You last changed this plan on 5 January")
+    expect(page.locator(".route")).to_contain_text(CONDITION)
+    expect(page.locator(".steps [aria-current=step]")).to_have_text("Confirm")
+
+
+def test_changing_a_loan_says_what_to_ask_again(page):
+    enter(page)
+    reply(page, SAYS)
+    press(page, "My loans")
+    page.get_by_label("Cash you can pay now").fill("30000")
+    press(page, "See what I need to pay")
+    expect(page.locator(".terms")).to_contain_text("You have ₹30,000")
+    expect(page.locator(".route")).to_contain_text(CONDITION)  # cash changes no lender's answer
+    press(page, "My loans")
+    page.locator("fieldset.white").nth(2).get_by_label("What you still owe").fill("24000")
+    press(page, "See what I need to pay")
+    again = page.locator(".next-steps", has_text="Ask these again")
+    expect(again).to_contain_text("The bangle lender")
+    expect(again).to_contain_text("free one jewel")
+    expect(page.locator(".next-steps", has_text="Ask these again")).not_to_contain_text("take an extra jewel")  # that yes was about the same bangle
+
+
+def test_a_refresh_in_the_middle_of_a_question(page):
+    enter(page)
+    press(page, "See what to ask first")
+    asked = page.locator("#call-title").inner_text()
+    page.reload()
+    expect(page.locator("#call-title")).to_have_text(asked)

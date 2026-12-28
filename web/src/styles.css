@@ -166,6 +166,13 @@ input[type="file"]::file-selector-button {
 .tools .sound:hover { color: var(--fg); }
 .tools button { min-height: 2.75rem; padding: 0.25rem 0.75rem; border-color: transparent; background: transparent; font-size: 1.0625rem; }
 .note { position: sticky; top: 0; z-index: 2; padding: 0.75rem clamp(1rem, 3vw, 2.5rem); background: #0b241c; color: #fff; font-weight: 600; }
+/* how far somebody has got */
+.steps { padding: 0 clamp(1rem, 3vw, 2.5rem) 0.5rem; }
+.steps ol { display: flex; gap: 0.5rem; max-width: 60rem; }
+.steps li { flex: 1; padding-top: 0.25rem; border-top: 3px solid var(--line); color: var(--soft); font-size: 0.9375rem; line-height: 1.75rem; white-space: nowrap; }
+.steps .reached { border-color: var(--fg); }
+.steps [aria-current] { color: var(--fg); font-weight: 700; }
+.steps button { min-height: 1.75rem; padding: 0; font-weight: 400; line-height: inherit; }
 .foot button { min-height: 1.75rem; padding: 0; font-size: inherit; font-weight: 400; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 1.5rem; padding: 0.375rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--soft); }
 .message { min-height: 100dvh; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: clamp(1.25rem, 6vw, 6rem); }
@@ -228,6 +235,9 @@ input[type="file"]::file-selector-button {
 .choice button[aria-pressed="false"] .rupees { color: var(--soft); }
 .choice button[aria-pressed="true"] { background: #c6e0d3; border-color: var(--fg); color: var(--fg); }
 .sum { font: 400 1.75rem/1.15 var(--head); }
+.kept { display: grid; gap: 0.5rem; justify-items: center; }
+.kept h2 { font-size: 1.125rem; }
+.kept .sum .rupees { font-size: 2.75rem; }
 .lead { font-size: 1.25rem; line-height: 1.4; }
 .on-robe .small { font-size: 0.875rem; line-height: 1.35; }
 .on-robe .sample-note { margin-top: -0.375rem; }
@@ -460,6 +470,7 @@ input[type="file"]::file-selector-button {
 .talk { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .talk.recording, .talk.recording:hover:not(:disabled) { background: #fff; border-color: var(--fg); color: #0b241c; box-shadow: inset 0 0 0 2px #0b241c; }
 
+.understood { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
 .heard { display: grid; justify-items: start; gap: 0.25rem; }
 .heard > p:first-child { color: var(--soft); }
 .heard-words { max-height: 9.6rem; padding-block: 0.25rem; overflow-y: auto; font-size: 1.5rem; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
@@ -637,7 +648,8 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .hang { font-size: 0.875rem; line-height: 1.25; }
   .on-robe { display: contents; }
   .on-robe > * { order: 3; }
-  .on-robe > .choice, .on-robe > .sum, .on-robe > .sample-note { order: 1; }
+  .on-robe > :is(.choice, .sum, .sample-note, .kept) { order: 1; }
+  .hero .kept { color: #0b241c; text-align: center; }
   .on-robe > .main { order: 1; width: 100%; }
   .hero .speaks { order: 2; }
   .hero :is(.sum, .lead, .small) { color: #0b241c; text-align: center; }
@@ -679,10 +691,14 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .top:not(.wide) .brand { font-size: clamp(1.5rem, 8vw, 2rem); }
   .top:not(.wide) .tools { flex-wrap: nowrap; }
   .top:not(.wide) .tools button { padding-inline: clamp(0.25rem, 2vw, 0.5rem); font-size: clamp(0.875rem, 4.1vw, 1rem); }
+  .steps ol { gap: 0.25rem; }
+  .steps li { font-size: clamp(0.75rem, 3.4vw, 0.9375rem); }
   .speaks p { max-width: 7rem; line-height: 1.2; }
   .tools button { padding-inline: 0.5rem; font-size: 1rem; }
   .top:not(.wide) .icon-btn:not(.sound) svg { display: none; } /* so the bar stays one line */
   .pledges header button { margin-left: 0; }
+  .pledges table { font-size: 1.0625rem; }
+  .pledges :is(th, td) { padding-right: 0.625rem; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jewels > .row { grid-column: 1 / -1; justify-content: space-between; }
   .household fieldset { padding: 1rem; }
@@ -707,7 +723,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 /* only the letter goes on paper */
 @media print {
   .app, .desk, .work, .letters { display: block !important; height: auto !important; padding: 0 !important; overflow: visible !important; }
-  .top, .call, .plan, .what-if, .reasons, .board, .foot, .letters > :not(.letter-grid) { display: none !important; }
+  .top, .steps, .call, .plan, .what-if, .reasons, .board, .foot, .letters > :not(.letter-grid) { display: none !important; }
   .letter-grid { display: block; }
   .letter-sheet { border: 0; break-after: page; }
   .letter-sheet:last-child { break-after: auto; }

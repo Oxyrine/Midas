@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Send } from "../App";
 import type { Saved, View } from "../api";
+import { keptSummary } from "../plan";
 import { openingLoad } from "../scale";
-import { capital, jewelName, rupees } from "../words";
+import { againText, capital, jewelName, rupees } from "../words";
 import Languages from "./Languages";
 import { Rupees } from "./Midas";
 import Stage from "./Stage";
@@ -47,6 +48,7 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
 
   const load = openingLoad(view);
   const { one_by_one, together } = view.opening;
+  const about = kept && keptSummary();
   const several = Object.keys(view.loans).length > 1;
   const swings = several && one_by_one > 0;
   return (
@@ -75,7 +77,24 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
           </div>
         )}
       >
-        {swings ? (
+        {about ? (
+          <div className="kept">
+            <h2>Your plan</h2>
+            <p className="sum">
+              <Rupees n={about.cash_now} /> needed now
+            </p>
+            <ul>
+              <li>You have {rupees(about.cash)}.</li>
+              {about.lenders > 0 && <li>{about.lenders === 1 ? "1 lender has" : `${about.lenders} lenders have`} still to answer.</li>}
+              {about.letters > 0 && <li>{about.letters === 1 ? "1 letter is" : `${about.letters} letters are`} not confirmed yet.</li>}
+              {about.conditions > 0 && <li>{about.conditions === 1 ? "1 condition is" : `${about.conditions} conditions are`} still open.</li>}
+              <li>
+                <b>Next:</b> {about.next}.
+              </li>
+            </ul>
+            <p className="small">Last changed {new Date(about.changed).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</p>
+          </div>
+        ) : swings ? (
           <div className="choice" role="group" aria-label="What it takes to keep the gold">
             <button type="button" aria-pressed={off} onClick={() => weigh(true)}>
               One by one <Rupees n={one_by_one} />
@@ -87,8 +106,18 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
         ) : (
           <p className="sum">{one_by_one > 0 ? <>Your gold loan is <Rupees n={one_by_one} /> over its limit</> : several ? "Every gold loan is within its limit" : "Your gold loan is within its limit"}</p>
         )}
-        {!own && swings && <p className="small sample-note">What it would take a sample family with {Object.keys(view.loans).length} loans</p>}
-        <p className="lead">
+        {!own && !about && swings && <p className="small sample-note">What it would take a sample family with {Object.keys(view.loans).length} loans</p>}
+        {own && view.again.length > 0 && (
+          <div className="kept">
+            <p>You changed your loans, so ask again:</p>
+            <ul>
+              {againText(view).map((line) => (
+                <li key={line}>{line}.</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!about && <p className="lead">
           {!own
             ? "Enter your gold loans. Midas finds the least you need to pay, tells you what to ask each lender, and writes the letters."
             : one_by_one === 0
@@ -96,7 +125,7 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
               : several
                 ? "Paying together works only if your lenders agree. Midas tells you what to ask each one, and redoes the sums after every answer."
                 : "Midas checks what your cash can cover and writes the letter to your lender."}
-        </p>
+        </p>}
         {own ? (
           one_by_one > 0 && (
             <button type="button" className="main big" disabled={busy} onClick={() => send("/go")}>
@@ -105,7 +134,7 @@ export default function Opening({ view, busy, send, edit, kept, open, forget, pl
           )
         ) : (
           <button type="button" className="main big" disabled={busy} onClick={kept ? () => open(kept) : edit}>
-            {kept ? "Open my saved plan" : "Enter my loans"}
+            {kept ? "Continue my plan" : "Enter my loans"}
           </button>
         )}
         <div className="row">

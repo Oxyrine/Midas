@@ -7,11 +7,12 @@ import About, { SiteFooter } from "./components/About";
 import Header from "./components/Header";
 import HouseholdForm from "./components/HouseholdForm";
 import Letters from "./components/Letters";
+import Steps from "./components/Steps";
 import PlanPane from "./components/PlanPane";
 import Reasons from "./components/Reasons";
 import WhatIf, { type Asked } from "./components/WhatIf";
 import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
-import { keepPlan, keptPlan } from "./plan";
+import { keepPlan, keptPlan, keptSummary, staleSince } from "./plan";
 import { useRecorder } from "./useRecorder";
 import { useSpeaker } from "./useSpeaker";
 
@@ -79,7 +80,7 @@ export default function App() {
 
   function show(now: View, who = start) {
     sessionStorage.setItem(SAVED, JSON.stringify({ id: now.id, start: who, own: now.own }));
-    if (now.own) keepPlan(now.saved);
+    if (now.own) keepPlan(now);
     setAsked(null); // that preview was about the plan before this
     setView(now);
   }
@@ -94,6 +95,13 @@ export default function App() {
       scrollTo(0, 0);
       return v;
     });
+
+  /** The visitor's own plan, perhaps days later. */
+  async function reopen(plan: Saved) {
+    const since = staleSince(keptSummary());
+    if ((await begin("meena", plan)) && since)
+      setNote(`You last changed this plan on ${since}. Since then interest has been added and there are fewer working days left. Check both in My loans before you rely on it.`);
+  }
 
   useEffect(() => {
     const old = saved();
@@ -141,7 +149,7 @@ export default function App() {
             </button>
           </>
         ) : (
-          <p role="status">Opening the family's loans. The first visit can take about a minute.</p>
+          <p role="status">Opening the family's loans.</p>
         )}
       </main>
     );
@@ -166,6 +174,7 @@ export default function App() {
             {note}
           </p>
         )}
+        <Steps view={null} busy={busy} />
         <HouseholdForm view={view} busy={busy} send={send} done={() => setEditing(false)} />
       </div>
     );
@@ -209,6 +218,7 @@ export default function App() {
           {note}
         </p>
       )}
+      {view.own && <Steps view={view} busy={busy} edit={edit} />}
       {opening ? (
         <>
           <Opening
@@ -218,7 +228,7 @@ export default function App() {
             send={send}
             edit={edit}
             kept={view.own ? null : keptPlan()}
-            open={(plan) => begin("meena", plan)}
+            open={(plan) => void reopen(plan)}
             forget={forget}
             playLender={() => begin("judge")}
             setLanguage={setLanguage}

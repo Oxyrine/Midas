@@ -67,6 +67,11 @@ def finish(page, lender_lines, say):
     return seen
 
 
+def said(page):
+    """The words the page repeats, without what Midas took from them."""
+    return page.now["heard"] and {k: page.now["heard"][k] for k in ("who", "text")}
+
+
 def test_speaking_is_the_same_as_typing(ears):
     lines = [x["say"] for x in LINES["demo"]]
     typed, spoken = Page(ears.http), Page(ears.http)
@@ -162,10 +167,10 @@ def test_not_what_they_said(ears):
     before = page.now
     assert before["heard"] is None
     speak(page, clip("Yes, but the fee is ₹1,999."))
-    assert page.now["heard"] == {"who": "C", "text": "Yes, but the fee is ₹1,999."}
+    assert said(page) == {"who": "C", "text": "Yes, but the fee is ₹1,999."}
     first = page.now
     speak(page, clip("हाँ"))
-    assert page.now["heard"] == {"who": "C", "text": "हाँ"} and page.now["phase"] == "accept"
+    assert said(page) == {"who": "C", "text": "हाँ"} and page.now["phase"] == "accept"
     page.send("/undo")
     assert same_plan(page, first)
     page.send("/undo")
@@ -175,7 +180,7 @@ def test_not_what_they_said(ears):
 def test_not_what_meena_said(ears):
     page = Page(ears.http)
     speak(page, clip("சரி"))
-    assert page.now["heard"] == {"who": "meena", "text": "சரி"} and page.now["phase"] == "lender"
+    assert said(page) == {"who": "meena", "text": "சரி"} and page.now["phase"] == "lender"
     assert page.now["log"][0]["typed"] is False
     page.send("/answer", answer="no")
     assert page.now["heard"] is None  # pressed, so there is nothing to have misheard
@@ -184,7 +189,8 @@ def test_not_what_meena_said(ears):
 def test_typed_words_are_not_shown_as_heard(ears):
     page = Page(ears.http, "judge")
     page.send("/text", text="Yes, but the fee is ₹1,999.")
-    assert page.now["heard"] is None
+    assert page.now["heard"]["typed"] is True  # the page then shows only what Midas took from them
+    assert page.now["heard"]["understood"] == [{"topic": "frees", "label": "yes", "amount": None}, {"topic": "release_fee", "label": None, "amount": 1_999}]
 
 
 @pytest.mark.parametrize("silence", ["", " ", " . ", "…"])
@@ -224,7 +230,7 @@ def test_a_long_wait_opens_the_buttons(ears, monkeypatch, slow):
     speak(page, clip(line))
     assert time.perf_counter() - began < 1.2
     assert page.now["fallback"] == "buttons" and page.now["plan"] == plan and page.now["phase"] == "lender"
-    assert page.now["heard"] == ({"who": "C", "text": line} if slow == "mind" else None)
+    assert said(page) == ({"who": "C", "text": line} if slow == "mind" else None)
     page.send("/answer", answer="yes", amount=499)
     assert page.now["phase"] == "readback"
 

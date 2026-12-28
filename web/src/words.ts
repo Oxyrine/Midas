@@ -95,6 +95,26 @@ export function assumedText(view: View): string[] {
   });
 }
 
+/** What Midas took from somebody's words. */
+export const understoodText = (heard: NonNullable<View["heard"]>) =>
+  heard.understood.map((u) => (u.label ? `${QUESTION[u.topic]!.toLowerCase()}: ${ANSWER[u.label].toLowerCase()}` : `${NUMBER[u.topic]}: ${amountText(u.topic, u.amount!)}`)).join("; ");
+
+/** Which answers an edit made out of date, one line for each lender. */
+export const againText = (view: View) =>
+  [...new Set(view.again.map((a) => a.loan))].map(
+    (loan) => `${capital(loansText(view, [loan], "lender"))}: ${new Intl.ListFormat("en-GB").format(view.again.filter((a) => a.loan === loan).map((a) => (QUESTION[a.topic] ?? NUMBER[a.topic]!).toLowerCase()))}`,
+  );
+
+/** The one thing to do next with a plan of the visitor's own. */
+export function nextText(view: View) {
+  const { action, loan } = view.next;
+  const lender = loan && loansText(view, [loan], "lender");
+  if (view.phase === "start") return view.opening.one_by_one > 0 ? "See what to ask first" : "Nothing to pay now";
+  if (action === "ask" || action === "get_detail" || action === "follow_up") return `Ask ${lender}`;
+  if (action === "get_written") return `Get ${lender}'s answer in writing`;
+  return view.status === "ready_to_start" ? "Check the papers once more before you pay or move anything" : "Hear from the lenders that still have to answer";
+}
+
 export const jewelsText = (names: string[]) => new Intl.ListFormat("en-GB").format(names.map(jewelName));
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);

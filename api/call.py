@@ -120,6 +120,7 @@ class Call:
         self.extended = set()                   # loans whose lender gave more time in writing
         self.priced = set()                     # jewels whose value a lender wrote
         self.assumed = set(assumed)             # (loan, "limit" or "deadline") nobody typed
+        self.again = []                         # what an edit made out of date: [(loan, topic)] to ask once more
         self.conditions = {}                    # (loan, question): what a "yes, if" hangs on, or None if nobody said. It stays after a yes or a no
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
@@ -163,8 +164,11 @@ class Call:
         self._ask(loan, topic, again=again)
 
     @change("lender", "readback")
-    def lender_says(self, text, facts, typed):
+    def lender_says(self, text, facts, typed, pressed=False):
+        """pressed: a button or the number box, so there were no words to misunderstand."""
         self._note(self.loan, text, typed)
+        if pressed and text:
+            self.log[-1]["pressed"] = True
         reading = self.topic if self.phase == "readback" else None
         answers = [f for f in facts if f["topic"] in QUESTIONS]
         self.rescue.hear(self.loan, answers, text)
@@ -351,10 +355,49 @@ class Call:
         self.step += 1
 
     def household(self, loans, cash, own=False, ask_in="hi-IN", assumed=()):
-        self._begin(loans, cash, own, ask_in, assumed)
+        """A family's loans, or somebody's own. Editing loans of their own keeps every answer that still fits them."""
+        if own and self.own and (self.rescue.said or self.rescue.known):
+            kept, due, again = self._still_holds(loans)
+            self.restore(loans, cash, ask_in, *kept, assumed, due)
+            self.again = again
+            self._start_here()
+        else:
+            self._begin(loans, cash, own, ask_in, assumed)
         self.step += 1
 
-    def restore(self, loans, cash, ask_in, answers, numbers, written, assumed=()):
+    def _still_holds(self, loans):
+        """((answers, numbers, papers) that are still about these loans, the amounts on those papers, what to ask again).
+        A lender's answers were about what is owed to it and the gold it holds. A yes to take gold was about the other loans' gold, and
+        a yes to combine was about every loan. A new limit, deadline or cash sum changes no answer."""
+        r, old, moved, free = self.rescue, self.rescue.loans, {}, list(loans)
+        gold = {id(l): {(name.casefold(), value) for name, (value, _) in l["items"].items()} for l in [*old.values(), *loans.values()]}
+        for i, l in old.items():
+            same = [j for j in free if loans[j]["owed"] == l["owed"] and gold[id(loans[j])] == gold[id(l)]]
+            if same:
+                moved[i] = i if i in same else same[0]
+                free.remove(moved[i])
+        whole = len(moved) == len(old) == len(loans)
+
+        def holds(i, topic):
+            others = set().union(*(gold[id(l)] for k, l in old.items() if k != i))
+            now = set().union(*(gold[id(l)] for k, l in loans.items() if k != moved.get(i)))
+            return i in moved and (whole if topic in ("joins", "join_fee") else others <= now if topic in ("takes", "intake_days") else True)
+
+        def paper_holds(what, i):
+            if what.startswith("value "):
+                return (what[6:].casefold(), old[i]["items"][what[6:]][0]) in gold[id(loans[moved[i]])] if i in moved else False
+            if what == "more time":
+                return i in moved and loans[moved[i]]["deadline"] == old[i]["deadline"]
+            return holds(i, (PAPERS.get(what) or PAPERS["accept"])[0])
+
+        keep = self._saved()
+        answers = [(moved[x["loan"]], x["topic"], x["label"], x["condition"]) for x in keep["answers"] if holds(x["loan"], x["topic"])]
+        numbers = [(moved[x["loan"]], x["topic"], x["amount"]) for x in keep["numbers"] if holds(x["loan"], x["topic"])]
+        papers = [(x["what"], moved[x["loan"]]) for x in keep["written"] if paper_holds(x["what"], x["loan"])]
+        again = [(moved.get(i, i), topic) for i, topic in [*r.said, *sorted(r.known)] if not holds(i, topic) and moved.get(i, i) in (loans if i in moved else free)]
+        return (answers, numbers, papers), {moved[i]: n for i, n in self.due.items() if i in moved}, again
+
+    def restore(self, loans, cash, ask_in, answers, numbers, written, assumed=(), due=None):
         """A plan of the visitor's own that their browser kept. The engine hears every answer again, so nothing in it is taken on trust."""
         self._begin(loans, cash, True, ask_in, assumed)
         for loan, topic, amount in numbers:
@@ -366,7 +409,8 @@ class Call:
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
         self.extended = {i for what, i in written if what == "more time"}
         self.priced = {what[6:] for what, i in written if what.startswith("value ") and what[6:] in self.rescue.loans[i]["items"]}
-        self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
+        pay = self.rescue.best_plan()["pay"] if due is None else due  # after an edit, a paper about another amount no longer counts
+        self.due = {i: n for i, n in pay.items() if ("exact amount due", i) in self.rescue.written}
         self.now = self._next()
         if answers or numbers or self.rescue.written:
             self._finish()
@@ -593,6 +637,7 @@ class Call:
             "plan": screen | {"unfixed": list(p["unfixed"]), "moves": [list(m) for m in p["moves"]], "pay": p["pay"],
                               "close": list(p["close"]), "join": p.get("join")},
             "conditions": self._conditions(),
+            "again": [{"loan": i, "topic": t} for i, t in self.again if (i, t) not in r.said and (i, t) not in r.known],
             "plus": [{"loan": i, "topic": t} for i, t, _ in r.not_heard()],
             "watch": self._watch(p),
             "trace": self._trace(p),
@@ -674,9 +719,17 @@ class Call:
                                                                          | {("value " + n, i) for i, l in r.loans.items() for n in l["items"] if n in self.priced})]}
 
     def _heard(self):
-        """The spoken words the last move came from. Undo takes back exactly that move."""
-        new = self.log[len(self.past[-1]["log"]):] if self.past else []
-        return next(({"who": x["who"], "text": x["text"]} for x in new if x["who"] != "midas" and not x["typed"]), None)
+        """The words the last move came from, spoken or typed, and what Midas took from them. Undo takes back exactly that move."""
+        if not self.past:
+            return None
+        before = self.past[-1]
+        said = next((x for x in self.log[len(before["log"]):] if x["who"] != "midas" and not x.get("pressed")), None)
+        if said is None:
+            return None
+        was, had = before["rescue"].said, {w["id"] for w in before["waiting"]}
+        got = [{"topic": t, "label": a, "amount": None} for (i, t), a in self.rescue.said.items() if was.get((i, t)) != a]
+        got += [{"topic": w["topic"], "label": None, "amount": w["amount"]} for w in self.waiting if w["id"] not in had and w["amount"] is not None]
+        return {"who": said["who"], "text": said["text"], "typed": said["typed"], "understood": got} if got or not said["typed"] else None
 
     def _stakes(self):
         action, _, _, why = self.now

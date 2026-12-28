@@ -109,8 +109,8 @@ export type View = {
   can_undo: boolean;
   speaking_to: string;
   asking: Topic | null;
-  /** The spoken words the last move came from. Undo takes back exactly that move. */
-  heard: { who: string; text: string } | null;
+  /** The words the last move came from, and what Midas took from them. Undo takes back exactly that move. */
+  heard: { who: string; text: string; typed: boolean; understood: { topic: Topic; label: Label | null; amount: number | null }[] } | null;
   opening: { one_by_one: number; together: number };
   cash: number;
   loans: Record<string, Loan>;
@@ -125,6 +125,8 @@ export type View = {
     join: { to: string; takes: string[]; fee: number; new_loan: number } | null;
   };
   conditions: Condition[];
+  /** Answers that no longer fit, because the visitor changed a loan. */
+  again: { loan: string; topic: Topic }[];
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
   trace: Trace;

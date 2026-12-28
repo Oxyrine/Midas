@@ -55,7 +55,7 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   return (
     <section ref={pane} className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
       <header className="call-head">
-        <h1 id="call-title">{title}</h1>
+        <h1 id="call-title" tabIndex={-1}>{title}</h1>
         <p>{hint}</p>
       </header>
       <div className={whole ? "heard-so-far" : view.own ? "says asks mine" : "says asks"} role="log" aria-label="What was said">

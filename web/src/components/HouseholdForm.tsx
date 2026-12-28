@@ -4,7 +4,7 @@ import { describeLoan, readSampleNotice, uploadNotice, type AskIn, type Family, 
 import { shrinkNoticeImage } from "../noticeImage";
 import { keptPlan } from "../plan";
 import { useRecorder } from "../useRecorder";
-import { jewelName, rupees } from "../words";
+import { rupees } from "../words";
 import Talk from "./Talk";
 import Midas from "./Midas";
 
@@ -30,7 +30,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       owed: String(l.owed),
       deadline: numStr(l.deadline), // empty when Midas assumed it
       limit: numStr(l.limit),
-      jewels: l.jewels.map((j) => ({ name: jewelName(j.name), value: String(j.value), grams: "", must_keep: j.must_keep })),
+      jewels: l.jewels.map((j) => ({ name: j.name, value: String(j.value), grams: "", must_keep: j.must_keep })),
     })),
   );
   const [target, setTarget] = useState(0);
@@ -173,7 +173,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
           </h1>
           <Midas mood="listen">Rough figures are fine, and you can change them later. I need amounts only, so leave out names, phone numbers and loan numbers.</Midas>
           <a className="to-fill" href="#fill-title">Let Midas fill it in from a notice{voice !== "off" && " or your voice"}</a>
-          {view.own && view.answers.length > 0 && <p className="small">Changing your loans clears what your lenders have said so far.</p>}
+          {view.own && view.answers.length > 0 && <p className="small">If you change what you owe or the gold in a loan, the answers that no longer fit must be asked again, and Midas lists them. All others stay.</p>}
           {!view.own && keptPlan() && <p className="small">These loans will take the place of your saved plan.</p>}
         </header>
 

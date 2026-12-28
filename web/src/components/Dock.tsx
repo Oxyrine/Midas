@@ -5,7 +5,7 @@ import type { Label, View, Waiting } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
 import Midas, { moodOf, Rupees } from "./Midas";
-import { amountText, ANSWER, capital, CONDITION, conditionText, isOpen, isRupees, jewelsText, langOf, loansText, NUMBER, QUESTION } from "../words";
+import { againText, amountText, ANSWER, capital, CONDITION, conditionText, isOpen, isRupees, jewelsText, langOf, loansText, NUMBER, QUESTION, understoodText } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
 import type { Asked } from "./WhatIf";
@@ -36,9 +36,9 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, w
   };
   const talk = (to: string) => <Talk {...{ voice: view.voice, mic, busy, to }} />;
   const say = (text: string) => send("/text", { text });
-  // The controls just used are gone, so carry on from the new ones instead of the top of the page.
+  // The controls just used are gone, so carry on from the title of the new step instead of the top of the page.
   useEffect(() => {
-    if (document.activeElement === document.body) dock.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) document.getElementById("call-title")?.focus({ preventScroll: true });
   }, []);
   // What went wrong is said at the top. When typing is the way out, the text box has already taken the focus.
   useEffect(() => {
@@ -86,15 +86,32 @@ function Answer({ ways: { way, choose, canSpeak }, pick, speak, type, more, titl
   );
 }
 
-/** What was just said aloud, big enough to check at a glance. */
+/** What was just said, and what Midas took from it. Spoken words are big enough to check at a glance; typed ones need no repeating. */
 function Heard({ view, busy, send }: { view: View; busy: boolean; send: Send }) {
   const heard = view.heard!;
+  const understood = understoodText(heard);
+  if (heard.typed)
+    return (
+      <p className="understood">
+        <span>
+          <b>Midas understood</b> {understood}.
+        </span>
+        <button type="button" className="plain" disabled={busy} onClick={() => send("/undo")}>
+          That's wrong
+        </button>
+      </p>
+    );
   return (
     <div className="heard">
       <p>Midas heard {view.own ? "you" : heard.who === "meena" ? "Meena" : loansText(view, [heard.who], "lender")} say</p>
       <p className="heard-words" lang={langOf({ text: heard.text })}>
         {heard.text}
       </p>
+      {understood && (
+        <p>
+          <b>Midas understood</b> {understood}.
+        </p>
+      )}
       <button disabled={busy} onClick={() => send("/undo")}>
         {view.own ? "Not what I said" : "Not what they said"}
       </button>
@@ -480,6 +497,17 @@ function MyPlan({ view, busy, send, play, whatIf }: { view: View; busy: boolean;
         <button className="main big" disabled={busy} onClick={() => send("/go")}>
           Ask {loansText(view, [next.loan!], "lender")}
         </button>
+      )}
+      {view.again.length > 0 && (
+        <div className="next-steps">
+          <h2>Ask these again</h2>
+          <p>You changed your loans, so these answers no longer fit.</p>
+          <ul>
+            {againText(view).map((line) => (
+              <li key={line}>{line}.</li>
+            ))}
+          </ul>
+        </div>
       )}
       {open.length > 0 && (
         <div className="still-open">

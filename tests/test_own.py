@@ -655,3 +655,73 @@ def test_a_value_the_lender_wrote_is_marked_as_the_lenders(http):
     jewel = next(j for row in page.now["trace"]["loans"] for j in row["items"] if j["name"] == "bangle2")
     assert jewel["value"] == 29_000 and jewel["from"] == "lender"
     assert http.post("/api/sessions", json={"saved": page.now["saved"]}).json()["trace"] == page.now["trace"]
+
+
+def edit(page, change=None, **family):
+    """Open "My loans", change something, save. The form sends back what the server last gave it."""
+    saved = json.loads(json.dumps({k: page.now["saved"][k] for k in ("cash", "ask_in", "loans")}))
+    if change:
+        change(saved["loans"])
+    page.send("/household", "PUT", **saved | family | {"own": True})
+
+
+def everything(page):
+    return page.now["answers"], page.now["saved"]["numbers"], page.now["saved"]["written"], conditions(page)
+
+
+def test_changing_only_the_cash_keeps_every_answer(http):
+    page = with_a_condition(http, "Manager must approve")
+    before = everything(page)
+    edit(page, cash=40_000)
+    assert page.now["cash"] == 40_000 and page.now["phase"] == "done" and everything(page) == before and page.now["again"] == []
+
+
+def test_a_limit_or_a_deadline_learned_later_keeps_every_answer(http):
+    page = with_a_condition(http)
+    before = everything(page)
+    edit(page, lambda loans: loans[0].update(limit=80, deadline=9))
+    assert everything(page)[0] == before[0] and page.now["loans"]["A"]["limit"] == 80 and page.now["again"] == []
+
+
+def test_a_changed_loan_is_asked_about_again_and_the_page_says_which(http):
+    page = with_a_condition(http)
+    edit(page, lambda loans: loans[2].update(owed=25_000))  # the bangle loan
+    kept = {(a["loan"], a["topic"]) for a in page.now["answers"]}
+    assert ("A", "takes") in kept and not any(loan == "C" for loan, _ in kept)
+    assert ("A", "joins") not in kept  # it was asked to take over the old debt
+    again = {(x["loan"], x["topic"]) for x in page.now["again"]}
+    assert {("A", "joins"), ("C", "frees"), ("C", "release_fee")} <= again and ("A", "takes") not in again
+    assert not any(x["loan"] == "C" for x in page.now["saved"]["numbers"])
+
+
+def test_changed_gold_undoes_the_yes_to_take_it(http):
+    page = with_a_condition(http)
+    edit(page, lambda loans: loans[2]["jewels"][1].update(value=20_000))
+    assert ("A", "takes") not in {(a["loan"], a["topic"]) for a in page.now["answers"]} and page.now["conditions"] == []
+
+
+def test_taking_a_loan_out_moves_the_answers_with_their_lenders(http):
+    """Without the first loan, the bangle lender is the second one."""
+    page = with_a_condition(http)
+    edit(page, lambda loans: loans.pop(0))
+    assert {"loan": "B", "topic": "frees", "label": "yes"} in page.now["answers"]
+    assert {"loan": "B", "topic": "release_fee", "amount": 1_500} in page.now["saved"]["numbers"]
+
+
+def test_a_paper_about_another_amount_does_not_survive_a_change_of_cash(http):
+    page = loans_of_two(http)
+    page.send("/go")
+    page.send("/written", loan="A", what="exact amount due", amount=22_500)
+    assert firm(page)["A"] == "written"
+    edit(page, lambda loans: loans[0].update(limit=80))  # now 30,000 is due, not 22,500
+    assert page.now["plan"]["pay"] != {"A": 22_500} and {"loan": "A", "what": "exact amount due"} not in page.now["saved"]["written"]
+
+
+def test_the_page_says_what_midas_understood(http):
+    page = mine(http)
+    page.send("/go")
+    page.send("/answer", answer="no")
+    assert page.now["heard"] is None  # a button needs no explaining
+    page.send("/text", text="Haan, checking ke baad le sakte hain.")
+    heard = page.now["heard"]
+    assert heard["typed"] is True and heard["understood"] == [{"topic": "takes", "label": "yes_if", "amount": None}]

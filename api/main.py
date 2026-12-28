@@ -286,7 +286,7 @@ def answer(sid: str, body: Answer):
             facts.append({"topic": topic, "answer": body.answer, "amount": None, "quote": words, "condition": condition})
         if number and body.amount is not None:
             facts.append({"topic": number, "answer": "info", "amount": body.amount, "quote": words})
-        s.call.lender_says(words, facts, typed=True)
+        s.call.lender_says(words, facts, typed=True, pressed=True)
     return change(sid, body, move)
 
 
