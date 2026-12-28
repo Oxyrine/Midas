@@ -8,6 +8,7 @@ import Header from "./components/Header";
 import HouseholdForm from "./components/HouseholdForm";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
+import Reasons from "./components/Reasons";
 import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
 import { keepPlan, keptPlan } from "./plan";
 import { useRecorder } from "./useRecorder";
@@ -226,6 +227,7 @@ export default function App() {
           <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
           <div className="work">
             <PlanPane key={view.id} view={view} />
+            <Reasons key={`why-${view.id}`} view={view} />
             <LoanBoard view={view} />
             {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} language={language} setLanguage={setLanguage} />}
           </div>

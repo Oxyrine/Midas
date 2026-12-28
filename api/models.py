@@ -8,6 +8,7 @@ from engine.planner import band, gold_value, loan
 
 Rupees = Annotated[int, Field(strict=True, ge=0, le=10_000_000)]  # up to ₹1 crore; the planner counts on sums below 10**9
 Value = Annotated[int, Field(strict=True, ge=1, le=10_000_000)]
+DAYS = 14  # working days left, when nobody knows
 CONDITION = 200  # letters of a lender's condition
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -77,7 +78,8 @@ class Jewel(Strict):
 class Loan(Strict):
     owed: Value
     jewels: Annotated[list[Jewel], Field(min_length=1, max_length=3)]
-    deadline: Annotated[int, Field(strict=True, ge=0, le=365)]  # working days from today
+    # None in either: the person does not know, so Midas assumes one and says so
+    deadline: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None  # working days from today
     limit: Annotated[int, Field(strict=True, ge=1, le=85)] | None = None
 
     @field_validator("jewels")
@@ -113,8 +115,12 @@ class Family(Strict):
 
     def for_engine(self):
         usual = band(sum(x.owed for x in self.loans))
-        return {i: loan(x.owed, {j.name: (j.value, j.must_keep) for j in x.jewels}, limit=x.limit or usual, deadline=x.deadline)
-                for i, x in zip("ABC", self.loans)}
+        return {i: loan(x.owed, {j.name: (j.value, j.must_keep) for j in x.jewels}, limit=x.limit or usual,
+                        deadline=DAYS if x.deadline is None else x.deadline) for i, x in zip("ABC", self.loans)}
+
+    def assumed(self):
+        """{(loan, "limit" or "deadline")}: what for_engine() filled in, because nobody typed it."""
+        return {(i, what) for i, x in zip("ABC", self.loans) for what in ("limit", "deadline") if getattr(x, what) is None}
 
 
 class Household(Family, Change):

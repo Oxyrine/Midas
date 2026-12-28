@@ -235,7 +235,7 @@ def start(body: Start, request: Request):
         raise HTTPException(429, "too many calls from here in the last hour") from None
     if kept := body.saved:
         s.call.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label, x.condition) for x in kept.answers],
-                       [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written])
+                       [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written], kept.assumed())
     return page(s)
 
 
@@ -311,7 +311,7 @@ def restart(sid: str, body: Change):
 
 @app.put("/api/sessions/{sid}/household")
 def household(sid: str, body: Household):
-    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash, body.own, body.ask_in))
+    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash, body.own, body.ask_in, body.assumed()))
 
 
 @app.post("/api/sessions/{sid}/letter")

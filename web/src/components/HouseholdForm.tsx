@@ -26,11 +26,11 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const [rate, setRate] = useState("");
   const [askIn, setAskIn] = useState<AskIn>(view.saved?.ask_in ?? "hi-IN");
   const [loans, setLoans] = useState<Loan[]>(() =>
-    !view.own ? [noLoan] : Object.values(view.loans).map((l) => ({
+    !view.saved ? [noLoan] : view.saved.loans.map((l) => ({
       owed: String(l.owed),
-      deadline: String(l.deadline),
-      limit: String(l.limit),
-      jewels: l.items.map((j) => ({ name: jewelName(j.name), value: String(j.value), grams: "", must_keep: j.must_keep })),
+      deadline: numStr(l.deadline), // empty when Midas assumed it
+      limit: numStr(l.limit),
+      jewels: l.jewels.map((j) => ({ name: jewelName(j.name), value: String(j.value), grams: "", must_keep: j.must_keep })),
     })),
   );
   const [target, setTarget] = useState(0);
@@ -144,7 +144,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
       rate: byWeight ? Number(rate) : undefined,
       loans: loans.map((l) => ({
         owed: Number(l.owed),
-        deadline: l.deadline === "" ? 14 : Number(l.deadline),
+        deadline: l.deadline === "" ? null : Number(l.deadline),
         limit: l.limit ? Number(l.limit) : null,
         jewels: l.jewels.map((j) => ({ name: j.name.trim(), must_keep: j.must_keep, ...(byWeight ? { grams: Number(j.grams) } : { value: Number(j.value) }) })),
       })),
@@ -244,7 +244,7 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                 {number("What you still owe, ₹", loan.owed, (owed) => setLoan(i, { owed }), 1, MOST, true, origin(i, "owed", loan.owed))}
                 {number("Working days left to pay", loan.deadline, (deadline) => setLoan(i, { deadline }), 0, 365, false, origin(i, "deadline_days", loan.deadline))}
               </div>
-              <p className="small">Leave the days empty if you don't know. Midas then uses 14.</p>
+              <p className="small">Leave the days empty if you don't know. Midas then assumes 14, and says so on your plan.</p>
               <div className="row between">
                 <details open={checked?.index === i && checked.data.limit !== null ? true : undefined}>
                   <summary>My lender's limit is different</summary>

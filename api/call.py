@@ -9,8 +9,9 @@ from functools import wraps
 from pathlib import Path
 
 from api.models import CONDITION
-from engine.planner import QUESTIONS, band, demo, needs, next_question, simple_topup
+from engine.planner import QUESTIONS, answered, band, demo, needs, next_question, simple_topup
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
+from engine.trace import alternatives, compare, steps, tipping_fee
 from sarvam.wording import (
     ASIDE,
     ASIDE_ENGLISH,
@@ -86,6 +87,14 @@ class Desk(Rescue):
     def best_plan(self):
         return self.best()
 
+    def hoped(self):
+        """The loans as best_plan() saw them."""
+        return answered(self.loans, self.answers(), True)
+
+    def others(self):
+        """The best plan without each yes this one counts on, best first."""
+        return self._once(lambda: alternatives(self.hoped(), self.cash, self.best_plan()), "others", self.cash)
+
     def next(self):
         return self._once(super().next, "next", sorted(self.known), sorted(self.followed), sorted(self.written))
 
@@ -99,7 +108,7 @@ class Call:
             rehearse(self, LINES["demo"][:4])
             self._start_here()
 
-    def _begin(self, loans, cash, own=False, ask_in="hi-IN"):
+    def _begin(self, loans, cash, own=False, ask_in="hi-IN", assumed=()):
         self.own, self.ask_in = own, ask_in     # own: the visitor's loans. They ask each lender and tell Midas the answer
         self.rescue, self.names = Desk(loans, cash), loan_names(loans)
         self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
@@ -109,6 +118,8 @@ class Call:
         self.due = {}                           # loan: the amount to pay when its lender confirmed it
         self.quoted = {}                        # loan: an amount its lender wrote that the plan can't use
         self.extended = set()                   # loans whose lender gave more time in writing
+        self.priced = set()                     # jewels whose value a lender wrote
+        self.assumed = set(assumed)             # (loan, "limit" or "deadline") nobody typed
         self.conditions = {}                    # (loan, question): what a "yes, if" hangs on, or None if nobody said. It stays after a yes or a no
         self.quiet = None                       # how long the log was when somebody last said nothing
         self.open = self.refused = None         # what the last answer left open; the loan that just refused a jewel
@@ -306,6 +317,7 @@ class Call:
             raise NotNow("nobody is waiting for more time there")
         self.rescue.loans[loan] = dict(self.rescue.loans[loan], deadline=days)
         self.extended.add(loan)
+        self.assumed.discard((loan, "deadline"))
         self.now = self._next()
         self._finish()
 
@@ -315,6 +327,7 @@ class Call:
         for i, l in self.rescue.loans.items():
             if name in l["items"]:
                 self.rescue.loans[i] = dict(l, items=l["items"] | {name: (value, l["items"][name][1])})
+        self.priced.add(name)
 
     def undo(self):
         if not self.past:
@@ -327,13 +340,13 @@ class Call:
         self.__dict__.update(copy.deepcopy(self.first))
         self.step += 1
 
-    def household(self, loans, cash, own=False, ask_in="hi-IN"):
-        self._begin(loans, cash, own, ask_in)
+    def household(self, loans, cash, own=False, ask_in="hi-IN", assumed=()):
+        self._begin(loans, cash, own, ask_in, assumed)
         self.step += 1
 
-    def restore(self, loans, cash, ask_in, answers, numbers, written):
+    def restore(self, loans, cash, ask_in, answers, numbers, written, assumed=()):
         """A plan of the visitor's own that their browser kept. The engine hears every answer again, so nothing in it is taken on trust."""
-        self._begin(loans, cash, True, ask_in)
+        self._begin(loans, cash, True, ask_in, assumed)
         for loan, topic, amount in numbers:
             self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
         for loan, topic, label, condition in answers:
@@ -342,6 +355,7 @@ class Call:
                 self.conditions[loan, topic] = condition
         self.rescue.written |= set(written) & needs(self.rescue.best_plan(), self.rescue.loans)
         self.extended = {i for what, i in written if what == "more time"}
+        self.priced = {what[6:] for what, i in written if what.startswith("value ") and what[6:] in self.rescue.loans[i]["items"]}
         self.due = {i: n for i, n in self.rescue.best_plan()["pay"].items() if ("exact amount due", i) in self.rescue.written}
         self.now = self._next()
         if answers or numbers or self.rescue.written:
@@ -571,6 +585,8 @@ class Call:
             "conditions": self._conditions(),
             "plus": [{"loan": i, "topic": t} for i, t, _ in r.not_heard()],
             "watch": self._watch(p),
+            "trace": self._trace(p),
+            "explain": self._why_this(p) if self.phase == "done" else [],
             "next": {"action": action, "loan": loan, "topic": topic} | self._stakes(),
             "why": self._why(),
             "waiting": [{k: w[k] for k in ("id", "loan", "topic", "amount", "quote", "doubts")} for w in self.waiting],
@@ -631,12 +647,14 @@ class Call:
         """Everything restore() needs, in the shape api/models.py checks."""
         r = self.rescue
         return {"cash": r.cash, "ask_in": self.ask_in,
-                "loans": [{"owed": l["owed"], "deadline": l["deadline"], "limit": l["limit"],
+                "loans": [{"owed": l["owed"], "deadline": None if (i, "deadline") in self.assumed else l["deadline"],
+                           "limit": None if (i, "limit") in self.assumed else l["limit"],
                            "jewels": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
-                          for l in r.loans.values()],
+                          for i, l in r.loans.items()],
                 "answers": [{"loan": i, "topic": t, "label": a, "condition": self.conditions.get((i, t))} for (i, t), a in r.said.items()],
                 "numbers": [{"loan": i, "topic": t, "amount": r.loans[i][t]} for i, t in sorted(r.known)],
-                "written": [{"loan": i, "what": w} for w, i in sorted(r.written | {("more time", i) for i in self.extended})]}
+                "written": [{"loan": i, "what": w} for w, i in sorted(r.written | {("more time", i) for i in self.extended}
+                                                                         | {("value " + n, i) for i, l in r.loans.items() for n in l["items"] if n in self.priced})]}
 
     def _heard(self):
         """The spoken words the last move came from. Undo takes back exactly that move."""
@@ -674,6 +692,80 @@ class Call:
             met = ", and that its condition is met" if self.paper(loan, topic)["condition"] else ""
             return f"Next: ask {lender} to confirm in writing {what}{met}."
         return "Every yes this plan needs is in writing."
+
+    def _trace(self, p):
+        """How the cash was worked out: the engine's own steps, where each figure came from, and what nobody has confirmed."""
+        r, out = self.rescue, steps(self.rescue.hoped(), p)
+        unknown = {(i, topic) for i, topic, _ in r.not_heard()}
+        for row in out["loans"]:
+            row["limit_assumed"] = (row["loan"], "limit") in self.assumed
+            for j in row["items"]:
+                j["from"] = "lender" if j["name"] in self.priced else "entered"
+        for part in out["parts"]:
+            topic = {"close": "payoff"}.get(part["kind"], part["kind"])
+            part["known"] = (part["loan"], topic) not in unknown
+        used = sorted(self.assumed) + sorted(key for key in unknown if key[1] in ("payoff", "release_days"))
+        used += [(i, "intake_days") for i in sorted({to for _, _, to in p["moves"]}) if (i, "intake_days") not in r.known]
+        return out | {"assumed": [{"loan": i, "topic": topic, "value": r.loans[i][topic]} for i, topic in used]}
+
+    def _why_this(self, p):
+        """ "Why this plan?" in four fixed sentences. The engine compared the plans; this only says what it found."""
+        r, loans = self.rescue, self.rescue.hoped()
+        n, others, alone = len(loans), r.others(), simple_topup(r.loans)
+        cash, have = rupees(p["cash"]), rupees(r.cash)
+        if p["unfixed"]:
+            short = {row["loan"]: row["short"] for row in steps(loans, p)["loans"]}
+            why = (f"{have} does not cover every loan. This plan leaves the least gold on a loan that stays short, must-keep gold first. "
+                   f"{self._loans(p['unfixed']).capitalize()} would stay short by {_list([rupees(short[i]) for i in p['unfixed']], 'and')}.")
+        else:
+            why = (f"It covers {'all three loans' if n == 3 else 'both loans' if n == 2 else 'the loan'} "
+                   + (f"for {cash}, the least cash of every move Midas compared." if p["cash"] else "and takes no cash now."))
+            why += f" Paying each loan on its own would take {rupees(alone)}." if alone > p["cash"] else ""
+        rows = [("Why this one", why), ("Next best", self._next_best(p, loans, others))]
+        fees = [(i, tip) for i in dict.fromkeys(i for (i, topic), _ in others if topic in ("frees", "joins")) if (tip := tipping_fee(loans, r.cash, p, i))]
+        change = [f"If the {self.names[i][0]} lender's fee goes above {rupees(most)}, this plan is no longer the best." for i, (_, most) in fees]
+        watch = self._watch(p)
+        change += [watch + "."] if watch else []
+        rows += [("What could change it", " ".join(change) or "Any change in what the gold is worth, what you owe or a lender's limit. Midas then does the sums again.")]
+        papers = {key: paper for _, key, paper in self._yeses(p)}
+        first = next(((key, other) for key, other in reversed(others) if key in papers and papers[key] not in r.written), None)
+        if first:
+            (i, topic), other = first
+            unsure = r.said.get((i, topic)) not in YES
+            settled = {"joins": "combine the loans", "takes": "take the extra jewel", "frees": "free one jewel"}[topic]
+            rows += [("Check first", f"The {self.names[i][0]} lender: will it {settled}? "
+                      + ("It has not said yes. " if unsure else "Its yes is not in writing. ") + f"Without it, {self._what_it_takes(other, loans)}.")]
+        elif left := self.now[1] if self.now[0] == "get_written" else None:
+            rows += [("Check first", f"The amount the {self.names[left][0]} lender writes down. Pay nothing before it does.")]
+        return [{"title": title, "text": text} for title, text in rows]
+
+    def _next_best(self, p, loans, others):
+        if not others:
+            return "With the answers so far, Midas found no other way to pay less."
+        (_, other), join = others[0], others[0][1].get("join")
+        ways = [f"combining {self._loans(join['takes'])} into {self._loans([join['to']])}"] if join else []
+        ways += [f"closing {self._loans([i])}" + (" so that its gold can move" if any(src == i for _, src, _ in other["moves"]) else "")
+                 for i in other["close"]]
+        ways += [f"moving the {plain(name)} to {self._loans([to])}" for name, src, to in other["moves"]
+                 if src not in other["close"] and not (join and src in join["takes"])]
+        text = f"{_list(ways or ['paying each lender in cash'], 'and').capitalize()}. Then {self._what_it_takes(other, loans)}."
+        found = compare(p, other, loans)
+        if found["on"] in ("must_keep", "gold"):
+            text += " That looks cheaper only because it covers fewer loans." if other["cash"] < p["cash"] else " That covers fewer loans."
+        elif found["on"] == "cash":
+            text += f" That is {rupees(found['more'])} more."
+        elif found["on"] == "moves":
+            text += " That moves more jewels for the same cash."
+        else:
+            text += " That is just as good, so choose the lender you would rather deal with."
+        return text
+
+    def _what_it_takes(self, other, loans):
+        """ "you would need ₹20,400 and the chain loan would stay short by ₹9,000", for a plan that is not the one on the page."""
+        short = {row["loan"]: row["short"] for row in steps(loans, other)["loans"]}
+        who = "you" if self.own else "the family"
+        left = [f"{self._loans([i])} would stay short by {rupees(short[i])}" for i in other["unfixed"]]
+        return " and ".join([f"{who} would need {rupees(other['cash'])}" if other["cash"] else f"{who} would need no cash", *left])
 
     def _watch(self, p):
         """The lowest value the receiving lender may put on the gold before the plan breaks."""

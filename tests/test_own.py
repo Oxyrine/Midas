@@ -587,3 +587,70 @@ def test_more_time_in_writing_moves_the_deadline_and_keeps_every_answer(http):
     assert next(x for x in page.now["letters"] if x["kind"] == "more_time")["confirmed"] is True
     back = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
     assert back["letters"] == page.now["letters"] and back["loans"] == page.now["loans"]
+
+
+def explained(page):
+    return {row["title"]: row["text"] for row in page.now["explain"]}
+
+
+THIRDS = [{k: v for k, v in x.items() if k not in ("deadline", "limit")} | {"deadline": None} for x in MEENA_FORM["loans"]]
+
+
+def test_the_page_can_tell_what_midas_assumed_from_what_the_visitor_typed(http):
+    """An empty box used to be sent as 14 days and an 85% limit, and nobody could tell afterwards."""
+    page = mine(http, loans=THIRDS)
+    page.send("/go")
+    ask_around(page, {("A", "takes"): "yes", ("C", "frees"): "yes", ("C", "release_fee"): 1_500})
+    assumed = {(x["loan"], x["topic"]): x["value"] for x in page.now["trace"]["assumed"]}
+    assert assumed == {(i, "limit"): 85 for i in "ABC"} | {(i, "deadline"): 14 for i in "ABC"} | {("C", "release_days"): 7, ("A", "intake_days"): 1}
+    assert [x["deadline"] for x in page.now["saved"]["loans"]] == [None] * 3 == [x["limit"] for x in page.now["saved"]["loans"]]
+    again = http.post("/api/sessions", json={"saved": page.now["saved"]}).json()
+    assert again["trace"] == page.now["trace"] and again["saved"] == page.now["saved"]
+    typed = mine(http, loans=[x | {"limit": 85, "deadline": 14} for x in THIRDS])
+    assert not {x["topic"] for x in typed.now["trace"]["assumed"]} & {"limit", "deadline"}
+
+
+def test_every_part_of_the_cash_is_shown_and_an_unknown_fee_says_so(http):
+    page = mine(http)
+    page.send("/go")
+    ask_around(page, {("A", "takes"): "yes", ("C", "frees"): "yes", ("C", "release_days"): 2})
+    parts = page.now["trace"]["parts"]
+    assert sum(x["amount"] for x in parts) == page.now["plan"]["cash_now"] == 9_000
+    assert [(x["kind"], x["loan"], x["known"]) for x in parts] == [("pay", "B", True), ("release_fee", "C", False)]
+
+
+def test_why_this_plan(http):
+    page = with_a_condition(http, "Manager must approve the bangle valuation")
+    says = explained(page)
+    assert list(says) == ["Why this one", "Next best", "What could change it", "Check first"]
+    assert "covers all three loans" in says["Why this one"] and "₹31,500" in says["Why this one"]
+    assert says["Next best"] == "Closing the bangle loan so that its gold can move. Then you would need ₹20,000. That is ₹9,500 more."
+    assert "the bangle lender's fee" in says["What could change it"] and "The necklace lender must value the bangle" in says["What could change it"]
+    assert says["Check first"].startswith("The necklace lender")
+
+
+def test_the_next_best_plan_says_when_it_covers_less(http):
+    """The sample family, after the last lender said yes for a fee: the chain lender takes no gold, so without that yes its loan stays short."""
+    page = Page(http, "judge")
+    page.send("/text", text=main.LINES["demo"][4]["say"])
+    while page.now["phase"] != "done":
+        page.send("/text", text="Haan") if page.now["phase"] == "readback" else page.send(f"/facts/{page.now['waiting'][0]['id']}", accept=True)
+    assert page.now["plan"]["cash_now"] == 9_499
+    assert explained(page)["Next best"] == ("Closing the bangle loan so that its gold can move. Then the family would need ₹20,400 and "
+                                            "the chain loan would stay short by ₹9,000. That covers fewer loans.")
+
+
+def test_a_plan_that_covers_less_says_so(http):
+    page = mine(http, cash=5_000)
+    page.send("/go")
+    ask_around(page, {})
+    assert "₹5,000 does not cover every loan" in explained(page)["Why this one"] and page.now["plan"]["unfixed"]
+
+
+def test_a_value_the_lender_wrote_is_marked_as_the_lenders(http):
+    page = with_a_condition(http)
+    confirm_until(page, "accept bangle2")
+    page.send("/written", loan="A", what="accept bangle2", value=29_000, names_jewel=True, condition_met=True)
+    jewel = next(j for row in page.now["trace"]["loans"] for j in row["items"] if j["name"] == "bangle2")
+    assert jewel["value"] == 29_000 and jewel["from"] == "lender"
+    assert http.post("/api/sessions", json={"saved": page.now["saved"]}).json()["trace"] == page.now["trace"]

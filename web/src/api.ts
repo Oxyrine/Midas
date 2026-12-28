@@ -14,6 +14,24 @@ export type Paper = {
   refusable: boolean;
 };
 
+/** How the cash was worked out, as the engine added it up. */
+export type Trace = {
+  loans: {
+    loan: string;
+    closed: boolean;
+    items: { name: string; value: number; from: "entered" | "lender" }[];
+    gold: number;
+    limit: number;
+    limit_assumed: boolean;
+    may_owe: number;
+    owed: number;
+    short: number;
+    pay: number;
+  }[];
+  parts: { kind: "pay" | "close" | "release_fee" | "join_fee"; loan: string; amount: number; known: boolean }[];
+  assumed: { loan: string; topic: Topic | "limit" | "deadline"; value: number }[];
+};
+
 export type Loan = {
   /** What people call it: "bangle", or "second" when the gold would not tell it apart. */
   name: string;
@@ -96,6 +114,9 @@ export type View = {
   conditions: Condition[];
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
+  trace: Trace;
+  /** "Why this plan?", once the questions are over. */
+  explain: { title: string; text: string }[];
   next: { action: string; loan: string | null; topic: string | null };
   why: string;
   waiting: Waiting[];
@@ -116,7 +137,8 @@ export type Family = {
   ask_in: AskIn;
   /** Rupees for a gram of gold today, when the jewels come by weight. */
   rate?: number;
-  loans: { owed: number; deadline: number; limit: number | null; jewels: { name: string; value?: number; grams?: number; must_keep: boolean }[] }[];
+  /** deadline and limit: null when the visitor doesn't know, so Midas assumes one and says so. */
+  loans: { owed: number; deadline: number | null; limit: number | null; jewels: { name: string; value?: number; grams?: number; must_keep: boolean }[] }[];
 };
 
 export type NoticeFields = {

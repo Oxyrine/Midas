@@ -28,7 +28,7 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
           : view.answers.length + view.saved!.numbers.length + view.saved!.written.length === 0
             ? ["Your plan", "This is a sum from the figures you entered. No lender has agreed to it yet."]
           : ["Your plan", view.plan.unfixed.length > 0 ? "An estimate from what your lenders have said so far. The letters to send are ready."
-              : view.status === "ready_to_start" ? "This is the least cash that keeps your gold. You marked every letter confirmed."
+              : view.status === "ready_to_start" ? "You marked every letter as confirmed. Check the papers once more before you pay or move anything."
               : "An estimate. It holds only if your lenders confirm it in writing."];
       default:
         return [`Ask ${lender}`, "Call them or go in. Read this out, or play it with your phone beside you."];
@@ -39,7 +39,7 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
     case "pause":
       return ["Now you are Meena", "She is from the family. The lender waits while she decides."];
     case "done":
-      return ["The calls are finished", view.plan.unfixed.length > 0 ? "The family's cash can't fix every loan, so it can ask for more time on the rest." : "This is the least cash that keeps the gold, if the lenders confirm it in writing."];
+      return ["The calls are finished", view.plan.unfixed.length > 0 ? "The family's cash can't fix every loan, so it can ask for more time on the rest." : "This is an estimate. It holds only if the lenders confirm it in writing."];
     case "readback":
       return [`You are ${lender}`, "Midas says every number back, in case it heard wrong."];
     default:

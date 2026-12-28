@@ -65,6 +65,29 @@ export function conditionText(text: string | null) {
   return `“${words.replace(/[.\s]+$/, "")}”`;
 }
 
+/** What nobody has told Midas, so it counted on something usual. One line for each figure, with the loans it is about. */
+export function assumedText(view: View): string[] {
+  const { assumed } = view.trace;
+  const same = [...new Set(assumed.map((a) => `${a.topic} ${a.value}`))].map((key) => assumed.filter((a) => `${a.topic} ${a.value}` === key));
+  return same.map((group) => {
+    const { topic, value } = group[0]!;
+    const ids = group.map((a) => a.loan);
+    const days = `${value} working ${value === 1 ? "day" : "days"}`;
+    switch (topic) {
+      case "limit":
+        return `A limit of ${value}% of the gold's value on ${loansText(view, ids)}`;
+      case "deadline":
+        return `${days} left to pay ${loansText(view, ids)}`;
+      case "release_days":
+        return `${days} for ${loansText(view, ids, "lender")} to return a jewel`;
+      case "intake_days":
+        return `${days} for ${loansText(view, ids, "lender")} to test a jewel`;
+      default:
+        return `Closing ${loansText(view, ids)} costs what is owed on ${ids.length === 1 ? "it" : "them"}`;
+    }
+  });
+}
+
 export const jewelsText = (names: string[]) => new Intl.ListFormat("en-GB").format(names.map(jewelName));
 
 export const amountText = (topic: Topic, n: number) => (isRupees(topic) ? rupees(n) : n === 1 ? "1 day" : `${n} days`);

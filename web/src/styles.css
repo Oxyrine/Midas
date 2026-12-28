@@ -501,6 +501,21 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 .checks li { color: var(--soft); }
 .checks li + li { border-top: 1px solid var(--line); }
 
+/* ---- why this plan, and the sums behind it ---- */
+.reasons { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--line); }
+.reasons dl { display: grid; gap: 0.625rem; margin: 0; }
+.reasons dl > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 1.25rem; }
+.reasons dt { font-weight: 700; }
+.reasons dd { margin: 0; max-width: 44rem; }
+.sums { display: grid; gap: 0.75rem; max-width: 46rem; padding-top: 0.75rem; }
+.sums h3:not(:first-child) { padding-top: 0.75rem; }
+.sums ul { display: grid; gap: 0.625rem; }
+.sums .rules { padding-left: 1.25rem; list-style: disc; }
+.sums table { width: 100%; border-collapse: collapse; }
+.sums :is(th, td) { padding: 0.375rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline; }
+.sums td { padding-left: 1rem; text-align: right; white-space: nowrap; }
+.sums a { color: inherit; }
+
 /* ---- the gold, every loan on one rupee scale ---- */
 .board > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.5rem; padding-bottom: 0.5rem; }
 .board > header .plain { color: var(--soft); font-weight: 500; }
@@ -644,7 +659,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .tray { flex-wrap: wrap; }
   .dock { padding-inline: 1rem; }
   .route { padding: 1.25rem 1rem 0; }
-  .desk .board, .desk .letters { padding: 1.25rem 1rem; }
+  .desk :is(.board, .letters, .reasons) { padding: 1.25rem 1rem; }
   .letters h2 { scroll-margin-top: 9rem; }
 }
 @media (max-width: 40rem) {
@@ -663,6 +678,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
   .jewels > .row { grid-column: 1 / -1; justify-content: space-between; }
   .household fieldset { padding: 1rem; }
   .loan .owes { flex: 1 0 100%; margin: 0; }
+  .reasons dl > div { grid-template-columns: minmax(0, 1fr); }
   .tray { flex-wrap: wrap; }
 }
 
@@ -682,7 +698,7 @@ summary { width: fit-content; padding: 0.375rem 0; font-weight: 600; cursor: poi
 /* only the letter goes on paper */
 @media print {
   .app, .desk, .work, .letters { display: block !important; height: auto !important; padding: 0 !important; overflow: visible !important; }
-  .top, .call, .plan, .board, .foot, .letters > :not(.letter-grid) { display: none !important; }
+  .top, .call, .plan, .reasons, .board, .foot, .letters > :not(.letter-grid) { display: none !important; }
   .letter-grid { display: block; }
   .letter-sheet { border: 0; break-after: page; }
   .letter-sheet:last-child { break-after: auto; }

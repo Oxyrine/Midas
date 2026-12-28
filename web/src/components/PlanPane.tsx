@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { View } from "../api";
-import { capital, isOpen, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
+import { assumedText, capital, isOpen, jewelName, loansText, NUMBER, rupees, STATUS } from "../words";
 import Condition from "./Condition";
 import { Rupees } from "./Midas";
 
@@ -8,6 +8,8 @@ const TONE: Partial<Record<View["status"], string>> = { ready_to_start: "state g
 
 export default function PlanPane({ view }: { view: View }) {
   const { plan, plus, loans } = view;
+  const every = Object.keys(loans).length;
+  const assumed = assumedText(view);
   const fees = plus.filter((p) => p.topic.endsWith("_fee"));
   // what the last answer did to the figure
   const [seen, setSeen] = useState<{ now: number; was: number | null }>({ now: plan.cash_now, was: null });
@@ -24,6 +26,11 @@ export default function PlanPane({ view }: { view: View }) {
           </b>
         </p>
         <div className="terms">
+          {plan.unfixed.length > 0 && (
+            <p className="bad-text">
+              Covers {every - plan.unfixed.length} of {every} {every === 1 ? "loan" : "loans"}.
+            </p>
+          )}
           {fees.map((p) => (
             <p key={p.loan + p.topic}>
               plus {loansText(view, [p.loan], "lender")}'s {NUMBER[p.topic]}
@@ -77,15 +84,20 @@ export default function PlanPane({ view }: { view: View }) {
           <ul aria-label="Conditions the lenders set">
             {view.conditions.map((c) => (
               <li key={c.loan + c.topic}>
-                <Condition view={view} of={c} named />
+                <Condition view={view} of={c} named loud />
               </li>
             ))}
           </ul>
         )}
-        {view.own && (
-          <p className="small">
-            Worked out with a loan limit of {[...new Set(Object.values(loans).map((l) => `${l.limit}%`))].join(" and ")} of the gold's value. Your lender may use another.
-          </p>
+        {assumed.length > 0 && (
+          <div className="small">
+            <h4>Assumed by Midas, because nobody has said</h4>
+            <ul>
+              {assumed.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </section>

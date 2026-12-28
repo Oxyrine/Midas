@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { View } from "../api";
-import { ANSWER, capital, FIRM, isRupees, jewelName, loansText, NUMBER, QUESTION, rupees } from "../words";
+import { ANSWER, capital, FIRM, isRupees, jewelName, jewelsText, loansText, NUMBER, QUESTION, rupees } from "../words";
 import Condition from "./Condition";
 import { JewelIcon } from "./Icons";
 
@@ -73,7 +73,7 @@ export default function LoanBoard({ view }: { view: View }) {
               ? `Stays short by ${rupees(loan.short)}`
               : covered
                 ? `Covered${firm}`
-                : `Room for ${rupees(loan.room)}`;
+                : gone.length > 0 ? `Would let ${jewelsText(gone.map((j) => j.name))} go` : `Room for ${rupees(loan.room)}`;
         const said = answers.filter((a) => a.loan === id);
         return (
           <article key={id} className={agreed ? "loan covered" : "loan"}>
