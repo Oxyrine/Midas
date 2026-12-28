@@ -4,7 +4,7 @@ import random
 import pytest
 
 from engine.planner import answered, demo, loan, plan, rank, simple_topup
-from engine.trace import alternatives, compare, steps, tipping_fee
+from engine.trace import alternatives, compare, slowest, steps, tipping_fee, too_late
 from tests.stress import family
 
 
@@ -112,3 +112,19 @@ def uses(p, h, i, topic):
     if topic == "join_fee":
         return bool(p.get("join")) and p["join"]["to"] == i
     return any(src == i for _, src, _ in p["moves"]) and i not in p["close"] and i not in (p.get("join") or {"takes": ()})["takes"]
+
+
+def test_days_and_what_time_rules_out():
+    h = ready()
+    p = plan(h, 25_000, free=True)
+    assert slowest(h, p) == {"loan": "A", "from": "C", "needed": 3, "left": 14}  # 2 days to get the bangle back, 1 to test it
+    assert slowest(h, plan(without_moves(h), 40_000, free=True)) is None
+    assert too_late(h, 25_000, p) is None
+    h["A"]["deadline"] = 2
+    p = plan(h, 25_000, free=True)
+    assert p["moves"] == [("bangle2", "C", "B")] and p["pay"] == {"A": 22_500}  # still covered, for more cash
+    assert too_late(h, 25_000, p) == {"loan": "A", "from": "C", "needed": 3, "left": 2}
+
+
+def without_moves(h):
+    return {i: dict(l, frees=False, refuses="*") for i, l in h.items()}

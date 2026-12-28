@@ -77,3 +77,19 @@ def tipping_fee(loans, cash, p, i):
     other, fee = plan(without(loans, (i, topic)), cash, free=True), FEE[topic]
     most = min(other["cash"], cash) if rank(other, loans)[:2] == rank(p, loans)[:2] else cash
     return fee, loans[i][fee] + most - p["cash"]
+
+
+def slowest(loans, p):
+    """The jewel move with the least time to spare: working days it takes, and working days left at the lender it goes to."""
+    rows = [{"loan": to, "from": src, "needed": loans[src]["release_days"] + loans[to]["intake_days"], "left": loans[to]["deadline"]}
+            for _, src, to in p["moves"]]
+    return min(rows, key=lambda x: x["left"] - x["needed"], default=None)
+
+
+def too_late(loans, cash, p):
+    """The move that would make a better plan if there were time for it. None: time is not what stands in the way."""
+    ideal = plan({i: dict(l, deadline=10**6) for i, l in loans.items()}, cash, free=True)
+    if rank(ideal, loans) >= rank(p, loans):
+        return None
+    move = slowest(loans, ideal)
+    return move if move and move["left"] < move["needed"] else None

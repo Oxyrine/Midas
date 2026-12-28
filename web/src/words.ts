@@ -16,6 +16,13 @@ export const QUESTION: Partial<Record<Topic, string>> = {
   frees: "Free one jewel",
 };
 
+/** The no to each question, as a button. */
+export const REFUSES: Partial<Record<Topic, string>> = {
+  joins: "won't combine the loans",
+  takes: "won't take the extra jewel",
+  frees: "won't free a jewel",
+};
+
 export const NUMBER: Partial<Record<Topic, string>> = {
   payoff: "amount to close the loan",
   release_fee: "fee to free a jewel",

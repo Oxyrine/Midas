@@ -9,6 +9,7 @@ import HouseholdForm from "./components/HouseholdForm";
 import Letters from "./components/Letters";
 import PlanPane from "./components/PlanPane";
 import Reasons from "./components/Reasons";
+import WhatIf, { type Asked } from "./components/WhatIf";
 import { RefreshIcon, UndoIcon, VolumeIcon, VolumeOffIcon } from "./components/Icons";
 import { keepPlan, keptPlan } from "./plan";
 import { useRecorder } from "./useRecorder";
@@ -35,6 +36,7 @@ export default function App() {
   const [ended, setEnded] = useState(false);
   const [editing, setEditing] = useState(false); // the form for the visitor's own loans is open
   const [language, setLanguage] = useState("ta-IN"); // for letters: what a visitor picks on the opening screen still holds after the calls
+  const [asked, setAsked] = useState<Asked>(null); // the "What if they say no?" on screen
   const working = useRef(false);
   const speaker = useSpeaker();
   const play = useRef(speaker.play);
@@ -78,6 +80,7 @@ export default function App() {
   function show(now: View, who = start) {
     sessionStorage.setItem(SAVED, JSON.stringify({ id: now.id, start: who, own: now.own }));
     if (now.own) keepPlan(now.saved);
+    setAsked(null); // that preview was about the plan before this
     setView(now);
   }
 
@@ -224,9 +227,10 @@ export default function App() {
         </>
       ) : (
         <main id="main" className="desk">
-          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} />
+          <CallPane key={view.id} view={view} judge={start === "judge"} busy={busy} send={send} mic={mic} play={speaker.play} playLender={() => begin("judge")} whatIf={setAsked} />
           <div className="work">
             <PlanPane key={view.id} view={view} />
+            <WhatIf view={view} asked={asked} ask={setAsked} />
             <Reasons key={`why-${view.id}`} view={view} />
             <LoanBoard view={view} />
             {view.phase === "done" && view.letters.length > 0 && <Letters view={view} items={view.letters} busy={busy} send={send} language={language} setLanguage={setLanguage} />}

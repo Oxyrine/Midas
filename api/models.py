@@ -132,6 +132,11 @@ class Ask(Change):
     topic: Question | Number
 
 
+class WhatIf(Strict):
+    loan: Lender
+    topic: Question
+
+
 class SavedAnswer(Strict):
     loan: Lender
     topic: Question

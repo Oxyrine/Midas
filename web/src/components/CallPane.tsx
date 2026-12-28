@@ -7,14 +7,15 @@ import { capital, langOf, loansText } from "../words";
 import { VolumeIcon } from "./Icons";
 import Dock, { type Way } from "./Dock";
 import { Bust } from "./King";
+import type { Asked } from "./WhatIf";
 import { moodOf, role } from "./Midas";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; whatIf: (asked: Asked) => void };
 
 const person = (view: View, who: string) => (who !== "meena" ? loansText(view, [who], "lender") : view.own ? "you" : "Meena");
 const speaker = (view: View, line: Line) => (line.who === "midas" ? `Midas to ${person(view, line.to!)}` : capital(person(view, line.who)));
 
-export default function CallPane({ view, judge, busy, send, mic, play, playLender }: Props) {
+export default function CallPane({ view, judge, busy, send, mic, play, playLender, whatIf }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const [whole, setWhole] = useState(false); // the whole conversation, or only the question to answer now
   const [way, setWay] = useState<Way>("pick");
@@ -87,6 +88,7 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         mic={mic}
         play={play}
         playLender={playLender}
+        whatIf={whatIf}
         usual={way}
         setUsual={setWay}
       />

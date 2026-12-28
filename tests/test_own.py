@@ -624,7 +624,8 @@ def test_why_this_plan(http):
     says = explained(page)
     assert list(says) == ["Why this one", "Next best", "What could change it", "Check first"]
     assert "covers all three loans" in says["Why this one"] and "₹31,500" in says["Why this one"]
-    assert says["Next best"] == "Closing the bangle loan so that its gold can move. Then you would need ₹20,000. That is ₹9,500 more."
+    assert says["Next best"] == ("Closing the bangle loan so that its gold can move. Then you would need ₹20,000. That is ₹9,500 more. "
+                                 "That counts on a yes from the chain lender, which nobody has asked for yet.")
     assert "the bangle lender's fee" in says["What could change it"] and "The necklace lender must value the bangle" in says["What could change it"]
     assert says["Check first"].startswith("The necklace lender")
 

@@ -32,6 +32,19 @@ export type Trace = {
   assumed: { loan: string; topic: Topic | "limit" | "deadline"; value: number }[];
 };
 
+/** One plan in the "What if they say no?" preview. */
+export type Side = {
+  covered: number;
+  of: number;
+  cash: number;
+  /** The jewel move with the least time to spare. assumed: nobody has given one of these figures. */
+  days: { needed: number; left: number; assumed: boolean } | null;
+  moves: [string, string, string][];
+  close: string[];
+};
+/** verdict: what the no means, the most important first. next: whom to ask then. */
+export type Preview = { loan: string; topic: Topic; verdict: string[]; before: Side; after: Side; next: string };
+
 export type Loan = {
   /** What people call it: "bangle", or "second" when the gold would not tell it apart. */
   name: string;
@@ -115,6 +128,8 @@ export type View = {
   plus: { loan: string; topic: Topic }[];
   watch: string | null;
   trace: Trace;
+  /** Each yes the plan counts on that is not in writing yet. said: false while nobody has given it. */
+  yeses: { loan: string; topic: Topic; said: boolean }[];
   /** "Why this plan?", once the questions are over. */
   explain: { title: string; text: string }[];
   next: { action: string; loan: string | null; topic: string | null };
@@ -211,6 +226,20 @@ export async function fetchLetter(view: View, loan: string, language = "ta-IN"):
   if (r.status === 404) throw new Refused("This call ended because Midas restarted. Press Start over to begin again.");
   if (r.status === 409) throw new Refused("Finish the calls before drafting letters.");
   throw new Refused("Could not load that letter. Try again.");
+}
+
+/** What a lender's no would change. Never changes the call. */
+export async function whatIf(view: View, loan: string, topic: Topic): Promise<Preview> {
+  const r = await fetch(`/api/sessions/${view.id}/what-if`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ loan, topic }),
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => {
+    throw new Refused("No connection to Midas. Check your internet, then try again.");
+  });
+  if (r.ok) return r.json();
+  throw new Refused(r.status === 404 ? "This call ended because Midas restarted. Reload the page to open your plan again." : "Midas could not work that out. Your plan has not changed, so you can try again.");
 }
 
 /** The demo family's letter to lender A, to read before any call. */

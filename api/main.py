@@ -17,7 +17,21 @@ from fastapi.staticfiles import StaticFiles
 
 from api import store
 from api.call import LINES, RUPEES, Call, NotNow
-from api.models import TURN_ID, Answer, Ask, Change, Decision, Go, Household, LetterAsk, LetterLanguage, Start, Text, Written
+from api.models import (
+    TURN_ID,
+    Answer,
+    Ask,
+    Change,
+    Decision,
+    Go,
+    Household,
+    LetterAsk,
+    LetterLanguage,
+    Start,
+    Text,
+    WhatIf,
+    Written,
+)
 from api.store import AI_TURNS, SOUNDS, Store, TooMany
 from engine.planner import QUESTIONS
 from sarvam.client import NotRecorded, Sarvam
@@ -297,6 +311,17 @@ def written(sid: str, body: Written):
     return change(sid, body, lambda s: s.call.confirm_written(
         body.loan, body.what, amount=body.amount, days=body.days, value=body.value,
         names_jewel=body.names_jewel, condition_met=body.condition_met, refused=body.refused))
+
+
+@app.post("/api/sessions/{sid}/what-if")
+def what_if(sid: str, body: WhatIf):
+    """What a no to one yes would change. A preview: the call stays as it is."""
+    s = find(sid)
+    with s.lock:
+        try:
+            return s.call.what_if(body.loan, body.topic)
+        except NotNow as e:
+            raise HTTPException(409, str(e)) from None
 
 
 @app.post("/api/sessions/{sid}/undo")

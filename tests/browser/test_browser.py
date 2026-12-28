@@ -141,3 +141,19 @@ def test_a_condition_stays_until_the_paper_settles_it(page):
     page.get_by_label(re.compile("this condition is met")).check()
     confirm.click()
     expect(page.locator(".route")).to_contain_text("Confirmed by you")
+
+
+def test_a_no_can_be_looked_at_before_it_happens(page):
+    """The preview opens beside the condition, changes nothing, and shows what recording the no really does."""
+    enter(page)
+    reply(page, SAYS)
+    page.locator(".still-open li", has_text=CONDITION).get_by_role("button", name="What if they say no?").click()
+    preview = page.locator(".preview")
+    expect(preview.locator(".verdict li").first).to_have_text("You would need ₹12,000 more.")
+    expect(preview.get_by_role("row", name="Cash needed")).to_contain_text("₹10,500₹22,500")
+    expect(page.locator(".figure")).to_have_text("₹10,500")
+    press(page, "Close the preview")
+    expect(preview).to_have_count(0)
+    press(page, "They said no")
+    expect(page.locator(".figure")).to_have_text("₹22,500")
+    expect(page.locator(".route")).to_contain_text("Refused, plan redone")

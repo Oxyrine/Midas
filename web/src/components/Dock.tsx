@@ -8,14 +8,15 @@ import Midas, { moodOf, Rupees } from "./Midas";
 import { amountText, ANSWER, capital, CONDITION, conditionText, isOpen, isRupees, jewelsText, langOf, loansText, NUMBER, QUESTION } from "../words";
 import { MicIcon, VolumeIcon } from "./Icons";
 import Talk from "./Talk";
+import type { Asked } from "./WhatIf";
 
-type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; usual: Way; setUsual: (way: Way) => void };
+type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; play: Speaker["play"]; playLender: () => void; whatIf: (asked: Asked) => void; usual: Way; setUsual: (way: Way) => void };
 
 export type Way = "pick" | "speak" | "type";
 type Ways = { way: Way; choose: (way: Way) => void; canSpeak: boolean };
 
 /** Everything a person can do right now, in the colour of the call pane around it. */
-export default function Dock({ view, judge, busy, send, mic, play, playLender, usual, setUsual }: Props) {
+export default function Dock({ view, judge, busy, send, mic, play, playLender, whatIf, usual, setUsual }: Props) {
   // One way to answer shows at a time, and it stays from turn to turn. When Midas missed the words, the way out shows
   // until the visitor picks another.
   const turn = `${view.step}-${view.fallback}`;
@@ -49,7 +50,7 @@ export default function Dock({ view, judge, busy, send, mic, play, playLender, u
     readback: <ReadBack {...{ view, busy, say, ways }} talk={talk("say yes or no")} />,
     accept: <AmountCards {...{ view, busy, send, play }} talk={ways.way === "speak" && talk(view.own ? "say yes or no" : "say yes for Meena")} />,
     pause: <MeenaPause {...{ view, busy, send, say, play, ways }} talk={talk("answer for Meena")} />,
-    done: <Finished {...{ view, judge, busy, send, play, playLender }} />,
+    done: <Finished {...{ view, judge, busy, send, play, playLender, whatIf }} />,
   }[view.phase];
   return (
     <div className="dock" aria-busy={busy} ref={dock} tabIndex={-1}>
@@ -458,12 +459,15 @@ function MeenaPause({ view, busy, send, say, play, talk, ways }: { view: View; b
 }
 
 /** The visitor's own plan: what is still open, and the way back into it when a lender has answered. */
-function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: Send; play: Speaker["play"] }) {
+function MyPlan({ view, busy, send, play, whatIf }: { view: View; busy: boolean; send: Send; play: Speaker["play"]; whatIf: (asked: Asked) => void }) {
   const { next } = view;
   const more = next.action === "ask" || next.action === "get_detail";
   const open = [
     ...view.answers.filter((a) => a.label === "needs_approval" || a.label === "unclear").map((a) => ({ ...a, what: QUESTION[a.topic]!, now: ANSWER[a.label] })),
     ...view.conditions.filter(isOpen).map((c) => ({ ...c, what: QUESTION[c.topic]!, now: `${CONDITION[c.state]}: ${conditionText(c.text)}` })),
+    ...view.yeses
+      .filter((y) => y.said && !view.conditions.some((c) => isOpen(c) && c.loan === y.loan && c.topic === y.topic))
+      .map((y) => ({ ...y, what: QUESTION[y.topic]!, now: "Said yes, but not in writing" })),
     ...(more ? [] : view.plus).map((p) => ({ ...p, what: capital(NUMBER[p.topic]!), now: "Not known yet" })),
   ];
   const unsent = (kind: string) => view.letters.filter((l) => l.kind === kind && !l.confirmed).map((l) => l.loan);
@@ -489,9 +493,16 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
                     {what}. {now}.
                   </span>
                 </p>
-                <button type="button" disabled={busy} onClick={() => send("/ask", { loan, topic })}>
-                  They answered
-                </button>
+                <div className="row">
+                  <button type="button" disabled={busy} onClick={() => send("/ask", { loan, topic })}>
+                    They answered
+                  </button>
+                  {view.yeses.some((y) => y.loan === loan && y.topic === topic) && (
+                    <button type="button" className="plain" onClick={() => whatIf({ loan, topic })}>
+                      What if they say no?
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -525,8 +536,8 @@ function MyPlan({ view, busy, send, play }: { view: View; busy: boolean; send: S
   );
 }
 
-function Finished({ view, judge, busy, send, play, playLender }: { view: View; judge: boolean; busy: boolean; send: Send; play: Speaker["play"]; playLender: () => void }) {
-  if (view.own) return <MyPlan {...{ view, busy, send, play }} />;
+function Finished({ view, judge, busy, send, play, playLender, whatIf }: { view: View; judge: boolean; busy: boolean; send: Send; play: Speaker["play"]; playLender: () => void; whatIf: (asked: Asked) => void }) {
+  if (view.own) return <MyPlan {...{ view, busy, send, play, whatIf }} />;
   return (
     <>
       <ToMeena view={view} play={play} />
