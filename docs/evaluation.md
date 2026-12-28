@@ -196,7 +196,7 @@ documentation offers no server time, so none is confirmed by them. Its request I
 **Cost.** By our own count the run took 3.44 credits: 1.63 to hear 199 seconds, 1.38 to make the voices and 0.42 to read the replies. That is Sarvam's
 published ₹0.49 a minute times the clips' length. If each clip is rounded up to a whole second, hearing comes to 1.91. The 22 clips without the list took 0.67 more. Speech to text returns no charge,
 so we compared the balance on Sarvam's dashboard. It went from 1,041 credits, read as the first run was starting, to 1,037 after both. Our count for the two is
-4.11, or 4.49 with every clip rounded up. The dashboard shows whole credits only, so this agrees to within about one credit and can't tell those two apart.
+4.11, or 4.48 with every clip rounded up. The dashboard shows whole credits only, so this agrees to within about one credit and can't tell those two apart.
 
 ## Not measured
 
