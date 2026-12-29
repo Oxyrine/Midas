@@ -121,6 +121,33 @@ def test_same_clip_sent_twice(ears):
     assert len(ears.heard) == 1
 
 
+@pytest.mark.parametrize("guess, asked", [("ur-IN", [None, "hi-IN"]), ("mr-IN", [None, "hi-IN"]), ("hi-IN", [None]), ("ta-IN", [None]), ("en-IN", [None])])
+def test_a_language_midas_does_not_speak_is_heard_again(ears, guess, asked):
+    """Sarvam guesses the language of each clip. A wrong guess turned a visitor's Hindi into words of another language."""
+    sent = []
+
+    def transcribe(language_code=None, **_):
+        sent.append(language_code)
+        wrong = guess in ("ur-IN", "mr-IN") and not language_code
+        return N(transcript="کچھ اور" if wrong else "नहीं", language_code=language_code or guess)
+    main.sarvam.sdk.speech_to_text.transcribe = transcribe
+    page = Page(ears.http, "judge")
+    speak(page, clip("x"))
+    assert sent == asked
+    assert page.now["heard"]["text"] == "नहीं" and page.now["phase"] == "done"
+
+
+def test_a_second_hearing_that_fails_opens_the_buttons(ears):
+    def transcribe(language_code=None, **_):
+        if language_code:
+            raise TimeoutError
+        return N(transcript="کچھ اور", language_code="ur-IN")
+    main.sarvam.sdk.speech_to_text.transcribe = transcribe
+    page = Page(ears.http, "judge")
+    speak(page, clip("x"))
+    assert page.now["fallback"] == "buttons" and page.now["phase"] == "lender"
+
+
 def test_clips_run_out(ears, monkeypatch):
     monkeypatch.setattr(store, "CLIPS", 3)
     page = Page(ears.http, "judge")

@@ -53,6 +53,7 @@ CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  
 LEAST_CLIP = 1_000  # bytes. Under half a second of speech
 CLIP_SECONDS = 29  # every clip is charged as the longest one allowed: its size says little about its length, and the browser cannot be trusted
 # ponytail: about five times too much for a short answer. Read the length out of the file if the credit limit starts stopping people
+SPOKEN = "hi-IN", "ta-IN", "en-IN"  # what people answer in
 WAIT = 7  # seconds for hearing and understanding one spoken turn. The page gives up at 8 and opens the answer buttons
 helpers = ThreadPoolExecutor(40)  # work that ran out of time finishes here, unused, so its credits are still written down
 HEADERS = {
@@ -206,7 +207,11 @@ def hear(s, audio, mime):
     s.clips += 1
     end = time.monotonic() + WAIT
     try:
-        text = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, mime=mime).result(WAIT)["text"].strip()
+        heard = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, mime=mime).result(WAIT)
+        if heard["language"] not in (None, *SPOKEN):  # a wrong guess, and its words are noise: ask for the language of the question
+            asked = next(x["language"] for x in reversed(s.call.log) if x["who"] == "midas")
+            heard = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, asked, mime=mime).result(max(0, end - time.monotonic()))
+        text = heard["text"].strip()
     except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can type or press the answer
         log.warning("speech not heard: %s", type(e).__name__)
         return s.call.stuck("", typed=False)
