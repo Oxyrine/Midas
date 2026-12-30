@@ -3,7 +3,8 @@ import type { Send } from "../App";
 import type { Line, View } from "../api";
 import type { Mic } from "../useRecorder";
 import type { Speaker } from "../useSpeaker";
-import { capital, langOf, loansText } from "../words";
+import { screenOf } from "../screen";
+import { capital, htmlLang, langOf, loansText } from "../words";
 import { VolumeIcon } from "./Icons";
 import Dock, { type Way } from "./Dock";
 import { Bust } from "./King";
@@ -14,6 +15,8 @@ type Props = { view: View; judge: boolean; busy: boolean; send: Send; mic: Mic; 
 
 const person = (view: View, who: string) => (who !== "meena" ? loansText(view, [who], "lender") : view.own ? "you" : "Meena");
 const speaker = (view: View, line: Line) => (line.who === "midas" ? `Midas to ${person(view, line.to!)}` : capital(person(view, line.who)));
+
+const asked = (view: View) => view.phase !== "start" && view.phase !== "done";
 
 export default function CallPane({ view, judge, busy, send, mic, play, playLender, whatIf }: Props) {
   const list = useRef<HTMLOListElement>(null);
@@ -52,9 +55,11 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
   const from = view.log[question - 1]?.aside ? question - (view.log[question - 2]?.who === "midas" ? 1 : 2) : question;
   const folded = (i: number) => !whole && !(asking && i >= from);
   const [title, hint] = role(view, judge);
+  const t = screenOf(view);
+  const lang = view.own && asked(view) ? htmlLang(view.language) : undefined; // the finished plan is in English
   return (
     <section ref={pane} className={forMeena ? "call bright" : "call green"} aria-labelledby="call-title">
-      <header className="call-head">
+      <header className="call-head" lang={lang}>
         <h1 id="call-title" tabIndex={-1}>{title}</h1>
         <p>{hint}</p>
       </header>
@@ -65,18 +70,19 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
             <li key={i} className={folded(i) || (i > newest - below.length && below.includes(line.text)) ? "hidden" : `${line.who === "midas" ? "midas" : "person"}${i === question ? " newest" : line.aside ? " aside" : ""}`}>
               <span className="who">{speaker(view, line)}</span>
               <p lang={langOf(line)}>{line.text}</p>
-              {line.meaning && <p className="meaning">{line.meaning}</p>}
+              {line.yours && <p className="meaning" lang={langOf({ text: line.yours, language: view.language })}>{line.yours}</p>}
+              {line.meaning && line.meaning !== line.text && <p className="meaning">{line.meaning}</p>}
             </li>
           ))}
         </ol>
       </div>
       {view.own && asking && !whole && view.say.every((line) => line.audio) && (
-        <div className="row aloud">
+        <div className="row aloud" lang={lang}>
           <button type="button" className="icon-btn" onClick={() => play(view.say.map((line) => line.audio), true)}>
             <VolumeIcon />
-            <span>Play it aloud</span>
+            <span>{t.play}</span>
           </button>
-          {view.say.length > 1 && <span className="small">Midas first says that it is an AI assistant.</span>}
+          {view.say.length > 1 && <span className="small">{t.says_ai}</span>}
         </div>
       )}
       <Dock
@@ -92,21 +98,21 @@ export default function CallPane({ view, judge, busy, send, mic, play, playLende
         usual={way}
         setUsual={setWay}
       />
-      <div className="more">
+      <div className="more" lang={lang}>
         {(whole || view.log.some((line) => line.who !== "midas")) && (
           <button type="button" className="plain" aria-expanded={whole} onClick={() => setWhole(!whole)}>
-            {whole ? "Hide conversation" : "Show conversation"}
+            {whole ? t.hide_log : t.show_log}
           </button>
         )}
         {view.own && asking && (
           <button type="button" className="plain" disabled={busy} onClick={() => send("/go", { yes: false })}>
-            Ask them later
+            {t.later}
           </button>
         )}
         {view.phase === "lender" && view.why && (
           <details>
-            <summary>Why this question?</summary>
-            <p>{view.why}</p>
+            <summary>{t.why}</summary>
+            <p lang="en">{view.why}</p>
           </details>
         )}
       </div>

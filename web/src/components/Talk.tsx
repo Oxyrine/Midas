@@ -1,15 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { View } from "../api";
+import type { Screen } from "../screen";
 import type { Mic } from "../useRecorder";
 import { MicIcon } from "./Icons";
 
-type Props = { voice: View["voice"]; mic: Mic; busy: boolean; /** what holding the button is for, such as "answer as lender C" */ to: string };
+type Props = { voice: View["voice"]; mic: Mic; busy: boolean; t: Screen; /** what the button says: hold or tap to do what */ hold: string };
 
 const TYPING = "input, textarea, select, [contenteditable]";
 
 /** Hold to talk, or tap to start and tap to send. The space bar does the same wherever it has no other job.
     Everything here can also be typed or pressed, so it may be missing without stopping anyone. */
-export default function Talk({ voice, mic, busy, to }: Props) {
+export default function Talk({ voice, mic, busy, t, hold }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const now = useRef({ mic, busy });
   now.current = { mic, busy };
@@ -47,12 +48,12 @@ export default function Talk({ voice, mic, busy, to }: Props) {
   }, []);
 
   if (voice === "off") return null;
-  if (voice === "used_up") return <p className="small">This rescue has used all its recordings. Type or press the rest.</p>;
-  if (mic.state === "missing") return <p className="small">Midas can't find a microphone in this browser. Type or press the answer.</p>;
+  if (voice === "used_up") return <p className="small">{t.mic_used_up}</p>;
+  if (mic.state === "missing") return <p className="small">{t.mic_missing}</p>;
   if (mic.state === "refused")
     return (
       <p className="small" role="status">
-        The microphone is blocked. Type or press the answer, or allow it in your browser's site settings and reload.
+        {t.mic_blocked}
       </p>
     );
   if (mic.state === "off" || mic.state === "asking")
@@ -60,9 +61,9 @@ export default function Talk({ voice, mic, busy, to }: Props) {
       <div className="mic">
         <button type="button" className="main icon-btn" disabled={mic.state === "asking"} onClick={mic.turnOn}>
           <MicIcon />
-          <span>{mic.state === "asking" ? "Waiting for your browser" : "Turn on the microphone"}</span>
+          <span>{mic.state === "asking" ? t.mic_wait : t.mic_on}</span>
         </button>
-        <p className="small">Your voice is sent to Sarvam to be turned into text. Leave out names, phone numbers and loan numbers.</p>
+        <p className="small">{t.mic_sent}</p>
       </div>
     );
 
@@ -90,10 +91,10 @@ export default function Talk({ voice, mic, busy, to }: Props) {
         onContextMenu={(e) => e.preventDefault()} // a long press on a phone
       >
         <MicIcon />
-        <span>{!recording ? `Hold or tap to ${to}` : mic.tapped ? "Listening. Tap to send." : "Listening. Let go to send."}</span>
+        <span>{!recording ? hold : mic.tapped ? t.listening_tap : t.listening_hold}</span>
       </button>
       <p className="small" role="status">
-        {recording ? "Recording stops and sends by itself after 25 seconds." : mic.tooShort ? "That was too short. Hold the button while you speak, or tap, speak and tap again." : ""}
+        {recording ? t.stops : mic.tooShort ? t.too_short : ""}
       </p>
     </div>
   );

@@ -22,7 +22,6 @@ from sarvam.wording import (
     ENGLISH,
     OBJECTS,
     OWN,
-    OWN_ENGLISH,
     PLAIN,
     TAMIL,
     TELL,
@@ -478,21 +477,25 @@ class Call:
     def _ask(self, loan, topic, again=False, lead=None):
         self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
         speaks = self.ask_in[loan]
-        asks, means = (OWN[speaks], OWN_ENGLISH) if self.own else (ASK, ASK_ENGLISH)
+        asks = OWN if self.own else {"hi-IN": ASK, "en-IN": ASK_ENGLISH}
         if loan not in self.greeted:
             self.greeted.add(loan)
-            self._speak(loan, asks["hello"], means["hello"], speaks)
+            self._speak(loan, asks[speaks]["hello"], asks["en-IN"]["hello"], speaks)
         if lead:
             self._lead(lead)
         name = self._jewel(loan, topic)
         l = self.rescue.loans[loan]
         line, three, worth = "again" if again and topic == "frees" else topic, len(self.rescue.loans) == 3, l["items"].get(name)
-        # Hindi questions are in Roman letters, with English words for jewels and amounts
-        said = ("teeno" if three else "saare", amount_words, "en-IN") if speaks == "hi-IN" else (ALL[speaks][three], rupees, speaks)
         kind = jewel(name)
-        self._speak(loan, *(lines[line].format(all=every, jewel=OBJECTS[words].get(kind, kind), jewel_obj=OBJECTS[words].get(kind, kind),
-                                               jewel_plain=PLAIN[words].get(kind, kind), value=money(worth[0]) if worth else "", owed=money(l["owed"]))
-                            for lines, (every, money, words) in ((asks, said), (means, (ALL["en-IN"][three], rupees, "en-IN")))), speaks)
+
+        def worded(code):
+            # Hindi questions are in Roman letters, with English words for jewels and amounts
+            every, money, words = ("teeno" if three else "saare", amount_words, "en-IN") if code == "hi-IN" else (ALL[code][three], rupees, code)
+            thing = OBJECTS[words].get(kind, kind)
+            return asks[code][line].format(all=every, jewel=thing, jewel_obj=thing, jewel_plain=PLAIN[words].get(kind, kind), value=money(worth[0]) if worth else "", owed=money(l["owed"]))
+        self._speak(loan, worded(speaks), worded("en-IN"), speaks)
+        if self.own and self.language not in (speaks, "en-IN"):  # what they are about to ask, in words they can read
+            self.log[-1]["yours"] = worded(self.language)
 
     def _lead(self, kind):
         """One line to a lender before the question comes again."""

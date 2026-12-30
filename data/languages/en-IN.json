@@ -2,6 +2,7 @@
   "screen": {
     "ask": "Ask the {lender} lender",
     "ask_hint": "Call them or go in. Read this out, or play it with your phone beside you.",
+    "lender_of": "the {lender} lender",
     "check": "Check this number",
     "check_hint": "It is the {number}. Midas uses it only after you accept it.",
     "play": "Play it aloud",

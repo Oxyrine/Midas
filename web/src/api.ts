@@ -46,6 +46,10 @@ export type Side = {
 export type Preview = { loan: string; topic: Topic; verdict: string[]; before: Side; after: Side; next: string };
 
 export type Loan = {
+  /** The same name in the visitor's language. */
+  lender: string;
+  /** What its lender speaks. */
+  ask_in: Language;
   /** What people call it: "bangle", or "second" when the gold would not tell it apart. */
   name: string;
   owed: number;
@@ -61,7 +65,7 @@ export type Loan = {
 
 export type Waiting = { id: string; loan: string; topic: Topic; amount: number | null; quote: string; doubts: string[] };
 
-export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean; /** Midas's reply to words that were no answer. The question comes again after it. */ aside?: boolean };
+export type Line = { who: string; to?: string; text: string; meaning?: string; language?: string; typed: boolean; /** The question in the visitor's language, when the lender speaks another. */ yours?: string; /** Midas's reply to words that were no answer. The question comes again after it. */ aside?: boolean };
 
 export type LetterItem = {
   loan: string;
@@ -88,7 +92,8 @@ export type LetterDraft = {
   english_only: boolean;
 };
 
-export type AskIn = "hi-IN" | "ta-IN";
+/** What Midas talks in: a code from LANGUAGES in words.ts. */
+export type Language = string;
 
 /** A plan of the visitor's own, as the server wants it back. The page only keeps it. */
 export type Saved = Family & {
@@ -101,6 +106,8 @@ export type View = {
   id: string;
   /** The visitor's own loans: they ask each lender, and tell Midas the answer. */
   own: boolean;
+  /** What the visitor reads and hears. Always Tamil for the sample family. */
+  language: Language;
   saved: Saved | null;
   phase: "start" | "lender" | "readback" | "accept" | "pause" | "done";
   step: number;
@@ -151,11 +158,11 @@ export type View = {
 
 export type Family = {
   cash: number;
-  ask_in: AskIn;
+  language?: Language;
   /** Rupees for a gram of gold today, when the jewels come by weight. */
   rate?: number;
   /** deadline and limit: null when the visitor doesn't know, so Midas assumes one and says so. */
-  loans: { owed: number; deadline: number | null; limit: number | null; jewels: { name: string; value?: number; grams?: number; must_keep: boolean }[] }[];
+  loans: { owed: number; deadline: number | null; limit: number | null; ask_in?: Language; jewels: { name: string; value?: number; grams?: number; must_keep: boolean }[] }[];
 };
 
 export type NoticeFields = {

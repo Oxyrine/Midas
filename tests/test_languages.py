@@ -75,6 +75,17 @@ def test_each_lender_is_asked_in_its_own_language_and_the_visitor_is_told_in_the
     assert page.now["language"] == "te-IN" and page.now["loans"]["C"]["lender"] == "గాజు" and page.now["loans"]["C"]["ask_in"] == "ta-IN"
 
 
+def test_a_question_in_a_language_the_visitor_may_not_read_comes_in_theirs_too(http):  # noqa: F811
+    def asked(mine_, lender):
+        page = mine(http, loans=[loan | {"ask_in": lender} for loan in OWN["loans"]], language=mine_)
+        page.send("/go")
+        return page.now["log"][-1]
+    telugu = asked("te-IN", "te-IN")["text"]
+    assert asked("te-IN", "kn-IN")["yours"] == telugu != asked("te-IN", "kn-IN")["text"]
+    for same in (("te-IN", "te-IN"), ("en-IN", "kn-IN")):  # they can read it already: it is theirs, or the English is under it
+        assert "yours" not in asked(*same)
+
+
 def test_a_plan_kept_before_the_visitor_had_a_language_still_opens(http):  # noqa: F811
     page = mine(http, ask_in="ta-IN")
     page.send("/go")
