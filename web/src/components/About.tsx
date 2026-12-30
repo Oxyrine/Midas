@@ -7,11 +7,11 @@ import Languages from "./Languages";
 const REPO = "https://github.com/Oxyrine/Midas";
 
 const QUESTIONS = [
-  ["Does Midas call my own lender?", "No. It tells you what to ask, in your lender's language, and can read the question aloud. You tell it what the lender said. In the sample family, you play the lenders."],
+  ["Does Midas call my own lender?", "No. It tells you what to ask, in Hindi or Tamil, and can read the question aloud. You tell it what the lender said. In the sample family, you play the lenders."],
   ["Is my plan saved?", "Yes, in your own browser, because lenders can take days to answer. You can delete it at any time. Letters are filled in on your device."],
   ["What if a lender says no?", "Midas drops that option and works out the next cheapest plan. If the cash can't cover every loan, it drafts a letter asking for more time."],
   ["Does AI do the sums?", "No, ordinary code does every sum. AI turns what a lender says into facts, and Midas reads each amount back before using it."],
-  ["Which languages does it speak?", "Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia and English. Pick one for yourself and one for each lender. The loan form and the reasons for a plan are in English."],
+  ["Which languages does it speak?", "It asks lenders in Hindi or Tamil and understands Hindi, Tamil and English. Letters come in ten languages."],
   ["What does it cost?", "Nothing. Midas is free to use and never takes a payment."],
   ["Is this financial advice?", "No. It is a sum based on what the lenders said. Only a lender's written reply settles it."],
 ] as const;
@@ -29,7 +29,7 @@ export default function About({ languages, ...choice }: { languages: LetterLangu
           </li>
           <li>
             <h3>Ask each lender</h3>
-            <p>Midas gives you one question at a time, in that lender's language, to read out or play.</p>
+            <p>Midas gives you one question at a time, in Hindi or Tamil, to read out or play.</p>
           </li>
           <li>
             <h3>Tell Midas the answer</h3>

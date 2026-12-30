@@ -4,7 +4,6 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 COPY data/lines.json /app/data/lines.json
-COPY data/languages/ /app/data/languages/
 RUN npm run build
 
 FROM python:3.12-slim

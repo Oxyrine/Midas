@@ -14,17 +14,16 @@ from engine.planner import QUESTIONS, answered, band, demo, needs, next_question
 from engine.session import COST_OF, NUMBERS, OPEN, YES, Rescue, family_cover, lowest_value
 from engine.trace import alternatives, steps
 from sarvam.wording import (
-    ALL,
     ASIDE,
     ASIDE_ENGLISH,
     ASK,
     ASK_ENGLISH,
     ENGLISH,
-    OBJECTS,
+    JEWELS,
+    NAMES,
     OWN,
-    PLAIN,
+    OWN_ENGLISH,
     TAMIL,
-    TELL,
     amount_words,
     jewel,
     loan_names,
@@ -109,12 +108,9 @@ class Call:
             rehearse(self, LINES["demo"][:4])
             self._start_here()
 
-    def _begin(self, loans, cash, own=False, ask_in="hi-IN", assumed=(), language="en-IN"):
-        """ask_in: one language for every lender, or {loan: language}. language: the visitor's. The sample family's are fixed."""
-        self.own = own                          # the visitor's loans. They ask each lender and tell Midas the answer
-        self.ask_in = {i: "hi-IN" if not own else ask_in if isinstance(ask_in, str) else ask_in[i] for i in loans}
-        self.language = language if own else "ta-IN"
-        self.rescue, self.names = Desk(loans, cash), loan_names(loans, self.language)
+    def _begin(self, loans, cash, own=False, ask_in="hi-IN", assumed=()):
+        self.own, self.ask_in = own, ask_in     # own: the visitor's loans. They ask each lender and tell Midas the answer
+        self.rescue, self.names = Desk(loans, cash), loan_names(loans)
         self.phase, self.loan, self.topic, self.fallback = "start", None, None, None
         self.waiting, self.count = [], 0        # amounts nobody has accepted yet
         self.tries, self.gave_up = {}, set()    # (loan, number)
@@ -358,15 +354,15 @@ class Call:
         self.__dict__.update(copy.deepcopy(self.first))
         self.step += 1
 
-    def household(self, loans, cash, own=False, ask_in="hi-IN", assumed=(), language="en-IN"):
+    def household(self, loans, cash, own=False, ask_in="hi-IN", assumed=()):
         """A family's loans, or somebody's own. Editing loans of their own keeps every answer that still fits them."""
         if own and self.own and (self.rescue.said or self.rescue.known):
             kept, due, again = self._still_holds(loans)
-            self.restore(loans, cash, ask_in, *kept, assumed, due, language)
+            self.restore(loans, cash, ask_in, *kept, assumed, due)
             self.again = again
             self._start_here()
         else:
-            self._begin(loans, cash, own, ask_in, assumed, language)
+            self._begin(loans, cash, own, ask_in, assumed)
         self.step += 1
 
     def _still_holds(self, loans):
@@ -401,9 +397,9 @@ class Call:
         again = [(moved.get(i, i), topic) for i, topic in [*r.said, *sorted(r.known)] if not holds(i, topic) and moved.get(i, i) in (loans if i in moved else free)]
         return (answers, numbers, papers), {moved[i]: n for i, n in self.due.items() if i in moved}, again
 
-    def restore(self, loans, cash, ask_in, answers, numbers, written, assumed=(), due=None, language="en-IN"):
+    def restore(self, loans, cash, ask_in, answers, numbers, written, assumed=(), due=None):
         """A plan of the visitor's own that their browser kept. The engine hears every answer again, so nothing in it is taken on trust."""
-        self._begin(loans, cash, True, ask_in, assumed, language)
+        self._begin(loans, cash, True, ask_in, assumed)
         for loan, topic, amount in numbers:
             self.rescue.hear(loan, [{"topic": topic, "answer": "info", "amount": amount}])
         for loan, topic, label, condition in answers:
@@ -476,26 +472,20 @@ class Call:
 
     def _ask(self, loan, topic, again=False, lead=None):
         self.phase, self.loan, self.topic, self.say, self.open, self.refused = "lender", loan, topic, [], None, None
-        speaks = self.ask_in[loan]
-        asks = OWN if self.own else {"hi-IN": ASK, "en-IN": ASK_ENGLISH}
+        asks, means = (OWN[self.ask_in], OWN_ENGLISH) if self.own else (ASK, ASK_ENGLISH)
         if loan not in self.greeted:
             self.greeted.add(loan)
-            self._speak(loan, asks[speaks]["hello"], asks["en-IN"]["hello"], speaks)
+            self._speak(loan, asks["hello"], means["hello"], self.ask_in)
         if lead:
             self._lead(lead)
         name = self._jewel(loan, topic)
         l = self.rescue.loans[loan]
         line, three, worth = "again" if again and topic == "frees" else topic, len(self.rescue.loans) == 3, l["items"].get(name)
-        kind = jewel(name)
-
-        def worded(code):
-            # Hindi questions are in Roman letters, with English words for jewels and amounts
-            every, money, words = ("teeno" if three else "saare", amount_words, "en-IN") if code == "hi-IN" else (ALL[code][three], rupees, code)
-            thing = OBJECTS[words].get(kind, kind)
-            return asks[code][line].format(all=every, jewel=thing, jewel_obj=thing, jewel_plain=PLAIN[words].get(kind, kind), value=money(worth[0]) if worth else "", owed=money(l["owed"]))
-        self._speak(loan, worded(speaks), worded("en-IN"), speaks)
-        if self.own and self.language not in (speaks, "en-IN"):  # what they are about to ask, in words they can read
-            self.log[-1]["yours"] = worded(self.language)
+        tamil = self.ask_in == "ta-IN"
+        said = ("மூணு" if three else "ரெண்டு", rupees, JEWELS) if tamil else ("teeno" if three else "saare", amount_words, {})
+        self._speak(loan, *(lines[line].format(all=every, jewel=words.get(jewel(name), jewel(name)), jewel_plain=NAMES[jewel(name)],
+                                               value=money(worth[0]) if worth else "", owed=money(l["owed"]))
+                            for lines, (every, money, words) in ((asks, said), (means, ("all three" if three else "all", rupees, {})))), self.ask_in)
 
     def _lead(self, kind):
         """One line to a lender before the question comes again."""
@@ -572,7 +562,7 @@ class Call:
             self._tell("no_answer_yet", lender=waits[-1])
 
     def _explain(self, asking):
-        """Tell Meena why the call is on hold."""
+        """Tell Meena, in Tamil, why the call is on hold."""
         if not self.open:
             if self.refused:
                 self._tell("refused", lender=self.refused)
@@ -620,16 +610,14 @@ class Call:
         self.log.append({"who": "midas", "typed": False} | line)
 
     def _tell(self, template, **values):
-        english, theirs = self.names[values["lender"]] if "lender" in values else ("", "")
-        kind = values.get("jewel", "jewel")
-        text = TELL[self.language][template].format(**values | {"lender": theirs}, jewel_obj=OBJECTS[self.language].get(kind, kind),
-                                                    jewel_plain=PLAIN[self.language].get(kind, kind))
+        english, tamil = self.names[values["lender"]] if "lender" in values else ("", "")
+        text = TAMIL[template].format(**values | {"lender": tamil}, jewel_obj=JEWELS[values.get("jewel", "jewel")])
         meaning = ENGLISH[template].format(**values | {"lender": english})
         if self.say and self.say[-1]["to"] == "meena":  # one breath, one sound file
             self.log.pop()
             before = self.say.pop()
             text, meaning = before["text"] + " " + text, before["meaning"] + " " + meaning
-        self._speak("meena", text, meaning, self.language)
+        self._speak("meena", text, meaning, "ta-IN")
 
     # ---- the page ------------------------------------------------------------
     def view(self):
@@ -637,13 +625,13 @@ class Call:
         p, screen, (action, loan, topic, _) = r.best_plan(), r.screen(), self.now
         cover = {i: family_cover({i: l}) for i, l in r.loans.items()}
         return {
-            "simulated": not self.own, "own": self.own, "language": self.language, "saved": self._saved() if self.own else None, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
+            "simulated": not self.own, "own": self.own, "saved": self._saved() if self.own else None, "phase": self.phase, "step": self.step, "fallback": self.fallback, "can_undo": bool(self.past),
             "speaking_to": self.loan if self.phase in ("lender", "readback") else "meena",
             "asking": self.topic if self.phase in ("lender", "readback") else None,
             "heard": self._heard(),
             "opening": {"one_by_one": simple_topup(r.loans), "together": family_cover(r.loans)},
             "cash": r.cash,
-            "loans": {i: {"name": self.names[i][0], "lender": self.names[i][1], "ask_in": self.ask_in[i], "owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
+            "loans": {i: {"name": self.names[i][0], "owed": l["owed"], "payoff": l["payoff"], "limit": l["limit"], "deadline": l["deadline"],
                           "short": max(0, -cover[i]), "room": max(0, cover[i]), "firm": self._firm(p, i),
                           "items": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                       for i, l in r.loans.items()},
@@ -722,9 +710,9 @@ class Call:
     def _saved(self):
         """Everything restore() needs, in the shape api/models.py checks."""
         r = self.rescue
-        return {"cash": r.cash, "ask_in": next(iter(self.ask_in.values())), "language": self.language,
+        return {"cash": r.cash, "ask_in": self.ask_in,
                 "loans": [{"owed": l["owed"], "deadline": None if (i, "deadline") in self.assumed else l["deadline"],
-                           "limit": None if (i, "limit") in self.assumed else l["limit"], "ask_in": self.ask_in[i],
+                           "limit": None if (i, "limit") in self.assumed else l["limit"],
                            "jewels": [{"name": n, "value": v, "must_keep": must} for n, (v, must) in l["items"].items()]}
                           for i, l in r.loans.items()],
                 "answers": [{"loan": i, "topic": t, "label": a, "condition": self.conditions.get((i, t))} for (i, t), a in r.said.items()],

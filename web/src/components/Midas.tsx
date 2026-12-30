@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { View } from "../api";
-import { fill, screenOf } from "../screen";
-import { loansText, rupees } from "../words";
+import { loansText, NUMBER, rupees } from "../words";
 import { Bust, type Mood } from "./King";
 
 /** Midas beside what he is saying. */
@@ -19,11 +18,10 @@ export const moodOf = (view: View): Mood => (view.fallback ? "worried" : view.ph
 /** Who the visitor is now, and what to do. He only repeats figures the server sent. */
 export function role(view: View, judge: boolean): [title: string, hint: string] {
   const lender = view.speaking_to === "meena" ? "" : loansText(view, [view.speaking_to], "lender");
-  const t = screenOf(view);
   if (view.own)
     switch (view.phase) {
       case "accept":
-        return [t.check, fill(t.check_hint, { number: t[view.waiting[0]!.topic] })];
+        return ["Check this number", `It is the ${NUMBER[view.waiting[0]!.topic]}. Midas uses it only after you accept it.`];
       case "done":
         return view.next.action === "ask" || view.next.action === "get_detail"
           ? ["Your plan so far", "Some lenders still have to answer. Your plan is kept in this browser, so you can close the page and come back."]
@@ -33,7 +31,7 @@ export function role(view: View, judge: boolean): [title: string, hint: string] 
               : view.status === "ready_to_start" ? "You marked every letter as confirmed. Check the papers once more before you pay or move anything."
               : "An estimate. It holds only if your lenders confirm it in writing."];
       default:
-        return [fill(t.ask, { lender: view.loans[view.speaking_to]!.lender }), t.ask_hint];
+        return [`Ask ${lender}`, "Call them or go in. Read this out, or play it with your phone beside you."];
     }
   switch (view.phase) {
     case "accept":

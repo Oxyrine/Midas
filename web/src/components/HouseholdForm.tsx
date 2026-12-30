@@ -1,27 +1,24 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import type { Send } from "../App";
-import { describeLoan, readSampleNotice, uploadNotice, type Family, type Language, type NoticeFields, type View } from "../api";
+import { describeLoan, readSampleNotice, uploadNotice, type AskIn, type Family, type NoticeFields, type View } from "../api";
 import { shrinkNoticeImage } from "../noticeImage";
 import { keptPlan } from "../plan";
 import { useRecorder } from "../useRecorder";
-import { ENGLISH } from "../screen";
-import { htmlLang, LANGUAGES, rupees } from "../words";
+import { rupees } from "../words";
 import Talk from "./Talk";
 import Midas from "./Midas";
 
 type Jewel = { name: string; value: string; grams: string; must_keep: boolean };
 type Fields = NoticeFields & { heard?: string };
 /** read: what Midas filled in, and what the visitor had typed there before. */
-type Loan = { owed: string; deadline: string; limit: string; ask_in: Language; jewels: Jewel[]; read?: { data: Fields; was: Loan } };
+type Loan = { owed: string; deadline: string; limit: string; jewels: Jewel[]; read?: { data: Fields; was: Loan } };
 type Box = "jewel" | "gold_value" | "owed" | "deadline_days" | "limit";
 
 const MOST = 10_000_000;
 const PLACE = ["First", "Second", "Third"];
 const noJewel: Jewel = { name: "", value: "", grams: "", must_keep: false };
-const noLoan: Loan = { owed: "", deadline: "", limit: "", ask_in: "hi-IN", jewels: [noJewel] };
+const noLoan: Loan = { owed: "", deadline: "", limit: "", jewels: [noJewel] };
 const NEEDED: [Box, string][] = [["jewel", "the gold"], ["gold_value", "its value"], ["owed", "what you owe"]];
-/** The first of the browser's languages that Midas talks in. */
-const usual = () => navigator.languages.map((x) => LANGUAGES.find(([code]) => htmlLang(code) === x.split("-")[0])?.[0]).find((code) => code) ?? "en-IN";
 const listed = (words: string[]) => new Intl.ListFormat("en-GB").format(words);
 const numStr = (n: number | null) => (n === null ? "" : String(n));
 const boxes = (loan: Loan): Record<Box, string> => ({
@@ -33,13 +30,12 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
   const [cash, setCash] = useState(view.own ? String(view.cash) : "");
   const [know, setKnow] = useState<"value" | "weight">("value");
   const [rate, setRate] = useState("");
-  const [language, setLanguage] = useState<Language>(() => view.saved?.language ?? usual());
+  const [askIn, setAskIn] = useState<AskIn>(view.saved?.ask_in ?? "hi-IN");
   const [loans, setLoans] = useState<Loan[]>(() =>
     !view.saved ? [noLoan] : view.saved.loans.map((l) => ({
       owed: String(l.owed),
       deadline: numStr(l.deadline), // empty when Midas assumed it
       limit: numStr(l.limit),
-      ask_in: l.ask_in ?? "hi-IN",
       jewels: l.jewels.map((j) => ({ name: j.name, value: String(j.value), grams: "", must_keep: j.must_keep })),
     })),
   );
@@ -78,7 +74,6 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
           owed: numStr(data.owed) || loan.owed,
           deadline: numStr(data.deadline_days) || loan.deadline,
           limit: numStr(data.limit) || loan.limit,
-          ask_in: loan.ask_in,
           jewels: [{ ...first, name: data.jewel ?? first.name, value: numStr(data.gold_value) || first.value }, ...rest],
           read: { data, was },
         };
@@ -148,13 +143,12 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
     const body: Family & { own: true } = {
       own: true,
       cash: Number(cash),
-      language,
+      ask_in: askIn,
       rate: byWeight ? Number(rate) : undefined,
       loans: loans.map((l) => ({
         owed: Number(l.owed),
         deadline: l.deadline === "" ? null : Number(l.deadline),
         limit: l.limit ? Number(l.limit) : null,
-        ask_in: l.ask_in,
         jewels: l.jewels.map((j) => ({ name: j.name.trim(), must_keep: j.must_keep, ...(byWeight ? { grams: Number(j.grams) } : { value: Number(j.value) }) })),
       })),
     };
@@ -208,11 +202,6 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
         </header>
 
         <div className="editor">
-          <div className="yours">
-            <Speaks label="Your language" value={language} set={setLanguage} />
-            <p className="small">Midas talks to you in this language, and asks each lender in theirs. The plan itself is in English. Only the Tamil has been checked by someone who speaks it, so the English stays under what Midas says.</p>
-          </div>
-
           <fieldset className="choices">
             <legend>What do you know about the gold?</legend>
             <div className="row">
@@ -290,7 +279,6 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
                 </div>
               </div>
               <p className="small">Leave the days empty if you don't know. Midas then assumes 14, and says so on your plan.</p>
-              <Speaks label="This lender speaks" value={loan.ask_in} set={(ask_in) => setLoan(i, { ask_in })} />
               <div className="row between">
                 <details open={loan.read && loan.read.data.limit !== null ? true : undefined}>
                   <summary>My lender's limit is different</summary>
@@ -312,12 +300,23 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
             ))}
           </datalist>
           {loans.length < 3 && (
-            <button type="button" className="big" onClick={() => setLoans([...loans, { ...noLoan, ask_in: loans.at(-1)!.ask_in }])}>
+            <button type="button" className="big" onClick={() => setLoans([...loans, noLoan])}>
               Add another loan
             </button>
           )}
           <div className="fields last">
             {number("Cash you can pay now, ₹", cash, setCash, 0, MOST)}
+            <fieldset className="choices">
+              <legend>Language for the questions</legend>
+              <div className="row">
+                {(["hi-IN", "ta-IN"] as const).map((x) => (
+                  <label className="check" key={x}>
+                    <input type="radio" name="ask" checked={askIn === x} onChange={() => setAskIn(x)} />
+                    {x === "hi-IN" ? "Hindi" : "Tamil"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
           <p className="small">This browser keeps your plan until you delete it. Anyone who uses this phone can open it.</p>
           <div className="row">
@@ -353,8 +352,8 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
           {voice !== "off" && (
             <>
               <h3>Describe the loan aloud</h3>
-              <p className="small">Say what is pledged, what the gold is worth, what you owe and the working days left, in any of the languages above. Your words go to Sarvam to be read.</p>
-              <Talk voice={voice} mic={mic} busy={busy || reading} t={ENGLISH} hold="Hold or tap to describe the loan" />
+              <p className="small">Say what is pledged, what the gold is worth, what you owe and the working days left, in Tamil, Hindi or English. Your words go to Sarvam to be read.</p>
+              <Talk voice={voice} mic={mic} busy={busy || reading} to="describe the loan" />
               {(mic.state === "on" || mic.state === "recording") && (
                 <button type="button" onClick={mic.turnOff}>
                   Turn off mic
@@ -392,21 +391,5 @@ export default function HouseholdForm({ view, busy, send, done }: { view: View; 
         </section>
       </form>
     </main>
-  );
-}
-
-/** Languages in their own letters first, because that is the one word everybody can find. */
-function Speaks({ label, value, set }: { label: string; value: Language; set: (code: Language) => void }) {
-  return (
-    <label className="speaks-in">
-      {label}
-      <select value={value} onChange={(e) => set(e.target.value)}>
-        {LANGUAGES.map(([code, own, english]) => (
-          <option key={code} value={code} lang={htmlLang(code)}>
-            {own === english ? own : `${own} (${english})`}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

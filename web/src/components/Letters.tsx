@@ -20,18 +20,11 @@ const WRITTEN: Record<string, string> = {
 
 type Props = { view: View; items: LetterItem[]; busy: boolean; send: Send; language: string; setLanguage: (code: string) => void };
 
-export default function Letters({ view, items, busy, send, language: usual, setLanguage: setUsual }: Props) {
+export default function Letters({ view, items, busy, send, language, setLanguage }: Props) {
   const turn = items.find((i) => i.next_topic !== null); // whose paper Midas is waiting for
   const nextLoan = turn?.loan ?? items[0]!.loan;
-  const [selectedLoan, setSelectedLoan] = useState(nextLoan);
-  const current = items.find((i) => i.loan === selectedLoan) ?? items[0]!;
   const languages = view.letter_languages.length > 0 ? view.letter_languages : [{ code: "ta-IN", name: "Tamil" }];
-  // Each of the visitor's lenders gets its letter in what it speaks, until they pick another. English is on every letter anyway.
-  const [picked, setPicked] = useState<Record<string, string>>({});
-  const ready = (code: string) => languages.some((l) => l.code === code);
-  const theirs = [picked[current.loan], view.loans[current.loan]!.ask_in, view.language].find((code) => code !== undefined && ready(code));
-  const language = view.own ? theirs ?? languages[0]!.code : usual;
-  const setLanguage = view.own ? (code: string) => setPicked({ ...picked, [current.loan]: code }) : setUsual;
+  const [selectedLoan, setSelectedLoan] = useState(nextLoan);
   const [draft, setDraft] = useState<LetterDraft | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,10 +42,12 @@ export default function Letters({ view, items, busy, send, language: usual, setL
   }, [items, view.step]);
 
   useEffect(() => {
-    if (!ready(language)) {
+    if (!languages.some((lang) => lang.code === language)) {
       setLanguage(languages[0]!.code);
     }
   }, [view.letter_languages, language]);
+
+  const current = items.find((i) => i.loan === selectedLoan) ?? items[0]!;
 
   useEffect(() => {
     let alive = true;

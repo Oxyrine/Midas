@@ -34,8 +34,7 @@ from, and says "Needs review" when something looks off: a payment asked for but 
 
 ![The loan form after reading the sample notice. Under each box is the line of the notice it came from.](docs/images/notice.webp)
 
-**2. Ask each lender one question at a time**, in that lender's language, read out or played aloud. You pick your own language too, and the answer
-buttons and what Midas tells you come in it. Tell Midas what they said by button, by typing
+**2. Ask each lender one question at a time**, in Hindi or Tamil, read out or played aloud. Tell Midas what they said by button, by typing
 or by voice. It shows what it understood, beside "That's wrong".
 
 **3. See the plan, and what it hangs on.** A condition stays on the plan, on the loan and in the letter until the lender settles it in writing.
@@ -69,10 +68,10 @@ Each product does one job:
 | --- | --- | --- |
 | Document AI | Reads a notice into the loan form | [`sarvam/intake.py`](sarvam/intake.py) |
 | Dictate | Fills in a loan described aloud, without the numbers the speaker took back | [`sarvam/intake.py`](sarvam/intake.py) |
-| Saaras v4 | Turns a spoken answer into text, in ten languages, English or a mix | [`api/main.py`](api/main.py), `hear()` |
+| Saaras v4 | Turns a spoken answer into text, in Hindi, Tamil, English or a mix | [`api/main.py`](api/main.py), `hear()` |
 | Sarvam 105B | Lists the facts in a lender's reply | [`sarvam/understand.py`](sarvam/understand.py) |
 | Prism | Checks each yes, spots pressure to pay now, and can block an answer | [`sarvam/understand.py`](sarvam/understand.py) |
-| Bulbul v4 Flash | Speaks the questions, and the news for you, in ten languages and English | [`api/main.py`](api/main.py), `audio()` |
+| Bulbul v4 Flash | Speaks the questions in Hindi or Tamil | [`api/main.py`](api/main.py), `audio()` |
 | Sarvam Translate | Translates the fixed paragraphs of the letters into nine languages. Tamil is written by hand | [`sarvam/letter.py`](sarvam/letter.py) |
 
 Every call goes through [`sarvam/client.py`](sarvam/client.py), which saves answers, records what each one cost and stops at a credit limit.
@@ -184,17 +183,11 @@ On 28 December 2026, all 435 tests passed. They cover:
 
 | | Tamil | Hindi | English | Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia |
 | --- | --- | --- | --- | --- |
-| Questions to your lender, spoken and shown | Yes | Yes | Yes | Yes |
-| What Midas tells you, and the answer screen | Yes | Yes | Yes | Yes |
-| Understands a lender's reply | Yes | Yes | Yes | Yes, less tested |
-| The loan form and the reasons for a plan | No | No | Yes | No |
+| Questions, spoken and shown | Yes | Yes | Meaning shown | No |
+| Understands a lender's reply | Yes | Yes | Yes | No |
 | Letters | Written by hand | Machine translated | Yes | Machine translated |
 
-With your own loans you pick one language for yourself and one for each lender. The sample family stays in Tamil and Hindi.
-
-A Tamil speaker checked the Tamil letters and news. The wording in the other languages was drafted by AI and translated back to English to check its meaning.
-**No speaker of those languages has read it**, so the English stays under everything Midas asks or tells you. The machine test, with its misses, is
-[here](docs/evaluation.md#eight-more-languages). We fixed the mistakes we found in the other nine, but no speaker of those languages has checked
+A Tamil speaker checked the Tamil letters. We fixed the mistakes we found in the other nine, but no speaker of those languages has checked
 them, and the page says they are machine translated.
 
 ## Privacy and data handling
@@ -212,7 +205,6 @@ The [privacy page](https://midas-gold.onrender.com/privacy/) says this in full.
 - "Confirmed in writing" is what you tell Midas. It never sees the paper.
 - Speech was [measured](docs/evaluation.md#hearing-hindi-tamil-and-noise) with generated voices, not people's. With other people talking as loudly as the lender,
   four of 11 Tamil answers were misread, and one lost its condition.
-- Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia were tested on eight easy, made-up answers each, in clean generated voices.
 - A yes that depends on a check first is sometimes blocked, and then needs a press.
 - Three loans with three jewels each at most.
 - Your plan comes back only in the browser you used.

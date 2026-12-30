@@ -11,7 +11,6 @@ from pydantic import BaseModel
 
 from engine.planner import QUESTIONS
 from engine.session import COST_OF, HARSHER, NO, NUMBERS, OPEN, TENS, UNITS, YES, heard_numbers
-from sarvam.letter import LANGUAGES
 
 log = logging.getLogger("midas")
 
@@ -89,13 +88,9 @@ SURE = 0.6  # lowest probability at which Prism may say what a missed number is
 FEE_OF = {yes: fee for fee, yes in COST_OF.items()}
 ENOUGH = 0.5  # lowest probability of yes plus yes_if that Prism may give a yes. Sarvam's "confidence" is a different number
 DAYS = {w: n for n, row in enumerate((  # heard_numbers() knows digits and English; "teen din" and "மூணு நாள்" are read here
-    "ek एक ஒரு ఒక ఒకటి ఒక్క ಒಂದು ഒരു ഒന്ന് এক એક ਇੱਕ ਇਕ ଏକ ଗୋଟିଏ", "do दो ரெண்டு இரண்டு రెండు ಎರಡು രണ്ട് दोन দুই দু બે ਦੋ ଦୁଇ",
-    "teen tin तीन மூணு மூன்று మూడు ಮೂರು മൂന്ന് তিন ત્રણ ਤਿੰਨ ତିନି", "char chaar चार நாலு நான்கு నాలుగు ನಾಲ್ಕು നാല് চার ચાર ਚਾਰ ଚାରି",
-    "paanch panch पाँच पांच அஞ்சு ஐந்து ఐదు ಐದು അഞ്ച് पाच পাঁচ પાંચ ਪੰਜ ପାଞ୍ଚ", "chhe che छह छः ஆறு ఆరు ಆರು ആറ് सहा ছয় છ ਛੇ ଛଅ",
-    "saat सात ஏழு ఏడు ಏಳು ഏഴ് সাত સાત ਸੱਤ ସାତ", "aath आठ எட்டு ఎనిమిది ಎಂಟು എട്ട് আট આઠ ਅੱਠ ଆଠ",
-    "nau नौ ஒன்பது తొమ్మిది ಒಂಬತ್ತು ഒമ്പത് ഒൻപത് नऊ নয় નવ ਨੌਂ ନଅ", "das दस பத்து పది ಹತ್ತು പത്ത് दहा দশ દસ ਦਸ ଦଶ"), 1)
+    "ek एक ஒரு", "do दो ரெண்டு இரண்டு", "teen tin तीन மூணு மூன்று", "char chaar चार நாலு நான்கு",
+    "paanch panch पाँच पांच அஞ்சு ஐந்து", "chhe che छह छः ஆறு", "saat सात ஏழு", "aath आठ எட்டு", "nau नौ ஒன்பது", "das दस பத்து"), 1)
     for w in unicodedata.normalize("NFC", row).split()}
-DAY = tuple(unicodedata.normalize("NFC", "din day दिन நாள் రోజు ದಿನ ദിവസ दिवस দিন દિવસ ਦਿਨ ଦିନ").split())  # what a word for "days" starts with
 
 # What someone is doing when the reply is not an answer. Prism picks one of these; Midas's reply to it is a fixed line in wording.py
 _ASIDES = {
@@ -177,21 +172,13 @@ def own_words(quote, transcript):
     return found
 
 
-def prompt(languages=()):
-    """PROMPT, for these languages. Word for word the same for Hindi, Tamil and English, or every saved answer would be lost."""
-    if set(languages) <= {"hi-IN", "ta-IN", "en-IN"}:
-        return PROMPT
-    names = [LANGUAGES[code][0] for code in dict.fromkeys(languages) if code not in ("hi-IN", "en-IN")]
-    return PROMPT.replace("Hindi, Tamil and English", f"{', '.join(names)}, Hindi and English", 1)
-
-
-def understand(client, question, transcript, languages=()):
-    """Returns (facts, agreed). If agreed is False, apply nothing and show the answer buttons. languages: what the speaker may use."""
-    best = _read(client, question, transcript, languages)
+def understand(client, question, transcript):
+    """Returns (facts, agreed). If agreed is False, apply nothing and show the answer buttons."""
+    best = _read(client, question, transcript)
     late = set()
     if rest := _uncovered(best, transcript):
         try:
-            more = _read(client, "other" if question in best else question, rest, languages, quick=True)
+            more = _read(client, "other" if question in best else question, rest, quick=True)
             late = {t for t in more if t not in best and t != "other" and (t == question or more[t]["answer"] != "unclear")}
             best |= {t: more[t] for t in late}
         except Exception as e:  # noqa: BLE001 - the first reading is enough to go on
@@ -224,9 +211,9 @@ def _uncovered(best, transcript):
     return rest if best and len([w for w in words(rest) if w not in SMALL and not w.isdigit()]) >= 2 else ""
 
 
-def _read(client, question, transcript, languages=(), quick=False):
+def _read(client, question, transcript, quick=False):
     """One 105B call. Returns {topic: fact}."""
-    reply = client.chat([{"role": "system", "content": prompt(languages)},
+    reply = client.chat([{"role": "system", "content": PROMPT},
                          {"role": "user", "content": _json(question=question, transcript=transcript)}], SCHEMA, max_tokens=800,
                         quick=quick)
     best = {}
@@ -250,7 +237,7 @@ def _read(client, question, transcript, languages=(), quick=False):
 
 def _numbers(transcript):
     said = words(transcript)
-    days = [DAYS[a] for a, b in pairwise(said) if a in DAYS and b.startswith(DAY)]
+    days = [DAYS[a] for a, b in pairwise(said) if a in DAYS and b.startswith(("din", "day", "दिन", "நாள்"))]
     return dict.fromkeys(heard_numbers(transcript) + days)
 
 
@@ -317,13 +304,9 @@ def _set(text):
 
 
 YES_WORDS = _set("haan han ha haa ji yes yeah yep yup fine good alright absolutely exactly perfect ok okay sure right correct sahi theek thik bilkul हाँ हां हा जी सही ठीक बिल्कुल ओके यस "
-           "ஆமா ஆமாம் ஆம் சரி ஓகே எஸ் aama aamaa sari seri "
-           "అవును ఔను అవునండి సరే సరేనండి ఓకే ಹೌದು ಹೌದ್ರಿ ಸರಿ ಓಕೆ അതെ ഉവ്വ് ശരി ഓക്കെ हो होय बरोबर হ্যাঁ হ্যা হাঁ ঠিক ওকে હા હાજી બરાબર ઠીક ઓકે "
-           "ਹਾਂ ਹਾਂਜੀ ਠੀਕ ਸਹੀ ਓਕੇ ହଁ ଠିକ୍ ଠିକ ଓକେ")
-NO_WORDS = _set("no not nope nahi nahin nahi na mat galat wrong नहीं नही ना न मत गलत नो இல்ல இல்லை வேண்டாம் வேணாம் தப்பு illa illai vendam venam "
-                "కాదు కాదండి లేదు లేదండి వద్దు తప్పు ಇಲ್ಲ ಅಲ್ಲ ಬೇಡ ತಪ್ಪು ഇല്ല അല്ല വേണ്ട തെറ്റ് नाही नाय नको चूक না নয় ভুল ના નહીં નહિ ખોટું "
-                "ਨਹੀਂ ਨਹੀ ਨਾ ਗਲਤ ନା ନାହିଁ ନୁହେଁ ଭୁଲ")
-FILLER = _set("ਜੀ જી জি hai h that s is it this use looks sounds to me then go ahead please now ask her him them है हैं कीजिए पूछिए kijiye poochiye "
+           "ஆமா ஆமாம் ஆம் சரி ஓகே எஸ் aama aamaa sari seri")
+NO_WORDS = _set("no not nope nahi nahin nahi na mat galat wrong नहीं नही ना न मत गलत नो இல்ல இல்லை வேண்டாம் வேணாம் தப்பு illa illai vendam venam")
+FILLER = _set("hai h that s is it this use looks sounds to me then go ahead please now ask her him them है हैं कीजिए पूछिए kijiye poochiye "
               "கேளுங்க கேளுங்கள் கேட்கலாம் கேட்க கேக்கலாம் சொல்லுங்க தான் kelunga")
 SMALL = YES_WORDS | NO_WORDS | FILLER | set(UNITS) | set(TENS)
 
@@ -339,11 +322,9 @@ def yes_or_no(text, amount=None):
     return False if said & NO_WORDS else True if said & YES_WORDS else None
 
 
-PLAIN_YES = _set("haan han haa yes yeah yep sure bilkul हाँ हां बिल्कुल यस ஆமா ஆமாம் ஆம் எஸ் aama aamaa "
-                 "అవును ఔను అవునండి ಹೌದು ಹೌದ್ರಿ അതെ ഉവ്വ് हो होय হ্যাঁ হ্যা হাঁ હા હાજી ਹਾਂ ਹਾਂਜੀ ହଁ")
-PLAIN_NO = _set("no nope nahi nahin नहीं नही नो இல்ல இல்லை illa illai "
-                "కాదు కాదండి లేదు లేదండి ಇಲ್ಲ ಅಲ್ಲ ഇല്ല അല്ല नाही नाय না ના નહીં નહિ ਨਹੀਂ ਨਹੀ ਨਾ ନା ନାହିଁ")
-POLITE = _set("ji जी sir madam అండి సార్ ಸರ್ സാർ জি જી ਜੀ")
+PLAIN_YES = _set("haan han haa yes yeah yep sure bilkul हाँ हां बिल्कुल यस ஆமா ஆமாம் ஆம் எஸ் aama aamaa")
+PLAIN_NO = _set("no nope nahi nahin नहीं नही नो இல்ல இல்லை illa illai")
+POLITE = _set("ji जी sir madam")
 
 
 def plain_fact(topic, text):

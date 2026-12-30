@@ -60,7 +60,6 @@ class Written(Change):
     refused: bool = False
 
 
-Language = Literal["en-IN", "ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]  # what Midas talks in
 LetterLanguage = Literal["ta-IN", "hi-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "pa-IN", "od-IN"]
 
 
@@ -82,7 +81,6 @@ class Loan(Strict):
     # None in either: the person does not know, so Midas assumes one and says so
     deadline: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None  # working days from today
     limit: Annotated[int, Field(strict=True, ge=1, le=85)] | None = None
-    ask_in: Language | None = None  # what its lender speaks. None in a plan kept before each lender had its own
 
     @field_validator("jewels")
     @classmethod
@@ -92,6 +90,7 @@ class Loan(Strict):
         return jewels
 
 
+AskIn = Literal["hi-IN", "ta-IN"]
 Lender = Literal["A", "B", "C"]
 Question = Literal["joins", "takes", "frees"]
 Number = Literal["payoff", "release_fee", "join_fee", "release_days", "intake_days"]
@@ -100,8 +99,7 @@ Number = Literal["payoff", "release_fee", "join_fee", "release_days", "intake_da
 class Family(Strict):
     cash: Rupees
     loans: Annotated[list[Loan], Field(min_length=1, max_length=3)]
-    ask_in: Language = "hi-IN"  # for a loan that does not say
-    language: Language = "en-IN"  # what the visitor reads and hears
+    ask_in: AskIn = "hi-IN"
     rate: Annotated[int, Field(strict=True, ge=1, le=100_000)] | None = None  # rupees for a gram of gold today
 
     @model_validator(mode="after")
@@ -119,10 +117,6 @@ class Family(Strict):
         usual = band(sum(x.owed for x in self.loans))
         return {i: loan(x.owed, {j.name: (j.value, j.must_keep) for j in x.jewels}, limit=x.limit or usual,
                         deadline=DAYS if x.deadline is None else x.deadline) for i, x in zip("ABC", self.loans)}
-
-    def languages(self):
-        """{loan: what its lender speaks}"""
-        return {i: x.ask_in or self.ask_in for i, x in zip("ABC", self.loans)}
 
     def assumed(self):
         """{(loan, "limit" or "deadline")}: what for_engine() filled in, because nobody typed it."""

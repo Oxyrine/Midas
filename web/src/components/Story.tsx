@@ -35,7 +35,7 @@ export function storyOf(view: View): Step[] {
     },
     {
       title: ["The lenders must agree,", "so I tell you what to ask"],
-      text: "For your own loans, I give you the question for each lender in the language they speak. You tell me what they said, I redo the sums, and I write the letters for you to send.",
+      text: "For your own loans, I give you the question for each lender in Hindi or Tamil. You tell me what they said, I redo the sums, and I write the letters for you to send.",
       load: EMPTY,
       words: ["No", "Yes"],
     },

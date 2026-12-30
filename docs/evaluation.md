@@ -200,45 +200,8 @@ published ₹0.49 a minute times the clips' length. If each clip is rounded up t
 so we compared the balance on Sarvam's dashboard. It went from 1,041 credits, read as the first run was starting, to 1,037 after both. Our count for the two is
 4.11, or 4.48 with every clip rounded up. The dashboard shows whole credits only, so this agrees to within about one credit and can't tell those two apart.
 
-## Eight more languages
-
-Visitors with their own loans can pick a language for themselves and one for each lender. `uv run python -X utf8 scripts/ten_languages.py replies` scores the
-eight languages added on 30 December 2026: eight made-up lender answers in each, the same eight every time. They are a yes, "I must ask the manager",
-a no, a yes with a condition, "don't know, come tomorrow", and three amounts. Bulbul read them aloud, and Midas took each one the way the site does. Then the same words typed.
-
-| Language | Answers | Right | Wrong yes used | Conditions taken as a plain yes | Amounts right | Wrong amounts | Buttons opened instead |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Telugu, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Telugu, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 1 |
-| Kannada, spoken | 8 | 7 | 0 | 0 | 3 of 3 | 0 | 1 |
-| Kannada, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Malayalam, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Malayalam, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Marathi, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Marathi, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Bengali, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Bengali, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Gujarati, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Gujarati, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Punjabi, spoken | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Punjabi, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-| Odia, spoken | 8 | 7 | 0 | 0 | 2 of 3 | 1 | 0 |
-| Odia, typed | 8 | 8 | 0 | 0 | 3 of 3 | 0 | 0 |
-
-- 126 of 128 are right. No refusal, "I must ask", condition or "don't know" became a yes. If one had, that language would have kept only its buttons.
-- **Kannada, spoken yes:** Sarvam 105B broke off its reply, so nothing was used and the answer buttons open.
-- **Odia, spoken ₹499:** Saaras wrote ₹459. Midas uses no amount until the visitor accepts it, so the visitor has to notice.
-- One loan described aloud in each language filled in all four boxes correctly, eight times out of eight.
-- Saaras listened to all 165 saved questions, 15 in each of the ten languages and English. Every one was heard with its meaning intact. Two Gujarati questions first sounded like statements, so they now start with the word for "is it that".
-- Sarvam 105B put every line of our wording back into English, and we compared the meanings. That found lines that had drifted, such as a recording that "goes away" where it is sent.
-
-**What this does not show.** The voices are Bulbul's, clean and with nobody talking behind them, and we wrote every line. The answers are short and plain, and eight per language is few.
-No speaker of these languages has read the wording. An AI checked another AI's translation, which finds a wrong meaning but not an odd or rude one. The run took 40.1 credits by our own count,
-2 of them wasted on replies that came back empty.
-
 ## Not measured
 
-- People speaking any of the eight newer languages, noise behind them, and long or mixed-language answers in them.
 - Real lenders on real phone lines, and real families. Nobody outside the team has used Midas with their own loans.
 - Tamil notices, handwriting and more than one page.
 - Whether a lender will accept another person's or another lender's gold as extra security. Midas only helps to ask.

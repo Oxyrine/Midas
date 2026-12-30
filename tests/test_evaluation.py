@@ -6,7 +6,7 @@ import pytest
 
 from engine.planner import demo, plan
 from sarvam.client import NotRecorded, Sarvam
-from scripts import baseline, notices, score, speech, ten_languages
+from scripts import baseline, notices, score, speech
 
 DOC = Path("docs/evaluation.md").read_text(encoding="utf-8")
 
@@ -51,10 +51,3 @@ def test_the_speech_scores_are_as_written():
     for scores in (speech.RESULTS, speech.WITHOUT):
         results = json.loads(scores.read_text(encoding="utf-8"))
         assert "\n".join(speech.report(results, Sarvam(speech.ROOT / "recordings", mode="replay"))) in DOC
-
-
-def test_the_eight_newer_languages_are_as_written(capsys):
-    ten_languages.main("replies")
-    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("|")]
-    assert len(rows) == 18 and "\n".join(rows) in DOC
-    assert all(row.split("|")[4:6] == [" 0 ", " 0 "] for row in rows[2:])  # no wrong yes, no lost condition: or its speech and typing go off
