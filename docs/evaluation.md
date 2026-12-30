@@ -229,11 +229,11 @@ a no, a yes with a condition, "don't know, come tomorrow", and three amounts. Bu
 - **Kannada, spoken yes:** Sarvam 105B broke off its reply, so nothing was used and the answer buttons open.
 - **Odia, spoken ₹499:** Saaras wrote ₹459. Midas uses no amount until the visitor accepts it, so the visitor has to notice.
 - One loan described aloud in each language filled in all four boxes correctly, eight times out of eight.
-- Saaras listened to all 135 saved questions, 15 in each of these languages and English. Every one was heard with its meaning intact. Two Gujarati questions first sounded like statements, so they now start with the word for "is it that".
+- Saaras listened to all 165 saved questions, 15 in each of the ten languages and English. Every one was heard with its meaning intact. Two Gujarati questions first sounded like statements, so they now start with the word for "is it that".
 - Sarvam 105B put every line of our wording back into English, and we compared the meanings. That found lines that had drifted, such as a recording that "goes away" where it is sent.
 
 **What this does not show.** The voices are Bulbul's, clean and with nobody talking behind them, and we wrote every line. The answers are short and plain, and eight per language is few.
-No speaker of these languages has read the wording. An AI checked another AI's translation, which finds a wrong meaning but not an odd or rude one. The run took 35.5 credits by our own count,
+No speaker of these languages has read the wording. An AI checked another AI's translation, which finds a wrong meaning but not an odd or rude one. The run took 40.1 credits by our own count,
 2 of them wasted on replies that came back empty.
 
 ## Not measured

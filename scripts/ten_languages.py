@@ -44,16 +44,17 @@ def seconds(text):
 
 def questions():
     """(language, topic, words) of the lines most visitors hear. They must be the call's own words, or their sound is never found again."""
-    for code in ["en-IN", *(c for c in LANGUAGES if c not in ("ta-IN", "hi-IN"))]:
+    for code in ["en-IN", *LANGUAGES]:
         ask = OWN[code]
         for topic in ("hello", "payoff", "join_fee", "release_days"):
             yield code, topic, ask[topic]
-        for every in ALL[code]:
+        for every in ALL[code] if code != "hi-IN" else ("saare", "teeno"):  # Hindi questions are in Roman letters
             yield code, "joins", ask["joins"].format(all=every)
         for topic in ("takes", "frees", "release_fee"):
             for kind in ("bangle", "necklace", "chain"):
-                thing = OBJECTS[code].get(kind, kind)
-                yield code, topic, ask[topic].format(jewel=thing, jewel_obj=thing, jewel_plain=PLAIN[code].get(kind, kind))
+                words = "en-IN" if code == "hi-IN" else code
+                thing = OBJECTS[words].get(kind, kind)
+                yield code, topic, ask[topic].format(jewel=thing, jewel_obj=thing, jewel_plain=PLAIN[words].get(kind, kind))
 
 
 def meanings(s):

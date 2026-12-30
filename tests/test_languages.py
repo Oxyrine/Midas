@@ -166,9 +166,11 @@ def test_the_prompt_changes_only_for_a_new_language():
     assert prompt(("te-IN",)).split("\n", 1)[1] == PROMPT.split("\n", 1)[1]
 
 
-def test_the_sound_bought_beforehand_is_of_the_words_a_call_says(http):  # noqa: F811
+@pytest.mark.parametrize("code", FILES)
+def test_the_sound_bought_beforehand_is_of_the_words_a_call_says(http, code):  # noqa: F811
     bought = {(code, line) for code, _, line in questions()}
-    page = mine(http, loans=[loan | {"ask_in": "te-IN"} for loan in OWN["loans"]], language="en-IN")
+    page = mine(http, loans=[loan | {"ask_in": code} for loan in OWN["loans"]], language="en-IN")
     page.send("/go")
     said = {(line["language"], line["text"]) for line in page.now["say"]}
-    assert len(bought) == 9 * 15 and said and said <= bought
+    assert len(bought) == 11 * 15 and said and said <= bought
+    assert all(http.get(line["audio"]).status_code == 200 for line in page.now["say"])
