@@ -13,6 +13,7 @@ from sarvam.client import Sarvam
 from sarvam.letter import LANGUAGES
 from sarvam.understand import PROMPT, _numbers, plain_fact, prompt, yes_or_no
 from sarvam.wording import ENGLISH, OWN_ENGLISH
+from scripts.ten_languages import questions
 
 FILES = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in Path("data/languages").glob("*.json")}
 SCREEN = FILES["en-IN"]["screen"]
@@ -163,3 +164,11 @@ def test_the_prompt_changes_only_for_a_new_language():
     assert prompt(("te-IN", "hi-IN", "kn-IN")).startswith(
         "You turn one spoken turn from a gold loan lender into facts. The speaker may mix Telugu, Kannada, Hindi and English.")
     assert prompt(("te-IN",)).split("\n", 1)[1] == PROMPT.split("\n", 1)[1]
+
+
+def test_the_sound_bought_beforehand_is_of_the_words_a_call_says(http):  # noqa: F811
+    bought = {(code, line) for code, _, line in questions()}
+    page = mine(http, loans=[loan | {"ask_in": "te-IN"} for loan in OWN["loans"]], language="en-IN")
+    page.send("/go")
+    said = {(line["language"], line["text"]) for line in page.now["say"]}
+    assert len(bought) == 9 * 15 and said and said <= bought
