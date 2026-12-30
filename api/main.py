@@ -47,13 +47,17 @@ saved = Sarvam(mode="replay")  # never calls Sarvam
 
 # The voice belongs to the speaker, not the language. First choices: Aakash still has to pick by ear.
 TO_LENDER, TO_MEENA, EXAMPLE = "shubh_enhi_banking", "gokul_ta_narration", "aparna_hi_customer"
+VOICES = {  # what Midas sounds like in each language
+    "hi-IN": TO_LENDER, "ta-IN": TO_MEENA, "en-IN": "shubh_en_narration", "te-IN": "tarun_te_narration", "kn-IN": "chetan_kn_conversation",
+    "ml-IN": "sreejith_ml_customer", "mr-IN": "soham_mr_narration", "bn-IN": "arnab_bn_conversation", "gu-IN": "bhavik_gu_conversation",
+    "pa-IN": "anand_pa_conversation", "od-IN": "ashis_or_customer"}
 SAMPLE_NOTICE = Path(__file__).parent.parent / "data/sample_notice.png"
 MAX_BODY = 2_200_000
 CLIP_STARTS = {"audio/webm": (0, b"\x1aE\xdf\xa3"), "audio/mp4": (4, b"ftyp")}  # what each kind of recording begins with
 LEAST_CLIP = 1_000  # bytes. Under half a second of speech
 CLIP_SECONDS = 29  # every clip is charged as the longest one allowed: its size says little about its length, and the browser cannot be trusted
 # ponytail: about five times too much for a short answer. Read the length out of the file if the credit limit starts stopping people
-SPOKEN = "hi-IN", "ta-IN", "en-IN"  # what people answer in
+SPOKEN = "hi-IN", "ta-IN", "en-IN"  # what people answer in, with the sample family
 WAIT = 7  # seconds for hearing and understanding one spoken turn. The page gives up at 8 and opens the answer buttons
 helpers = ThreadPoolExecutor(40)  # work that ran out of time finishes here, unused, so its credits are still written down
 HEADERS = {
@@ -91,7 +95,7 @@ async def guard(request: Request, call_next):
 
 # ---- the page state ---------------------------------------------------------
 def audio_url(s, line):
-    voice, text = TO_MEENA if line["language"] == "ta-IN" else TO_LENDER, spoken(line["text"], line["language"])
+    voice, text = VOICES[line["language"]], spoken(line["text"], line["language"])
     key = hashlib.sha256(f"{voice}|{text}".encode()).hexdigest()[:24]
     if key not in s.sounds and len(s.sounds) >= SOUNDS:
         return None
@@ -141,7 +145,7 @@ def change(sid, body, move):
         return now
 
 
-def read_reply(phase, topic, text):
+def read_reply(phase, topic, text, languages=()):
     """(facts, agreed, kind). If the words are no answer, kind says what the person is doing instead: asking who is calling, for example.
 
     An example answer, word for word, is read from Sarvam's saved answer, so the demo goes the same way every time. Live, Sarvam
@@ -151,7 +155,7 @@ def read_reply(phase, topic, text):
             return *understand(saved, topic, text), None
         except NotRecorded:
             pass
-    facts, agreed = understand(sarvam, topic, text) if phase in ("lender", "readback") else ([], False)
+    facts, agreed = understand(sarvam, topic, text, languages) if phase in ("lender", "readback") else ([], False)
     settled = agreed and answers(facts)
     if settled and (topic, "unclear") not in [(f["topic"], f["answer"]) for f in facts]:
         return facts, True, None
@@ -172,6 +176,14 @@ def obey(call, yes, text, typed):
     call.go(yes, text, typed)
 
 
+def languages(call):
+    """(what an answer may be in, what to ask Sarvam for when it guesses something else)"""
+    if not call.own:
+        return SPOKEN, next((x["language"] for x in reversed(call.log) if x["who"] == "midas"), "hi-IN")
+    theirs = call.ask_in.get(call.loan, "hi-IN")  # the visitor repeats the lender's answer, or holds out the phone
+    return (call.language, theirs, "hi-IN", "en-IN"), theirs if call.language == "en-IN" else call.language
+
+
 def listen(s, text, typed, end=None):
     """One turn of words, from whoever the call is waiting for. Understanding them stops at `end`, if there is one."""
     call = s.call
@@ -185,7 +197,7 @@ def listen(s, text, typed, end=None):
     if call.phase != "start" and not (call.phase == "accept" and call.waiting[0]["amount"] is None) and s.ai_turns < AI_TURNS:
         s.ai_turns += 1
         try:
-            facts, agreed, kind = helpers.submit(read_reply, call.phase, call.topic, text).result(end and max(0, end - time.monotonic()))
+            facts, agreed, kind = helpers.submit(read_reply, call.phase, call.topic, text, languages(call)[0]).result(end and max(0, end - time.monotonic()))
         except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can press the answer
             log.warning("reply not understood: %s", type(e).__name__)
             agreed = kind = None
@@ -208,8 +220,8 @@ def hear(s, audio, mime):
     end = time.monotonic() + WAIT
     try:
         heard = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, mime=mime).result(WAIT)
-        if heard["language"] not in (None, *SPOKEN):  # a wrong guess, and its words are noise: ask for the language of the question
-            asked = next(x["language"] for x in reversed(s.call.log) if x["who"] == "midas")
+        expected, asked = languages(s.call)
+        if heard["language"] not in (None, *expected):  # a wrong guess, and its words are noise
             heard = helpers.submit(sarvam.hear, audio, CLIP_SECONDS, asked, mime=mime).result(max(0, end - time.monotonic()))
         text = heard["text"].strip()
     except Exception as e:  # noqa: BLE001 - whatever went wrong at Sarvam, a person can type or press the answer
@@ -253,8 +265,9 @@ def start(body: Start, request: Request):
     except TooMany:
         raise HTTPException(429, "too many calls from here in the last hour") from None
     if kept := body.saved:
-        s.call.restore(kept.for_engine(), kept.cash, kept.ask_in, [(x.loan, x.topic, x.label, x.condition) for x in kept.answers],
-                       [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written], kept.assumed())
+        s.call.restore(kept.for_engine(), kept.cash, kept.languages(), [(x.loan, x.topic, x.label, x.condition) for x in kept.answers],
+                       [(x.loan, x.topic, x.amount) for x in kept.numbers], [(x.what, x.loan) for x in kept.written], kept.assumed(),
+                       language=kept.language)
     return page(s)
 
 
@@ -341,7 +354,7 @@ def restart(sid: str, body: Change):
 
 @app.put("/api/sessions/{sid}/household")
 def household(sid: str, body: Household):
-    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash, body.own, body.ask_in, body.assumed()))
+    return change(sid, body, lambda s: s.call.household(body.for_engine(), body.cash, body.own, body.languages(), body.assumed(), body.language))
 
 
 @app.post("/api/sessions/{sid}/letter")

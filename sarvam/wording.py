@@ -1,5 +1,7 @@
 """What Midas says. Fixed sentences with the amounts filled in by code; no AI and no network here."""
+import json
 import re
+from pathlib import Path
 
 from engine.session import TENS, UNITS
 
@@ -138,6 +140,17 @@ JEWELS = {  # the Tamil word as the object of a sentence
     "bangle": "வளையலை", "necklace": "நெக்லஸை", "chain": "செயினை", "ring": "மோதிரத்தை", "earring": "கம்மலை", "jewel": "நகையை"}
 
 
+# The other languages: one file each, so that somebody who speaks one can correct it. Unlike the Tamil above, no speaker has read them yet.
+FILES = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((Path(__file__).parent.parent / "data/languages").glob("*.json"))}
+OWN |= {"en-IN": OWN_ENGLISH} | {code: f["ask"] for code, f in FILES.items() if "ask" in f}
+TELL = {"ta-IN": TAMIL, "en-IN": ENGLISH} | {code: f["tell"] for code, f in FILES.items() if "tell" in f}  # to the family
+_NAMES = {code: f["names"] for code, f in FILES.items() if "names" in f}
+OBJECTS = {"ta-IN": JEWELS, "en-IN": {}} | {code: {k: words[1] for k, words in n["jewels"].items()} for code, n in _NAMES.items()}
+PLAIN = {"ta-IN": NAMES, "en-IN": {}} | {code: {k: words[0] for k, words in n["jewels"].items()} for code, n in _NAMES.items()}
+ALL = {"ta-IN": ("ரெண்டு", "மூணு"), "en-IN": ("all", "all three")} | {code: n["all"] for code, n in _NAMES.items()}  # of two loans, of three
+RUPEES = {"ta-IN": "ரூபாய்"} | {code: n["rupees"] for code, n in _NAMES.items() if code != "hi-IN"}
+
+
 def rupees(n):
     """₹1,50,000: the last three digits, then pairs."""
     head, tail = str(abs(n))[:-3], str(abs(n))[-3:]
@@ -147,7 +160,7 @@ def rupees(n):
 
 def spoken(text, language):
     """The same line, written so that Bulbul reads it aloud properly. Checked against real speech in docs/first-calls.md."""
-    word = {"ta-IN": "ரூபாய்"}.get(language, "rupees")  # it ends "₹20,400" in the English word, even in Tamil
+    word = RUPEES.get(language, "rupees")  # it ends "₹20,400" in the English word, even in Tamil
     text = re.sub(r"₹(\d+(?:,\d+)*)", rf"\1 {word}", text)
     return re.sub(r"\bHaan\b", "हाँ", text) if language == "hi-IN" else text  # in Roman letters it is spelled out, H-A-N
 
@@ -177,13 +190,17 @@ def jewel(name):
     return word if word in JEWELS else "jewel"
 
 
-def loan_names(loans):
-    """{id: (English, Tamil)}: what people call each loan. The jewel it holds, or its place when that would not tell them apart."""
+def loan_names(loans, language="ta-IN"):
+    """{id: (English, the visitor's language)}: what people call each loan. The jewel it holds, or its place when that would not tell them apart."""
     kinds = {i: {jewel(n) for n in l["items"]} for i, l in loans.items()}
     seen = [k for held in kinds.values() for k in held]
     if len(seen) == len(set(seen)) == len(loans) and "jewel" not in seen:
-        return {i: (kind, LOANS[kind]) for i, (kind,) in kinds.items()}
-    return dict(zip(loans, PLACES))
+        words = LOANS if language == "ta-IN" else PLAIN[language]
+        return {i: (kind, words.get(kind, kind)) for i, (kind,) in kinds.items()}
+    if language == "ta-IN":
+        return dict(zip(loans, PLACES))
+    places = [english for english, _ in PLACES]
+    return dict(zip(loans, zip(places, _NAMES[language]["places"] if language in _NAMES else places)))
 
 
 def read_back(n):
